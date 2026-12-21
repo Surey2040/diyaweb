@@ -1,0 +1,381 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { rupees } from "@/lib/format";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./icons";
+import { QuickViewSheet } from "./QuickViewSheet";
+
+export type ArrivalView = {
+  label: string;
+  src: string;
+  /** True for full-bleed close-up photos (neck, fabric); false for white-studio cut-outs. */
+  full?: boolean;
+};
+
+export type ArrivalSlide = {
+  key: string;
+  href: string;
+  image: string | null;
+  title: string;
+  description: string;
+  badge: string;
+  /** "contain" for cut-outs that sit on the `bg` colour, "cover" for full photos. */
+  fit: "cover" | "contain";
+  bg?: string;
+  /** Optional jewel-tone color swatch shown beside the title on mobile cards. */
+  accent?: string;
+  /** Short 1–2 word craft tags rendered as borderless tinted chips on mobile cards. */
+  tags?: string[];
+  /** Optional quick-view pricing, rating, fabric, and details. */
+  price?: number;
+  mrp?: number;
+  rating?: number;
+  reviews?: number;
+  fabric?: string;
+  details?: string;
+  soldOutSizes?: string[];
+  sizes?: string[];
+  /** Optional multi-view gallery (Front, Back, Side, Neck, Fabric). */
+  views?: ArrivalView[];
+};
+
+/** `radius` is the curve's radius and `step` the angle between cards (radians). */
+type Config = { distance: number; velocity: number; sensitivity: number; radius: number; step: number };
+
+/** `card` is the front card's width (CSS sets it from the screen size). Cards sit 1.06 card widths apart along the curve (1.1 on phones). */
+const configFor = (w: number, card: number): Config => {
+  const radius = card * (w < 640 ? 2.6 : w < 1024 ? 2.9 : 3.2);
+  const base = w < 640 ? { distance: 120, velocity: 500, sensitivity: 180 }
+    : w < 1024 ? { distance: 160, velocity: 650, sensitivity: 220 }
+    : { distance: 200, velocity: 800, sensitivity: 250 };
+  return { ...base, radius, step: (card * (w < 640 ? 1.1 : 1.06)) / radius };
+};
+
+/** Rounds to 2 decimals, so server and browser write the same style text. */
+const r2 = (n: number) => Math.round(n * 100) / 100 || 0;
+
+/** Maps a value through matching stops, like a tiny keyframe lookup. */
+const lerp = (v: number, from: number[], to: number[]): number => {
+  const at = (list: number[], i: number) => list[i] ?? 0;
+  if (v <= at(from, 0)) return at(to, 0);
+  for (let i = 1; i < from.length; i++) {
+    const f0 = at(from, i - 1), f1 = at(from, i), t0 = at(to, i - 1), t1 = at(to, i);
+    if (v <= f1) return f1 === f0 ? t1 : t0 + ((v - f0) / (f1 - f0)) * (t1 - t0);
+  }
+  return at(to, to.length - 1);
+};
+
+/** Mobile 2-col card: swipe sideways inside the card to browse all views, tap to jump straight to Back view. */
+function MobileArrivalCard({
+  s,
+  onOpenQuickView,
+}: {
+  s: ArrivalSlide;
+  onOpenQuickView: () => void;
+}) {
+  const views = s.views?.length ? s.views : s.image ? [{ label: "Front", src: s.image, full: s.fit === "cover" }] : [];
+  const hasMulti = views.length > 1;
+  const backIdx = Math.max(0, views.findIndex((v) => v.label.toLowerCase() === "back"));
+  const [viewAt, setViewAt] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const scrollFrame = useRef(0);
+  const programmatic = useRef(false);
+
+  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
+
+  const goView = (idx: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const clamped = Math.max(0, Math.min(views.length - 1, idx));
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    programmatic.current = true;
+    setViewAt(clamped);
+    track.scrollTo({ left: clamped * track.clientWidth, behavior: reduce ? "auto" : "smooth" });
+    setTimeout(() => { programmatic.current = false; }, 380);
+  };
+
+  const onTrackScroll = () => {
+    if (programmatic.current) return;
+    cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = requestAnimationFrame(() => {
+      const track = trackRef.current;
+      if (!track || !track.clientWidth) return;
+      const next = Math.round(track.scrollLeft / track.clientWidth);
+      setViewAt(Math.max(0, Math.min(views.length - 1, next)));
+    });
+  };
+
+  const onPhotoTap = () => {
+    if (!hasMulti) return;
+    const target = viewAt === 0 ? (backIdx > 0 ? backIdx : 1) : 0;
+    goView(target);
+  };
+
+  const currentView = views[viewAt];
+  const price = s.price ?? 0;
+  const mrp = s.mrp ?? 0;
+
+  return (
+    <article className="arrival-mobile-card">
+      <div className="mv-media">
+        {views.length ? (
+          <div
+            className="mv-track"
+            ref={trackRef}
+            onScroll={onTrackScroll}
+            onClick={onPhotoTap}
+            role={hasMulti ? "button" : undefined}
+            tabIndex={hasMulti ? 0 : undefined}
+            aria-label={hasMulti ? `${s.title}, showing ${currentView?.label ?? "Front"} view. Tap to toggle back view or swipe for more views.` : s.title}
+            onKeyDown={(e) => {
+              if (!hasMulti) return;
+              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPhotoTap(); }
+              if (e.key === "ArrowRight") goView(viewAt + 1);
+              if (e.key === "ArrowLeft") goView(viewAt - 1);
+            }}
+          >
+            {views.map((v, i) => (
+              <div key={v.src} className={`mv-pane${v.full ? " is-full" : ""}`}>
+                <img
+                  src={v.src}
+                  alt={`${s.title} - ${v.label} view`}
+                  draggable={false}
+                  loading={i <= 1 ? "eager" : "lazy"}
+                  decoding="async"
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <span className="photo-blank" />
+        )}
+
+        <span className="mv-new-pill">New</span>
+
+        <button
+          type="button"
+          className="mv-plus-pill"
+          onClick={(e) => { e.stopPropagation(); onOpenQuickView(); }}
+          aria-label={`Quick view ${s.title}`}
+        >
+          <PlusIcon />
+        </button>
+      </div>
+
+      <button type="button" className="mv-caption" onClick={onOpenQuickView}>
+        <strong>{s.title}</strong>
+        {price > 0 && (
+          <span className="mv-prices">
+            <b>{rupees(price)}</b>
+            {mrp > price && <s>{rupees(mrp)}</s>}
+          </span>
+        )}
+      </button>
+    </article>
+  );
+}
+
+/** Cards on a gentle curve on desktop; swipeable multi-view 2-col grid on mobile. */
+export function ArrivalsCarousel({ slides: given, whatsapp }: { slides: ArrivalSlide[]; whatsapp?: string }) {
+  const repeat = Math.max(1, Math.ceil(7 / Math.max(given.length, 1)));
+  const slides = Array.from({ length: repeat }, (_, r) => given.map((s) => ({ ...s, key: `${s.key}~${r}` }))).flat();
+  const total = slides.length;
+  const [progress, setProgress] = useState(0);
+  const [frontView, setFrontView] = useState<Record<string, number>>({});
+  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
+  const [quickSlide, setQuickSlide] = useState<ArrivalSlide | null>(null);
+  const [size, setSize] = useState({ w: 1280, card: 256 });
+  const stage = useRef<HTMLDivElement>(null);
+  const live = useRef(0);
+  const frame = useRef(0);
+  const drag = useRef<{ x: number; start: number; lastX: number; lastT: number; v: number; moved: boolean } | null>(null);
+  const cfg = configFor(size.w, size.card);
+
+  useEffect(() => {
+    const resize = () => setSize({ w: window.innerWidth, card: stage.current?.querySelector<HTMLElement>(".stack-card")?.offsetWidth || 256 });
+    resize();
+    window.addEventListener("resize", resize);
+    return () => { window.removeEventListener("resize", resize); cancelAnimationFrame(frame.current); };
+  }, []);
+
+  const set = (p: number) => { live.current = p; setProgress(p); };
+
+  /** Springs to a whole-number position (stiffness 200, damping 30). */
+  const settle = useCallback((target: number) => {
+    cancelAnimationFrame(frame.current);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { set(target); return; }
+    let v = 0, last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 1 / 30);
+      last = now;
+      v += (-200 * (live.current - target) - 30 * v) * dt;
+      const next = live.current + v * dt;
+      if (Math.abs(next - target) < 0.001 && Math.abs(v) < 0.01) { set(target); return; }
+      set(next);
+      frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+  }, []);
+
+  const go = (by: number) => settle(Math.round(live.current) + by);
+
+  const onDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    cancelAnimationFrame(frame.current);
+    drag.current = { x: e.clientX, start: live.current, lastX: e.clientX, lastT: e.timeStamp, v: 0, moved: false };
+  };
+  const onMove = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) > 6) { d.moved = true; e.currentTarget.setPointerCapture(e.pointerId); }
+    if (!d.moved) return;
+    const dt = e.timeStamp - d.lastT;
+    if (dt > 0) d.v = ((e.clientX - d.lastX) / dt) * 1000;
+    d.lastX = e.clientX; d.lastT = e.timeStamp;
+    set(d.start - dx / cfg.sensitivity);
+  };
+  const onUp = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved) { drag.current = null; return; }
+    const shift = Math.max(-3, Math.min(3, Math.round(-(e.clientX - d.x) / cfg.distance - d.v / cfg.velocity)));
+    settle(Math.round(d.start) + shift);
+    setTimeout(() => { drag.current = null; }, 0);
+  };
+
+  const active = ((Math.round(progress) % total) + total) % total;
+  const activeSlide = slides[active];
+  const activeBaseKey = activeSlide ? activeSlide.key.split("~")[0]! : "";
+
+  return (
+    <>
+      <div className="arrival-mobile" role="region" aria-label="New arrivals">
+        <div className="arrival-mobile-track">
+          {given.map((s) => (
+            <MobileArrivalCard
+              key={s.key}
+              s={s}
+              onOpenQuickView={() => setQuickSlide(s)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="stack" role="group" aria-roledescription="carousel" aria-label="New arrivals"
+        onKeyDown={(e) => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); }}>
+        <div className="stack-wrap">
+          <button type="button" className="stack-arrow prev" aria-label="Previous new arrival" onClick={() => go(-1)}>
+            <ChevronLeftIcon />
+          </button>
+
+          <div className="stack-stage" ref={stage} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+            {slides.map((s, i) => {
+              let o = (i - progress) % total;
+              if (o > total / 2) o -= total;
+              if (o < -total / 2) o += total;
+              const a = Math.abs(o);
+              const turn = o * cfg.step;
+              const style = {
+                transform: `translate3d(${r2(cfg.radius * Math.sin(turn))}px, 0px, ${r2(cfg.radius * (1 - Math.cos(turn)))}px) rotateY(${r2((-turn * 180) / Math.PI)}deg)`,
+                opacity: r2(lerp(o, [-total / 2, -total / 2 + 0.5, 0, total / 2 - 0.5, total / 2], [0, 1, 1, 1, 0])),
+                zIndex: Math.round(100 - a * 10),
+                "--shade": r2(lerp(a, [0, 0.5, 3], [0, 0.08, 0.2])),
+                "--text": r2(lerp(a, [0, 0.5], [1, 0])),
+                "--bg": s.bg,
+              } as CSSProperties;
+              const front = i === active;
+              const baseKey = s.key.split("~")[0]!;
+              const picked = s.views?.length ? s.views[frontView[baseKey] ?? 0] ?? s.views[0] : undefined;
+              const src = picked?.src ?? s.image;
+              const isFull = picked ? Boolean(picked.full) : s.fit === "cover";
+              return (
+                <div
+                  key={s.key}
+                  className={`stack-card${isFull ? " cover" : " contain"}${s.views?.length ? " is-studio" : ""}`}
+                  style={style}
+                  aria-hidden={!front || undefined}
+                >
+                  <Link
+                    href={s.href}
+                    className="stack-hit"
+                    draggable={false}
+                    tabIndex={front ? 0 : -1}
+                    aria-label={s.title}
+                    onClick={(e) => {
+                      if (drag.current?.moved) { e.preventDefault(); return; }
+                      if (!front) { e.preventDefault(); settle(Math.round(live.current) + Math.round(o)); return; }
+                      if (s.views?.length) {
+                        e.preventDefault();
+                        const cur = frontView[baseKey] ?? 0;
+                        const back = Math.max(1, s.views.findIndex((v) => v.label.toLowerCase() === "back"));
+                        setFrontView((old) => ({ ...old, [baseKey]: cur === 0 ? back : 0 }));
+                      }
+                    }}
+                  >
+                    {src ? <img src={src} alt="" draggable={false} loading="lazy" decoding="async" /> : <span className="photo-blank" />}
+                    {!s.views?.length && (
+                      <span className="stack-text"><strong>{s.title}</strong><small>{s.description}</small></span>
+                    )}
+                  </Link>
+                  <span className="stack-badge">{s.badge}</span>
+                  {front && s.views?.length ? (
+                    <button
+                      type="button"
+                      className="stack-plus"
+                      aria-label={`Quick view ${s.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const match = given.find((g) => g.key === baseKey);
+                        if (match) setQuickSlide(match);
+                      }}
+                    >
+                      <PlusIcon />
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          <button type="button" className="stack-arrow next" aria-label="Next new arrival" onClick={() => go(1)}>
+            <ChevronRightIcon />
+          </button>
+        </div>
+
+        {activeSlide && (
+          <div className="stack-meta">
+            <button
+              type="button"
+              className="stack-caption"
+              onClick={() => {
+                const match = given.find((g) => g.key === activeBaseKey);
+                if (match) setQuickSlide(match);
+              }}
+            >
+              <strong>{activeSlide.title}</strong>
+              {(activeSlide.price ?? 0) > 0 && (
+                <span className="stack-prices">
+                  <b>{rupees(activeSlide.price!)}</b>
+                  {(activeSlide.mrp ?? 0) > activeSlide.price! && <s>{rupees(activeSlide.mrp!)}</s>}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <QuickViewSheet
+        slide={quickSlide}
+        whatsapp={whatsapp}
+        selectedSize={quickSlide ? (selectedSizes[quickSlide.key] ?? "") : ""}
+        onPickSize={(sz) => {
+          if (!quickSlide) return;
+          setSelectedSizes((old) => ({ ...old, [quickSlide.key]: sz }));
+        }}
+        onClose={() => setQuickSlide(null)}
+      />
+    </>
+  );
+}
