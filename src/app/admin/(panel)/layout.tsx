@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { requireAdmin } from "@/lib/session";
 import { logout } from "../actions";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { default: "Admin", template: "%s | Diya Closet admin" }, robots: { index: false } };
 
 const PAGES = [["/admin", "Orders"], ["/admin/dresses", "Dresses"], ["/admin/collections", "Collections"], ["/admin/photos", "Photos"], ["/admin/reviews", "Reviews"], ["/admin/shop", "Shop details"]] as const;
