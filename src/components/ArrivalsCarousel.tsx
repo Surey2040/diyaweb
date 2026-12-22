@@ -197,6 +197,28 @@ function MobileArrivalCard({
   );
 }
 
+/**
+ * Paints the arch behind a product photo in the colour of the photo's own top corners, so the photo's
+ * backdrop and the arch read as one surface and no box shows around the dress.
+ */
+function matchPhotoEdge(img: HTMLImageElement) {
+  const card = img.closest<HTMLElement>(".stack-card");
+  // Once per photo: the carousel re-renders on every drag frame.
+  if (!card || !img.naturalWidth || card.dataset.edgeFor === img.currentSrc) return;
+  card.dataset.edgeFor = img.currentSrc;
+  try {
+    const c = document.createElement("canvas");
+    c.width = 2; c.height = 1;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    if (!x) return;
+    const w = img.naturalWidth * 0.06, h = img.naturalHeight * 0.05;
+    x.drawImage(img, 0, 0, w, h, 0, 0, 1, 1);
+    x.drawImage(img, img.naturalWidth - w, 0, w, h, 1, 0, 1, 1);
+    const d = x.getImageData(0, 0, 2, 1).data;
+    card.style.setProperty("--edge", `rgb(${(d[0]! + d[4]!) >> 1} ${(d[1]! + d[5]!) >> 1} ${(d[2]! + d[6]!) >> 1})`);
+  } catch { /* a photo from another site cannot be read: the default arch colour stays */ }
+}
+
 /** Cards on a gentle curve on desktop; swipeable multi-view 2-col grid on mobile. */
 export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; whatsapp?: string }) {
   const openQuickView = useQuickView();
@@ -344,11 +366,13 @@ export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; wh
                       if (match) { e.preventDefault(); openQuickView(match); }
                     }}
                   >
-                    {src ? <img src={src} alt="" draggable={false} loading="lazy" decoding="async" /> : <span className="photo-blank" />}
+                    {src ? <img src={src} alt="" draggable={false} loading="lazy" decoding="async" onLoad={(e) => matchPhotoEdge(e.currentTarget)} ref={(el) => { if (el?.complete) matchPhotoEdge(el); }} /> : <span className="photo-blank" />}
                     {!s.views?.length && (
                       <span className="stack-text"><strong>{s.title}</strong><small>{s.description}</small></span>
                     )}
                   </Link>
+                  {/* A thin inner line that follows the arch, like a carved window frame. */}
+                  <span className="stack-frame" aria-hidden="true" />
                   <span className="stack-badge">{s.soldOut ? "Sold out" : s.badge || (off > 0 ? `−${off}%` : "New")}</span>
                   {front && (
                     <>

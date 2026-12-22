@@ -7,12 +7,13 @@ import type { DeliveryRules } from "@/lib/pricing";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { refreshCards, useBag } from "./bag-store";
 import { BagPanel } from "./BagPanel";
-import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, UserIcon } from "./icons";
+import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, SearchIcon, UserIcon } from "./icons";
 import { LikesPanel } from "./LikesPanel";
 import { Panel } from "./Panel";
 import { QuickViewSheet } from "./QuickViewSheet";
+import { SearchPanel } from "./SearchPanel";
 
-type PanelName = "menu" | "likes" | "bag" | null;
+type PanelName = "menu" | "likes" | "bag" | "search" | null;
 const OpenPanel = createContext<(name: PanelName) => void>(() => {});
 const ShopWhatsapp = createContext<string>("");
 const OpenQuickView = createContext<(slide: ArrivalSlide) => void>(() => {});
@@ -60,7 +61,6 @@ export function ShopFrame({
   const close = () => setPanel(null);
 
   const byId = useMemo(() => new Map(catalog.map((s) => [s.productId, s])), [catalog]);
-  const freeText = freeDeliveryText(delivery);
 
   // Cards from the bag or likes carry little: show the dress's full details when the shop has them.
   const openQuickView = (slide: ArrivalSlide) => {
@@ -69,16 +69,26 @@ export function ShopFrame({
   };
 
   useEffect(() => {
-    if (panel !== "menu") void refreshCards();
+    if (panel !== "menu" && panel !== "search") void refreshCards();
   }, [panel]);
+
+  // Over the home hero the nav starts see-through and turns plum once the page moves.
+  const [solid, setSolid] = useState(false);
+  useEffect(() => {
+    const check = () => setSolid(window.scrollY > 8);
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, []);
 
   return (
     <ShopCatalog value={catalog}><ShopDelivery value={delivery}><ShopWhatsapp value={whatsapp}>
       <OpenPanel value={setPanel}>
         <OpenQuickView value={openQuickView}>
-          <nav className="nav" aria-label="Main">
+          <nav className={`nav${solid ? " is-solid" : ""}`} aria-label="Main">
             <div className="nav-left">
               <button type="button" className="icon-btn nav-menu" aria-label="Open menu" onClick={() => setPanel("menu")}><MenuIcon /></button>
+              <button type="button" className="icon-btn nav-search m-only" aria-label="Search dresses" onClick={() => setPanel("search")}><SearchIcon /></button>
             </div>
             <Link className="nav-logo" href="/" aria-label="Diya Closet home">
               <span className="logo-spark" aria-hidden="true" />
@@ -90,34 +100,17 @@ export function ShopFrame({
               <Link href="/#contact">Contact</Link>
             </div>
             <div className="nav-right">
-              <button type="button" className="icon-btn nav-like" aria-label={`Open likes, ${likes.length} saved`} onClick={() => setPanel("likes")}>
-                <HeartIcon />{likes.length > 0 && <span className="count">{likes.length}</span>}
-              </button>
-              {/* The shop owner's way in: the admin asks for the password first. */}
+              <button type="button" className="icon-btn nav-search d-only" aria-label="Search dresses" onClick={() => setPanel("search")}><SearchIcon /></button>
+              {/* The shop owner's way in: the admin asks for the username and password first. */}
               <Link className="icon-btn nav-login" href="/admin" aria-label="Shop owner login" prefetch={false}><UserIcon /></Link>
+              <button type="button" className="icon-btn nav-like" aria-label={`Open likes, ${likes.length} saved`} onClick={() => setPanel("likes")}>
+                <HeartIcon /><span className="count">{likes.length}</span>
+              </button>
               <button type="button" className="icon-btn bag-btn" aria-label={`Open bag, ${pieces} items`} onClick={() => setPanel("bag")}>
-                <img className="bag-img" src="/bag-icon.webp" alt="" width={24} height={30} />{pieces > 0 && <span className="count">{pieces}</span>}
+                <BagIcon /><span className="count">{pieces}</span>
               </button>
             </div>
           </nav>
-
-          <div className="ticker" aria-label="Store highlights">
-            <div className="ticker-track">
-              {[0, 1].map((copy) => (
-                <div className="ticker-group" key={copy} aria-hidden={copy === 1 || undefined}>
-                  <span>New Season Drop</span>
-                  <i aria-hidden="true" />
-                  {freeText && <><span>{freeText}</span><i aria-hidden="true" /></>}
-                  <span>Handpicked Small Batches</span>
-                  <i aria-hidden="true" />
-                  <span>Easy 5-Day Size Swap</span>
-                  <i aria-hidden="true" />
-                  <span>Order on WhatsApp</span>
-                  <i aria-hidden="true" />
-                </div>
-              ))}
-            </div>
-          </div>
 
           {children}
 
@@ -152,6 +145,7 @@ export function ShopFrame({
             </div>
             {chatUrl && <a className="btn full" href={chatUrl} target="_blank" rel="noopener">Chat on WhatsApp</a>}
           </Panel>
+          <Panel title="Search" open={panel === "search"} onClose={close}>{panel === "search" && <SearchPanel />}</Panel>
           <Panel title="Your likes" open={panel === "likes"} onClose={close}><LikesPanel /></Panel>
           <Panel title="Your bag" edgeBag open={panel === "bag"} onClose={close}><BagPanel onClose={close} /></Panel>
 

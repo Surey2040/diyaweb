@@ -39,9 +39,6 @@ export function CollectionBrowser({
   const config = subs.length ? { allPhoto: allPhoto ?? entries[0]?.image ?? "", items: subs } : undefined;
   const validInitial = config?.items.some((s) => s.slug === initialSub) ? initialSub! : "all";
   const [activeSub, setActiveSub] = useState(validInitial);
-  const openQuickView = useQuickView();
-  const { likes } = useBag();
-
   const activeObj = config?.items.find((s) => s.slug === activeSub);
 
   const selectSub = (slug: string) => {
@@ -110,44 +107,7 @@ export function CollectionBrowser({
 
       {totalCount > 0 ? (
         <div className="grid wide">
-          {shown.map((item) => {
-            const cover = item.views?.[0]?.src ?? item.image;
-            const fullBleed = item.fit === "cover";
-            const off = discountPercent(item.price, item.mrp);
-            const pillText = item.soldOut ? "Sold out" : off > 0 ? `−${off}%` : item.badge;
-            const pCard = cardFromSlide(item);
-            const liked = likes.includes(pCard.id);
-
-            return (
-              <article className="col-card" key={item.key}>
-                <div
-                  className={`col-card-stage${fullBleed ? " is-full" : ""}`}
-                  style={{ background: item.bg ?? "#ffffff" }}
-                  onClick={() => openQuickView(item)}
-                >
-                  {cover && <img src={cover} alt={item.title} loading="lazy" decoding="async" />}
-                  {pillText && <span className="col-badge">{pillText}</span>}
-                  <button
-                    type="button"
-                    className={`card-heart col-heart${liked ? " on" : ""}`}
-                    aria-pressed={liked}
-                    aria-label={liked ? `Remove ${item.title} from likes` : `Save ${item.title} to likes`}
-                    onClick={(e) => { e.stopPropagation(); toggleLike(pCard); }}
-                  >
-                    <HeartIcon />
-                  </button>
-                  <QuickPick card={pCard} className="col-plus" onOpen={() => openQuickView(item)} />
-                </div>
-                <button type="button" className="col-card-foot" onClick={() => openQuickView(item)}>
-                  <strong className="col-card-title">{item.title}</strong>
-                  <span className="col-card-prices">
-                    {item.price ? <b>{rupees(item.price)}</b> : <b>Ask price</b>}
-                    {item.mrp && item.price && item.mrp > item.price ? <s>{rupees(item.mrp)}</s> : null}
-                  </span>
-                </button>
-              </article>
-            );
-          })}
+          {shown.map((item) => <ColCard key={item.key} item={item} />)}
 
 
         </div>
@@ -155,5 +115,46 @@ export function CollectionBrowser({
         <p className="empty">Nothing here right now. Try another variety above or check back soon.</p>
       )}
     </>
+  );
+}
+
+/** One dress in a shop grid: photo with badge, heart and "+", then name and price. Tapping opens its details popup. */
+export function ColCard({ item }: { item: ArrivalSlide }) {
+  const openQuickView = useQuickView();
+  const { likes } = useBag();
+  const cover = item.views?.[0]?.src ?? item.image;
+  const off = discountPercent(item.price, item.mrp);
+  const pillText = item.soldOut ? "Sold out" : off > 0 ? `−${off}%` : item.badge;
+  const pCard = cardFromSlide(item);
+  const liked = likes.includes(pCard.id);
+
+  return (
+    <article className="col-card">
+      <div
+        className={`col-card-stage${item.fit === "cover" ? " is-full" : ""}`}
+        style={{ background: item.bg ?? "#ffffff" }}
+        onClick={() => openQuickView(item)}
+      >
+        {cover && <img src={cover} alt={item.title} loading="lazy" decoding="async" />}
+        {pillText && <span className="col-badge">{pillText}</span>}
+        <button
+          type="button"
+          className={`card-heart col-heart${liked ? " on" : ""}`}
+          aria-pressed={liked}
+          aria-label={liked ? `Remove ${item.title} from likes` : `Save ${item.title} to likes`}
+          onClick={(e) => { e.stopPropagation(); toggleLike(pCard); }}
+        >
+          <HeartIcon />
+        </button>
+        <QuickPick card={pCard} className="col-plus" onOpen={() => openQuickView(item)} />
+      </div>
+      <button type="button" className="col-card-foot" onClick={() => openQuickView(item)}>
+        <strong className="col-card-title">{item.title}</strong>
+        <span className="col-card-prices">
+          {item.price ? <b>{rupees(item.price)}</b> : <b>Ask price</b>}
+          {item.mrp && item.price && item.mrp > item.price ? <s>{rupees(item.mrp)}</s> : null}
+        </span>
+      </button>
+    </article>
   );
 }

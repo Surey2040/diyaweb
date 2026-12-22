@@ -9,14 +9,16 @@
   --lilac: #cdb4da;
   /* 60% Lilac canvas: the colour the landing photo's wall fades into, carried down the whole shop.
      Cards stay white so the dress photos (shot on white) sit cleanly on it. */
-  --canvas: #e1cde9;
-  --mist: #ecdef2;
-  --lilac-soft: #ecdef2;
+  /* Off-white page: the lilac hero photo fades into it, and the lilac stays in the accents. */
+  --canvas: #faf7f3;
+  --mist: #f3edf4;
+  --lilac-soft: #f3edf4;
   --white: #ffffff;
-  --photo-bg: #f4ecf7;
-  /* Apple system fonts (SF Pro) first; Inter where they are missing (Windows, Android). */
-  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Variable", "Helvetica Neue", Arial, sans-serif;
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Helvetica Neue", Arial, sans-serif;
+  --photo-bg: #f5f0f4;
+  /* Headings and dress names: Fraunces, a soft editorial serif. Everything else: Plus Jakarta Sans. */
+  --heading: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --display: "Plus Jakarta Sans Variable", system-ui, "Segoe UI", Arial, sans-serif;
+  --sans: "Plus Jakarta Sans Variable", system-ui, "Segoe UI", Arial, sans-serif;
   --nav: 60px;
 }
 
@@ -38,8 +40,10 @@ h1, h2 { font-weight: 400; }
 
 .wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
 .title, .bento-name, .order-code, .footer h2, .panel h2, .menu-links a, .review blockquote {
-  font-family: var(--display); font-weight: 600; letter-spacing: -0.025em;
+  font-family: var(--heading); font-weight: 500; letter-spacing: -0.02em;
 }
+/* The italic word in a heading: Fraunces italic, lighter and in mauve. */
+.title em { font-family: var(--heading); font-style: italic; font-weight: 350; letter-spacing: -0.01em; }
 .title { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--plum); color: var(--white); font-size: 14px; font-weight: 500; letter-spacing: .02em; text-decoration: none; }
@@ -72,12 +76,16 @@ h1, h2 { font-weight: 400; }
 .nav-right { grid-area: right; justify-self: end; display: flex; align-items: center; gap: 4px; }
 .nav-cta { display: none; }
 .count { position: absolute; top: 2px; right: -2px; z-index: 2; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--lilac); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 19px; text-align: center; }
-.nav .bag-btn { width: 36px; height: 36px; border-radius: 50%; background: rgb(250 245 252 / .94); box-shadow: 0 4px 12px -4px rgb(22 10 30 / .45); transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+/* Nav icons: thin line icons with a small white count, the same on every page. */
+.nav .icon-btn .icon { width: 23px; height: 23px; stroke-width: 1.45; }
+.nav .count { top: 5px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ffffff; color: var(--plum); font-size: 10px; line-height: 16px; box-shadow: 0 2px 6px -2px rgb(22 10 30 / .45); }
+.nav .bag-btn { transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
 .nav .bag-btn:active { transform: scale(.9); }
 .nav-login { color: #f4eef7; }
+.nav .d-only { display: none; }
+@media (min-width: 760px) { .nav .d-only { display: inline-flex; } .nav .m-only { display: none; } }
 /* Phones: Likes is in the bottom dock, so the login takes the heart's place beside the bag. */
 @media (max-width: 759px) { .nav .nav-like { display: none; } }
-.bag-img { height: 25px; width: auto; object-fit: contain; filter: drop-shadow(0 1px 2px rgb(75 49 92 / .25)); transform: translateY(-0.5px); }
 
 @media (max-width: 759px) {
   .nav {
@@ -106,7 +114,8 @@ h1, h2 { font-weight: 400; }
 .vibe.diya-hero {
   position: relative;
   width: 100%;
-  height: clamp(480px, calc(100svh - var(--nav) - 34px), 650px);
+  /* A wide banner like a store front: the nav sits on top of it, and the next section peeks in below. */
+  height: clamp(460px, min(40vw, 100svh), 760px);
   overflow: hidden;
   background: var(--canvas);
   isolation: isolate;
@@ -121,6 +130,9 @@ h1, h2 { font-weight: 400; }
   object-position: center top;
   pointer-events: none;
   user-select: none;
+  /* The photo fades out by itself before the hero ends, so its last row never shows as a line. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 97%);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent 97%);
 }
 .diya-bg-wash {
   position: absolute;
@@ -128,12 +140,15 @@ h1, h2 { font-weight: 400; }
   z-index: 1;
   /* The fade to the page colour sits on top, so the hero melts into the lilac below with no edge. */
   background:
+    linear-gradient(to bottom, rgb(46 24 60 / .42) 0%, rgb(46 24 60 / 0) 120px),
     linear-gradient(to bottom, transparent 0%, transparent 70%, var(--canvas) 97%, var(--canvas) 100%),
     radial-gradient(56% 62% at 50% 40%, rgb(250 247 251 / .28) 0%, rgb(245 239 247 / .10) 64%, transparent 100%);
   pointer-events: none;
 }
 
 .diya-stage { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; }
+/* Over everything at the bottom: the wall and her photo melt into the off-white page, so no edge shows where the hero ends. */
+.vibe.diya-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 26%; background: linear-gradient(to bottom, rgb(250 247 243 / 0), var(--canvas) 92%); pointer-events: none; }
 .diya-stage svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* The layers that move on scroll get their own GPU layer; HeroSlider writes their transform and opacity. */
 .diya-fly, .diya-outline { will-change: transform, opacity; }
@@ -180,13 +195,27 @@ html:has(.diya-hero) .nav-logo .logo-spark { opacity: 0; transform: scale(.4); }
 .diya-stage.is-tall { display: none; }
 /* Over the hero the nav and dock skip the live blur (they are nearly solid anyway): blurring the
    layered hero on every scroll frame is what made phones stutter. */
-html:has(.diya-hero) .nav { background: rgb(75 49 92 / .98); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Home: the nav floats over the hero, see-through at the top, plum as soon as the page moves.
+   No live blur over the hero: blurring the layered hero on every scroll frame made phones stutter. */
+html:has(.diya-hero) .nav {
+  margin-bottom: calc(-1 * var(--nav));
+  background: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: background .3s ease, border-color .3s ease, box-shadow .3s ease;
+}
+html:has(.diya-hero) .nav:not(.is-solid) .icon-btn { filter: drop-shadow(0 1px 3px rgb(30 12 40 / .45)); }
+html:has(.diya-hero) .nav.is-solid { background: rgb(75 49 92 / .98); border-bottom-color: rgb(126 96 139 / .38); box-shadow: 0 6px 20px -12px rgb(26 12 36 / .55); }
 
 @media (max-width: 759px) {
-  .vibe.diya-hero { height: calc(100svh - var(--nav) - 34px); min-height: 480px; max-height: 760px; }
+  .vibe.diya-hero { height: 100svh; min-height: 540px; max-height: 820px; }
   html:has(.diya-hero) .m-dock { background: rgb(56 35 70 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .diya-stage.is-wide { display: none; }
-  .diya-stage.is-tall { display: block; }
+  /* The wall runs up behind the see-through nav; the wordmark and model start below it, so nothing is cut. */
+  /* No taller than 1.6x the width (the stage's 400:640 shape), so the wordmark is never cut at the sides. */
+  .diya-stage.is-tall { display: block; top: var(--nav); bottom: auto; height: min(calc(100% - var(--nav)), 160vw); }
 }
 
 /* Centered slide switcher pills (shown only when 2+ slides exist) */
@@ -539,6 +568,11 @@ html:has(.diya-hero) .nav { background: rgb(75 49 92 / .98); backdrop-filter: no
 main:has(> .arrivals) { overflow-x: clip; }
 .arrivals .title { margin-bottom: 8px; text-align: center; color: var(--plum); }
 .arrivals .title em { font-style: italic; font-weight: 300; color: var(--mauve); }
+/* Section heading: a small spaced-out label over one line of copy. */
+.sec-head { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 8px; text-align: center; }
+.sec-head .title { margin: 0; font-weight: 450; letter-spacing: -.02em; text-wrap: balance; }
+.eyebrow { display: inline-flex; align-items: center; gap: 10px; margin: 0; color: var(--mauve); font-size: 12px; font-weight: 650; letter-spacing: .2em; text-transform: uppercase; }
+.eyebrow::before, .eyebrow::after { content: ""; width: 22px; height: 1px; background: currentColor; opacity: .45; }
 
 /* Phones: crisp minimal 2-column grid matching the clean lookbook card style. */
 .arrival-mobile { margin-inline: -4px; }
@@ -548,6 +582,19 @@ main:has(> .arrivals) { overflow-x: clip; }
   gap: 18px 10px;
   padding: 0;
 }
+/* Two to a row; an odd one left at the end sits alone in the centre, the same width as the others. */
+.arrival-mobile-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1; justify-self: center; width: calc((100% - 10px) / 2); position: relative;
+}
+/* ...with two lotus on each side of it, as tall as its photo. Only that lone card gets them. */
+.arrival-mobile-card:last-child:nth-child(odd)::before,
+.arrival-mobile-card:last-child:nth-child(odd)::after {
+  content: ""; position: absolute; top: 0; width: calc(50% - 4px); aspect-ratio: 1 / 2.6; pointer-events: none;
+  background-image: url("/decor/lotus.svg"), url("/decor/lotus.svg"); background-repeat: no-repeat;
+  background-position: 28% 26%, 72% 74%; background-size: 36px auto, 36px auto;
+}
+.arrival-mobile-card:last-child:nth-child(odd)::before { right: calc(100% + 5px); }
+.arrival-mobile-card:last-child:nth-child(odd)::after { left: calc(100% + 5px); transform: scaleX(-1); }
 .arrival-mobile-card {
   display: flex;
   flex-direction: column;
@@ -556,7 +603,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 }
 .mv-media {
   position: relative;
-  aspect-ratio: 1 / 1.08;
+  aspect-ratio: 1 / 1.3;
   overflow: hidden;
   border-radius: 16px;
   background: #ffffff;
@@ -688,6 +735,11 @@ main:has(> .arrivals) { overflow-x: clip; }
 @media (max-width: 759px) {
   .arrivals { min-height: 0; display: block; padding-top: 26px; padding-bottom: 40px; }
   .arrivals .title { margin-bottom: 16px; text-align: left; }
+  .sec-head { gap: 8px; margin-bottom: 16px; }
+  .vibe.diya-hero::after { height: 14%; }
+  .arrivals { padding-top: 8px; }
+  .sec-head .title { font-size: 26px; text-align: center; }
+  .eyebrow { font-size: 11px; }
   .collections { padding-top: 42px; padding-bottom: 54px; }
   .collections .title { margin-bottom: 20px; text-align: left; font-size: 28px; }
   .bento { grid-auto-rows: 138px; gap: 9px; }
@@ -699,7 +751,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 
 /* New arrivals: a fanned stack you drag sideways on desktop/Windows.
    --w is the front card's width; it shrinks on short or narrow screens so the whole section fits one screen. */
-.stack { --w: clamp(180px, min((100svh - var(--nav) - 210px) / 1.32, 34vw), 278px); display: none; flex-direction: column; align-items: center; gap: 6px; outline: none; }
+.stack { --w: clamp(180px, min((100svh - var(--nav) - 210px) / 1.42, 30vw), 270px); display: none; flex-direction: column; align-items: center; gap: 6px; outline: none; }
 .stack-wrap {
   position: relative;
   width: 100%;
@@ -708,7 +760,7 @@ main:has(> .arrivals) { overflow-x: clip; }
   justify-content: center;
 }
 .stack-stage {
-  position: relative; width: 100vw; margin-inline: calc(50% - 50vw); height: calc(var(--w) * 1.12 + 84px); padding-block: 42px; overflow-x: clip; overflow-y: visible; /* sides only, so the card shadows fade out with no edge */
+  position: relative; width: 100vw; margin-inline: calc(50% - 50vw); height: calc(var(--w) * 1.36 + 84px); padding-block: 42px; overflow-x: clip; overflow-y: visible; /* sides only, so the card shadows fade out with no edge */
   display: flex; align-items: center; justify-content: center; perspective: calc(var(--w) * 9);
   touch-action: pan-y; user-select: none; cursor: grab;
 }
@@ -737,20 +789,28 @@ main:has(> .arrivals) { overflow-x: clip; }
 .stack-arrow.next { right: 16px; }
 .stack-arrow .icon { width: 20px; height: 20px; stroke-width: 1.8; }
 
+/* Laptop new arrivals: each piece in a tall arch, like a carved jharokha window. */
 .stack-card {
-  position: absolute; width: var(--w); aspect-ratio: 1 / 1.12; border-radius: 20px; overflow: hidden;
-  background: #ffffff;
+  --arch: calc(var(--w) / 2);
+  position: absolute; width: var(--w); aspect-ratio: 1 / 1.36; overflow: hidden;
+  border-radius: var(--arch) var(--arch) 22px 22px;
+  background: radial-gradient(120% 75% at 50% 38%, #ffffff 0%, #f8f2f9 52%, #ecdff1 100%);
+  box-shadow: 0 26px 50px -28px rgb(54 32 68 / .38), 0 4px 14px -6px rgb(54 32 68 / .1);
   will-change: transform; -webkit-user-drag: none;
 }
+.stack-frame {
+  position: absolute; inset: 9px; z-index: 2; pointer-events: none;
+  border: 1px solid rgb(107 76 121 / .26);
+  border-radius: calc(var(--arch) - 9px) calc(var(--arch) - 9px) 15px 15px;
+}
+.stack-card.cover .stack-frame { border-color: rgb(255 255 255 / .7); }
 .stack-hit { position: absolute; inset: 0; display: block; color: inherit; text-decoration: none; }
 .stack-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; pointer-events: none; transition: transform .55s cubic-bezier(.22, 1, .36, 1); }
-.stack-card.contain img { object-fit: contain; object-position: center center; top: 0; height: 100%; }
-.stack-card.is-studio {
-  background: #ffffff;
-  border: 1px solid rgb(126 96 139 / .14);
-  box-shadow: 0 22px 46px -22px rgb(54 32 68 / .28), 0 4px 12px -4px rgb(54 32 68 / .08);
-}
-.stack-card.is-studio.contain img { padding: 14px 10px; }
+/* Product photos show whole, sitting on the arch floor; the arch takes the photo's own backdrop colour
+   (matchPhotoEdge in ArrivalsCarousel.tsx), so no box shows around the dress. */
+.stack-card.contain { background: var(--edge, #efecf1); }
+.stack-card.contain img { object-fit: contain; object-position: center bottom; }
+
 .stack-card.is-studio::after { display: none; }
 .stack-card:hover img { transform: scale(1.045); }
 .stack-card::before { content: ""; position: absolute; inset: 0; z-index: 1; background: #4b315c; opacity: var(--shade); pointer-events: none; transition: opacity .3s ease; }
@@ -759,12 +819,12 @@ main:has(> .arrivals) { overflow-x: clip; }
   background: linear-gradient(to top, rgb(38 22 47 / .82), rgb(38 22 47 / .15) 45%, transparent 65%);
 }
 .stack-badge {
-  position: absolute; top: 12px; left: 12px; right: auto; z-index: 3; width: auto; padding: 3px 9px; border-radius: 99px;
+  position: absolute; top: 20px; left: 50%; right: auto; z-index: 3; transform: translateX(-50%); width: auto; padding: 3px 9px; border-radius: 99px;
   background: rgb(255 255 255 / .94); backdrop-filter: blur(6px); color: var(--plum); font-size: 9.5px; font-weight: 650; letter-spacing: .02em;
   box-shadow: 0 2px 8px -3px rgb(54 32 68 / .18);
 }
 .stack-plus {
-  position: absolute; right: 12px; bottom: 12px; z-index: 3;
+  position: absolute; right: 18px; bottom: 18px; z-index: 3;
   display: grid; place-items: center;
   width: 44px; height: 32px; padding: 0; border: 0; border-radius: 999px;
   background: rgb(239 234 242 / .94); backdrop-filter: blur(8px);
@@ -772,7 +832,7 @@ main:has(> .arrivals) { overflow-x: clip; }
   box-shadow: 0 6px 16px -6px rgb(54 32 68 / .3);
   transition: background .2s ease, color .2s ease, transform .18s ease;
 }
-.stack-heart { top: 12px; right: 12px; width: 34px; height: 34px; }
+.stack-heart { top: auto; bottom: 18px; left: 18px; right: auto; width: 34px; height: 34px; }
 .stack-plus:hover { background: var(--plum); color: var(--white); transform: scale(1.06); }
 .stack-plus .icon { width: 17px; height: 17px; stroke-width: 1.9; }
 
@@ -794,10 +854,10 @@ main:has(> .arrivals) { overflow-x: clip; }
   text-align: center;
 }
 .stack-caption strong {
-  font-family: var(--display);
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -.02em;
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 450;
+  letter-spacing: -.01em;
   color: var(--ink);
 }
 .stack-caption:hover strong { text-decoration: underline; text-underline-offset: 4px; }
@@ -845,8 +905,8 @@ main:has(> .arrivals) { overflow-x: clip; }
 .stack-text strong { font-family: var(--display); font-size: 17px; font-weight: 500; line-height: 1.15; }
 .stack-text small { display: none; font-size: 12px; line-height: 1.4; color: rgb(255 255 255 / .75); }
 @media (min-width: 640px) {
-  .stack-badge { top: 12px; left: 12px; right: auto; }
-  .stack-text { left: 18px; right: 18px; bottom: 22px; text-align: left; }
+  .stack-badge { top: 20px; left: 50%; right: auto; }
+  .stack-text { left: 22px; right: 22px; bottom: 26px; text-align: center; align-items: center; }
   .stack-text strong { font-size: 20px; }
   .stack-text small { display: block; }
 }
@@ -885,7 +945,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 /* Plain white text on the dark fade at the bottom of the photo. */
 .bento-name {
   position: absolute; left: 14px; bottom: 12px; z-index: 1; max-width: calc(100% - 28px);
-  color: var(--white); font-size: 13px; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-shadow: 0 1px 10px rgb(38 22 47 / .4);
+  color: var(--white); font-size: 16px; font-weight: 400; line-height: 1.15; letter-spacing: 0; text-shadow: 0 1px 10px rgb(38 22 47 / .4);
 }
 @media (min-width: 760px) {
   .collections { min-height: calc(100svh - var(--nav)); display: flex; flex-direction: column; justify-content: center; }
@@ -893,7 +953,7 @@ main:has(> .arrivals) { overflow-x: clip; }
     grid-template-columns: 1.2fr 1fr 1fr 1.2fr; grid-auto-rows: clamp(190px, (100svh - var(--nav) - 150px) / 2, 330px); gap: 14px;
     grid-template-areas: "a b c e" "a d d e";
   }
-  .bento-name { left: 18px; bottom: 16px; max-width: calc(100% - 36px); font-size: clamp(14px, 1.1vw, 16px); }
+  .bento-name { left: 18px; bottom: 16px; max-width: calc(100% - 36px); font-size: clamp(18px, 1.6vw, 24px); }
 }
 /* Cards rise in as they scroll into view (browsers with scroll-driven animations). */
 @media (prefers-reduced-motion: no-preference) {
@@ -918,10 +978,33 @@ main:has(> .arrivals) { overflow-x: clip; }
 
 /* ========== 5. REVIEWS ========== */
 .reviews { padding: 64px 0 0; background: var(--canvas); color: var(--plum); }
-.review-row { display: flex; gap: 14px; overflow-x: auto; padding: 28px max(20px, calc((100% - 1140px) / 2)) 0; scroll-snap-type: x proximity; scroll-padding-left: 20px; scrollbar-width: none; }
-.review { flex: 0 0 min(84vw, 420px); display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 160px; margin: 0; padding: 4px 24px 4px 20px; border-left: 2px solid var(--mauve); scroll-snap-align: start; }
-.review blockquote { margin: 0; font-size: 19px; line-height: 1.35; letter-spacing: -0.01em; color: var(--ink); }
-.review figcaption { color: var(--mauve); font-weight: 500; }
+.reviews .sec-head { margin-bottom: 0; text-align: center; }
+/* Phones: cards side by side, swipe to read more. Laptop: up to 3 in a centred row (more still scroll). */
+.review-row {
+  display: flex; gap: 14px; overflow-x: auto; padding: 24px max(20px, calc((100% - 1140px) / 2)) 10px;
+  scroll-snap-type: x proximity; scroll-padding-left: 20px; scrollbar-width: none;
+}
+.review-row::-webkit-scrollbar { display: none; }
+.review {
+  flex: 0 0 min(80vw, 360px); display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 22px 22px 20px;
+  border-radius: 18px; background: var(--white); box-shadow: 0 10px 26px -18px rgb(48 26 62 / .35), inset 0 0 0 1px rgb(75 49 92 / .07);
+  scroll-snap-align: start;
+}
+@media (min-width: 760px) {
+  .review-row[data-count="1"], .review-row[data-count="2"], .review-row[data-count="3"] { justify-content: center; }
+}
+.review-mark { display: block; width: 34px; height: 20px; background: url("/decor/lotus.svg") center / contain no-repeat; }
+.review blockquote { flex: 1; margin: 0; font-size: 18px; line-height: 1.4; letter-spacing: -0.01em; color: var(--ink); }
+.review figcaption { display: flex; align-items: center; gap: 10px; color: var(--mauve); font-weight: 500; font-size: 14px; }
+.review figcaption::before { content: ""; width: 18px; height: 1.5px; border-radius: 2px; background: #e8c98f; }
+/* No reviews yet: one soft card asking customers to share theirs. */
+.review-invite {
+  display: flex; flex-direction: column; align-items: center; gap: 14px; width: calc(100% - 40px); max-width: 520px; margin: 24px auto 0; padding: 28px 22px;
+  border-radius: 18px; background: var(--white); text-align: center;
+  box-shadow: 0 10px 26px -18px rgb(48 26 62 / .35), inset 0 0 0 1px rgb(75 49 92 / .07);
+}
+.review-invite p { margin: 0; font-family: var(--heading); font-size: 20px; line-height: 1.35; color: var(--ink); }
+.review-invite .review-mark { width: 42px; height: 25px; }
 
 /* ========== 6. INSTAGRAM: BOUTIQUE PROFILE CARD + 3-COL GRID ========== */
 .ig-section {
@@ -1195,7 +1278,7 @@ main:has(> .arrivals) { overflow-x: clip; }
   margin-bottom: 6px;
 }
 .bag-empty-halo img { height: 74px; width: auto; object-fit: contain; }
-.bag-empty h3 { font-family: var(--display); font-size: 21px; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; }
+.bag-empty h3 { font-family: var(--heading); font-size: 22px; font-weight: 500; color: var(--ink); letter-spacing: -0.02em; }
 .bag-empty p { max-width: 28ch; font-size: 13.5px; color: var(--mauve); line-height: 1.45; margin-bottom: 8px; }
 
 .bag-ship {
@@ -1617,7 +1700,7 @@ textarea { resize: vertical; }
   animation: col-banner-text .5s .08s cubic-bezier(.22, 1, .36, 1) both;
 }
 .col-banner-eyebrow { font-size: 10.5px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
-.col-banner-name { font-family: var(--display); font-size: clamp(26px, 7.4vw, 34px); font-weight: 650; line-height: 1.05; letter-spacing: -0.02em; }
+.col-banner-name { font-family: var(--heading); font-size: clamp(26px, 7.4vw, 34px); font-weight: 500; line-height: 1.05; letter-spacing: -0.02em; }
 .col-banner-line { font-size: 13px; line-height: 1.35; opacity: .92; }
 .col-banner-count {
   align-self: flex-start; margin-top: 6px; padding: 4px 10px; border-radius: 999px;
@@ -1693,6 +1776,109 @@ textarea { resize: vertical; }
   font-weight: 700;
   color: var(--ink);
 }
+
+/* Home: collections as photo cards (src/components/HomeCollections.tsx).
+   Light on purpose: no script, one tiny lotus SVG, only a CSS lift on hover. */
+.home-cols { min-height: 0; display: block; padding-top: 34px; padding-bottom: 20px; }
+.home-cols .sec-head { margin-bottom: 18px; }
+.home-cols .sec-head .title { font-size: clamp(26px, 3.4vw, 40px); text-align: center; }
+.rail {
+  --g: 118px; --gap: 14px;
+  overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: calc(var(--pad, 20px) + 14px); scrollbar-width: none;
+  margin: 0 calc(-1 * var(--pad, 20px));
+}
+.rail::-webkit-scrollbar { display: none; }
+/* The track is as wide as its cards; it sits in the centre and scrolls when there are too many. */
+.rail-track { position: relative; display: flex; gap: var(--gap); width: max-content; margin: 0 auto; padding: 10px calc(var(--pad, 20px) + 14px) 14px; }
+.hang {
+  position: relative; flex: 0 0 var(--g); display: flex; flex-direction: column; align-items: center;
+  color: var(--plum); text-decoration: none; scroll-snap-align: start;
+}
+.hang-swing { position: relative; width: 100%; transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+.garment {
+  position: relative; display: block; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden;
+  background: var(--photo-bg); box-shadow: 0 10px 22px -12px rgba(58, 26, 66, .45), 0 2px 4px rgba(58, 26, 66, .08);
+}
+.garment img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+.hang-name {
+  margin-top: 10px; font-family: var(--heading); font-size: 16px; font-weight: 600; line-height: 1.15; text-align: center;
+  background: linear-gradient(currentColor, currentColor) 50% 100% / 0 1px no-repeat; transition: background-size .3s ease;
+}
+@media (hover: hover) { .hang:hover .hang-name { background-size: 100% 1px; } }
+.hang:focus-visible .hang-name { background-size: 100% 1px; }
+.hang:focus-visible { outline: none; }
+.hang:focus-visible .garment { outline: 2px solid var(--plum); outline-offset: 3px; }
+/* A small lift on hover; none for people who turn motion off. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .hang:hover .hang-swing { transform: translateY(-6px); } }
+.hang:active .hang-swing { transform: scale(.98); }
+@media (min-width: 760px) {
+  /* Rows of up to 4 (--per, set by HomeCollections); the shorter last row sits in the centre. Tall cards. */
+  .rail {
+    --gap: 18px; --pad: 0px; overflow: visible;
+    --g: clamp(180px, (min(100vw - 56px, 1140px) - (var(--per, 4) - 1) * var(--gap)) / var(--per, 4), 230px);
+  }
+  .rail-track {
+    flex-wrap: wrap; justify-content: center; row-gap: 18px; width: auto; padding: 10px 0 14px;
+    max-width: calc(var(--per, 4) * var(--g) + (var(--per, 4) - 1) * var(--gap));
+  }
+  .garment { aspect-ratio: 4 / 5; border-radius: 16px; }
+  /* Four small lotus motifs (public/decor/lotus.svg) in a zig-zag on each side of the cards, as tall as
+     the rows, so the side margins don't look empty. Hidden where there is no room. */
+  .rail-track { position: relative; }
+  .rail-track::before, .rail-track::after {
+    content: ""; position: absolute; top: 10px; bottom: 44px; pointer-events: none;
+    width: min(164px, calc((100vw - 100%) / 2 - 36px));
+    background-image: url("/decor/lotus.svg"), url("/decor/lotus.svg"), url("/decor/lotus.svg"), url("/decor/lotus.svg");
+    background-repeat: no-repeat; background-size: 42px auto;
+    /* 1st and 3rd sit out at the far edge; 2nd and 4th stay near the cards. */
+    background-position: left 0 top 4%, right 12px top 34%, left 0 top 66%, right 12px top 96%;
+  }
+  /* The short last row's empty sides: two lotus each, between the side patterns and the cards. */
+  .rail[data-short] .gap-lotus {
+    display: block; bottom: 44px;
+    width: calc((var(--per, 4) - var(--last, 3)) * (var(--g) + var(--gap)) / 2 - var(--gap));
+    height: calc(var(--g) * 1.25);
+    background-position: 50% 24%, 50% 76%; background-size: 40px auto, 40px auto;
+  }
+  .rail-track::before { right: calc(100% + 26px); }
+  .rail-track::after { left: calc(100% + 26px); transform: scaleX(-1); }
+  .hang-name { font-size: 18px; }
+}
+@media (max-width: 759px) {
+  .home-cols { padding-top: 18px; padding-bottom: 28px; }
+  .home-cols .sec-head .title { font-size: 26px; }
+  /* Phones: a grid of up to 3 per row (--per-m), the shorter last row in the centre; no sideways scroll. */
+  .rail { --pad: 0px; --gap: 12px; overflow: visible; }
+  .rail-track { width: auto; flex-wrap: wrap; justify-content: center; row-gap: 16px; padding: 6px 0 8px; container-type: inline-size; }
+  /* Only when the last row is short (1 or 2 cards): two lotus on each side of it, in that row only. Full rows: none. */
+  .rail[data-short-m] .gap-lotus {
+    display: block; bottom: 8px;
+    width: calc((var(--per-m, 3) - var(--last-m, 1)) * ((100cqw - (var(--per-m, 3) - 1) * var(--gap)) / var(--per-m, 3) + var(--gap)) / 2 - var(--gap));
+    height: calc((100cqw - (var(--per-m, 3) - 1) * var(--gap)) / var(--per-m, 3) * 1.4);
+    background-position: 50% 28%, 50% 72%; background-size: 30px auto, 30px auto;
+  }
+  /* One card alone leaves a wider gap: the two lotus step in a zig-zag. */
+  .rail[data-short-m="1"] .gap-lotus { background-position: 28% 26%, 72% 74%; background-size: 34px auto, 34px auto; }
+  .hang { flex: 0 0 calc((100% - (var(--per-m, 3) - 1) * var(--gap)) / var(--per-m, 3)); }
+  /* Tall cards with the name inside, at the foot, white on a soft shade. */
+  .garment { aspect-ratio: 5 / 7; border-radius: 12px; }
+  .garment::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to top, rgb(43 24 52 / .72), rgb(43 24 52 / .18) 34%, transparent 52%);
+  }
+  /* The name in the heading serif with a short gold line under it. */
+  .hang-name {
+    position: absolute; left: 4px; right: 4px; bottom: 10px; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: var(--white); font-size: 13.5px; line-height: 1.1; text-shadow: 0 1px 6px rgb(30 14 38 / .45); background: none;
+  }
+  .hang-name::after { content: ""; width: 18px; height: 1.5px; margin-top: 2px; border-radius: 2px; background: #e8c98f; }
+}
+/* Lotus motifs for the empty room beside a short last row; shown by the rules above and in the laptop block. */
+.gap-lotus {
+  display: none; position: absolute; left: 0; pointer-events: none;
+  background-image: url("/decor/lotus.svg"), url("/decor/lotus.svg"); background-repeat: no-repeat;
+}
+.gap-lotus.is-right { left: auto; right: 0; transform: scaleX(-1); }
 .col-meta {
   display: flex;
   align-items: center;
@@ -1790,7 +1976,8 @@ textarea { resize: vertical; }
   .ajio-circle { width: 92px; height: 92px; }
   .ajio-label { font-size: 12.5px; }
 }
-.grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(156px, 100%), 1fr)); }
+/* Two dresses side by side even on 320-360px phones. */
+.grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); }
 .message { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; }
 
 /* ========== ADMIN ========== */
@@ -1918,7 +2105,7 @@ legend { padding: 0; font-weight: 500; }
   .footer-links { grid-template-columns: repeat(3, 1fr); }
   .grid.wide { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 44px 20px; }
   /* Laptop: one photo at a time, sized to the screen, swiped or scrolled sideways like on phones. */
-  .dress { --dress-h: min(640px, calc(100svh - var(--nav) - 34px - 64px)); flex-direction: row; align-items: flex-start; gap: 48px; padding-top: 32px; }
+  .dress { --dress-h: min(640px, calc(100svh - var(--nav) - 64px)); flex-direction: row; align-items: flex-start; gap: 48px; padding-top: 32px; }
   .dress-photos { flex: none; width: calc(var(--dress-h) * 3 / 4); margin: 0; padding: 0 0 8px; scrollbar-width: thin; scrollbar-color: var(--mauve) transparent; }
   .dress-photos > *, .dress-photos > :not(:only-child) { flex: 0 0 100%; height: var(--dress-h); border-radius: 18px; }
   .dress-text { flex: 1; min-width: 0; padding-top: 12px; }
@@ -2186,11 +2373,11 @@ legend { padding: 0; font-weight: 500; }
 }
 .qv-title {
   margin: 0;
-  font-family: var(--display);
-  font-size: clamp(21px, 5.6vw, 27px);
-  font-weight: 600;
+  font-family: var(--heading);
+  font-size: clamp(23px, 5.8vw, 30px);
+  font-weight: 500;
   line-height: 1.08;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 .qv-prices {
@@ -2340,7 +2527,7 @@ legend { padding: 0; font-weight: 500; }
 .qv-wa-card:active { transform: scale(.985); }
 .qv-wa-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .qv-wa-copy strong { font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); line-height: 1.2; }
-.qv-wa-copy strong em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--mauve); }
+.qv-wa-copy strong em { font-family: var(--heading); font-style: italic; font-weight: 400; color: var(--mauve); }
 .qv-wa-copy span { font-size: 11.5px; color: var(--mauve); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qv-wa-copy span b { font-weight: 700; color: var(--plum); }
 .qv-wa-btn {
@@ -2789,37 +2976,21 @@ legend { padding: 0; font-weight: 500; }
 }
 
 /* ========== EDITORIAL ENHANCEMENTS: TICKER, STORIES, CAMPAIGNS, BANNER, CRAFT ========== */
-.ticker {
-  overflow: hidden;
-  background: #d3bce0;
-  border-bottom: 1px solid rgb(126 96 139 / .16);
-  color: var(--plum);
-}
-.ticker-track {
-  display: flex;
-  width: max-content;
-  animation: ticker-scroll 28s linear infinite;
-}
-.ticker:hover .ticker-track { animation-play-state: paused; }
-.ticker-group {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 8px 20px 8px 0;
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.ticker-group i {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  background: var(--mauve);
-  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
-}
-@keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+/* Search panel (src/components/SearchPanel.tsx) */
+.search { display: flex; flex-direction: column; gap: 12px; }
+.search-box { display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid rgb(75 49 92 / .35); border-radius: 999px; background: var(--white); color: var(--mauve); }
+.search-box:focus-within { border-color: var(--plum); box-shadow: 0 0 0 3px rgb(107 76 121 / .18); }
+.search-box .icon { width: 20px; height: 20px; flex: none; }
+.search-box input { min-height: 46px; padding: 0; border: 0; border-radius: 0; background: transparent; outline: none; font-size: 16px; }
+.search-head { margin: 4px 0 0; color: var(--mauve); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.search-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.search-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 6px; border: 0; border-radius: 14px; background: transparent; color: var(--plum); text-align: left; cursor: pointer; transition: background .18s ease; }
+.search-item:hover, .search-item:focus-visible { background: var(--mauve-soft); }
+.search-item img, .search-item .photo-blank { width: 52px; height: 66px; flex: none; border-radius: 10px; object-fit: cover; background: var(--photo-bg); }
+.search-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.search-text strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.search-text small { color: var(--mauve); font-size: 12px; }
+.search-price { flex: none; font-size: 13px; font-weight: 600; }
 
 /* ========== RAM SAVER: SKIP OFF-SCREEN PAINT/LAYOUT BELOW THE FOLD ========== */
 .catalogue,

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-// Apple's SF Pro is used where the device has it (iPhone, iPad, Mac). Elsewhere Inter, which looks close to it.
-import "@fontsource-variable/inter/wght.css";
-import "@fontsource-variable/inter/wght-italic.css";
+// Fraunces for headings and dress names (a soft editorial serif), Plus Jakarta Sans for everything else.
+import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/fraunces/opsz-italic.css";
+import "@fontsource-variable/plus-jakarta-sans/wght.css";
+import "@fontsource-variable/plus-jakarta-sans/wght-italic.css";
 // Bodoni Moda and Caveat: the poster serif and hand-written script on the phone landing's ad cards.
 import "@fontsource-variable/bodoni-moda/opsz.css";
 import "@fontsource-variable/bodoni-moda/opsz-italic.css";

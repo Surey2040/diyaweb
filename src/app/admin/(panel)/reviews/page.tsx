@@ -13,7 +13,7 @@ export default async function ReviewsPage() {
   return (
     <div className="narrow">
       <h1 className="title">Reviews</h1>
-      {rows.length === 0 && <p className="empty">No reviews yet. The section shows in the shop once you add the first one.</p>}
+      {rows.length === 0 && <p className="empty">No reviews yet. Until you add the first one, the shop asks customers to share theirs on WhatsApp.</p>}
       {rows.map((r) => (
         <div className="order" key={r.id}>
           <p>{r.text}{"\n"}<strong>{r.name}</strong></p>
