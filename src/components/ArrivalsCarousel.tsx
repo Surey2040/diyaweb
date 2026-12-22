@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import { rupees } from "@/lib/format";
 import { cardFromSlide, discountPercent } from "@/lib/quick-view";
 import { toggleLike, useBag } from "./bag-store";
-import { ChevronLeftIcon, ChevronRightIcon, HeartIcon, PlusIcon } from "./icons";
+import { ChevronLeftIcon, ChevronRightIcon, HeartIcon } from "./icons";
+import { QuickPick } from "./QuickPick";
 import { useQuickView } from "./ShopFrame";
 
 export type ArrivalView = {
@@ -17,7 +18,7 @@ export type ArrivalView = {
 
 export type ArrivalSlide = {
   key: string;
-  /** Positive for DB products, negative for static New Arrivals showcase items so bag/likes work seamlessly. */
+  /** The dress's database id, used by the bag and likes. */
   productId?: number;
   href: string;
   image: string | null;
@@ -31,16 +32,24 @@ export type ArrivalSlide = {
   accent?: string;
   /** Short 1–2 word craft tags rendered as borderless tinted chips. */
   tags?: string[];
-  /** Optional quick-view pricing, rating, fabric, and details. */
+  /** Optional quick-view pricing, fabric, and details. `price` is today's price, `mrp` the crossed-out one. */
   price?: number;
   mrp?: number;
-  rating?: number;
-  reviews?: number;
+  /** Last day of a running offer, YYYY-MM-DD. */
+  offerEnds?: string;
   fabric?: string;
   details?: string;
+  /** Wash care set in admin, one line each. Empty: care advice from the fabric. */
+  care?: string[];
   soldOutSizes?: string[];
   sizes?: string[];
-  /** Optional multi-view gallery (Front, Back, Side, Neck, Fabric). */
+  /** True when the whole dress is sold out. */
+  soldOut?: boolean;
+  /** Collection slug and name, and its variety slugs. */
+  collection?: string;
+  collectionName?: string;
+  subcategories?: string[];
+  /** Optional multi-view gallery (Front, Back, Side). */
   views?: ArrivalView[];
 };
 
@@ -160,7 +169,7 @@ function MobileArrivalCard({
           <span className="photo-blank" />
         )}
 
-        <span className="mv-new-pill">New</span>
+        <span className="mv-new-pill">{s.soldOut ? "Sold out" : discountPercent(price, mrp) > 0 ? `−${discountPercent(price, mrp)}%` : "New"}</span>
 
         <button
           type="button"
@@ -172,14 +181,7 @@ function MobileArrivalCard({
           <HeartIcon />
         </button>
 
-        <button
-          type="button"
-          className="mv-plus-pill"
-          onClick={(e) => { e.stopPropagation(); onOpenQuickView(); }}
-          aria-label={`Quick pick ${s.title}`}
-        >
-          <PlusIcon />
-        </button>
+        <QuickPick card={card} className="mv-plus-pill" onOpen={onOpenQuickView} />
       </div>
 
       <button type="button" className="mv-caption" onClick={onOpenQuickView}>
@@ -334,7 +336,12 @@ export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; wh
                         const cur = frontView[baseKey] ?? 0;
                         const back = Math.max(1, s.views.findIndex((v) => v.label.toLowerCase() === "back"));
                         setFrontView((old) => ({ ...old, [baseKey]: cur === 0 ? back : 0 }));
+                        return;
                       }
+                      // A plain tap opens the quick view popup; ctrl/cmd-click still opens the full page.
+                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                      const match = given.find((g) => g.key === baseKey);
+                      if (match) { e.preventDefault(); openQuickView(match); }
                     }}
                   >
                     {src ? <img src={src} alt="" draggable={false} loading="lazy" decoding="async" /> : <span className="photo-blank" />}
@@ -342,7 +349,7 @@ export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; wh
                       <span className="stack-text"><strong>{s.title}</strong><small>{s.description}</small></span>
                     )}
                   </Link>
-                  <span className="stack-badge">{s.badge || (off > 0 ? `−${off}%` : "New")}</span>
+                  <span className="stack-badge">{s.soldOut ? "Sold out" : s.badge || (off > 0 ? `−${off}%` : "New")}</span>
                   {front && (
                     <>
                       <button
@@ -354,17 +361,7 @@ export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; wh
                       >
                         <HeartIcon />
                       </button>
-                      <button
-                        type="button"
-                        className="stack-plus"
-                        aria-label={`Quick view ${s.title}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openQuickView(match);
-                        }}
-                      >
-                        <PlusIcon />
-                      </button>
+                      <QuickPick card={card} className="stack-plus" onOpen={() => { const match = given.find((g) => g.key === baseKey); if (match) openQuickView(match); }} />
                     </>
                   )}
                 </div>

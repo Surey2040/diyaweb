@@ -16,7 +16,6 @@ export function LikesPanel() {
   return likes.map((id) => {
     const card = cards[id];
     if (!card) return null;
-    const isDb = id > 0;
     const quickPick = () => openQuickView(slideFromCard(card));
 
     return (
@@ -24,11 +23,7 @@ export function LikesPanel() {
         <Photo id={card.photo} alt={card.name} />
         <div className="line-main">
           <div className="line-top">
-            {isDb ? (
-              <Link href={`/dress/${id}`} onClick={() => openPanel(null)}>{card.name}</Link>
-            ) : (
-              <button type="button" className="likes-link" onClick={quickPick}>{card.name}</button>
-            )}
+            <Link href={`/dress/${id}`} onClick={() => openPanel(null)}>{card.name}</Link>
             <span>{card.inStock ? priceText(card.price) : "Sold out"}</span>
           </div>
           <div className="row">

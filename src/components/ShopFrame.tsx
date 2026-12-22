@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { rupees } from "@/lib/format";
+import type { DeliveryRules } from "@/lib/pricing";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { refreshCards, useBag } from "./bag-store";
 import { BagPanel } from "./BagPanel";
-import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon } from "./icons";
+import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, UserIcon } from "./icons";
 import { LikesPanel } from "./LikesPanel";
 import { Panel } from "./Panel";
 import { QuickViewSheet } from "./QuickViewSheet";
@@ -14,10 +16,21 @@ type PanelName = "menu" | "likes" | "bag" | null;
 const OpenPanel = createContext<(name: PanelName) => void>(() => {});
 const ShopWhatsapp = createContext<string>("");
 const OpenQuickView = createContext<(slide: ArrivalSlide) => void>(() => {});
+const ShopCatalog = createContext<ArrivalSlide[]>([]);
+const ShopDelivery = createContext<DeliveryRules>({ deliveryFee: 0, freeDeliveryFrom: 0 });
 
 export const useOpenPanel = () => use(OpenPanel);
 export const useShopWhatsapp = () => use(ShopWhatsapp);
 export const useQuickView = () => use(OpenQuickView);
+/** Every dress the shop shows, with today's prices. */
+export const useShopCatalog = () => use(ShopCatalog);
+export const useDeliveryRules = () => use(ShopDelivery);
+
+/** "Free delivery above ₹999", or null when delivery is never free. */
+export function freeDeliveryText({ deliveryFee, freeDeliveryFrom }: DeliveryRules): string | null {
+  if (deliveryFee <= 0) return "Free delivery";
+  return freeDeliveryFrom > 0 ? `Free delivery above ${rupees(freeDeliveryFrom)}` : null;
+}
 
 export type NavLink = { href: string; label: string };
 export type ShopReviewItem = { id: number; text: string; name: string };
@@ -27,12 +40,16 @@ export function ShopFrame({
   chatUrl,
   whatsapp = "",
   reviews = [],
+  catalog,
+  delivery,
   children,
 }: {
   links: NavLink[];
   chatUrl: string | null;
   whatsapp?: string;
   reviews?: ShopReviewItem[];
+  catalog: ArrivalSlide[];
+  delivery: DeliveryRules;
   children: ReactNode;
 }) {
   const [panel, setPanel] = useState<PanelName>(null);
@@ -42,9 +59,13 @@ export function ShopFrame({
   const pieces = bag.reduce((sum, l) => sum + l.qty, 0);
   const close = () => setPanel(null);
 
+  const byId = useMemo(() => new Map(catalog.map((s) => [s.productId, s])), [catalog]);
+  const freeText = freeDeliveryText(delivery);
+
+  // Cards from the bag or likes carry little: show the dress's full details when the shop has them.
   const openQuickView = (slide: ArrivalSlide) => {
     setPanel(null);
-    setQuickSlide(slide);
+    setQuickSlide(byId.get(slide.productId) ?? slide);
   };
 
   useEffect(() => {
@@ -52,7 +73,7 @@ export function ShopFrame({
   }, [panel]);
 
   return (
-    <ShopWhatsapp value={whatsapp}>
+    <ShopCatalog value={catalog}><ShopDelivery value={delivery}><ShopWhatsapp value={whatsapp}>
       <OpenPanel value={setPanel}>
         <OpenQuickView value={openQuickView}>
           <nav className="nav" aria-label="Main">
@@ -69,9 +90,11 @@ export function ShopFrame({
               <Link href="/#contact">Contact</Link>
             </div>
             <div className="nav-right">
-              <button type="button" className="icon-btn" aria-label={`Open likes, ${likes.length} saved`} onClick={() => setPanel("likes")}>
+              <button type="button" className="icon-btn nav-like" aria-label={`Open likes, ${likes.length} saved`} onClick={() => setPanel("likes")}>
                 <HeartIcon />{likes.length > 0 && <span className="count">{likes.length}</span>}
               </button>
+              {/* The shop owner's way in: the admin asks for the password first. */}
+              <Link className="icon-btn nav-login" href="/admin" aria-label="Shop owner login" prefetch={false}><UserIcon /></Link>
               <button type="button" className="icon-btn bag-btn" aria-label={`Open bag, ${pieces} items`} onClick={() => setPanel("bag")}>
                 <img className="bag-img" src="/bag-icon.webp" alt="" width={24} height={30} />{pieces > 0 && <span className="count">{pieces}</span>}
               </button>
@@ -84,8 +107,7 @@ export function ShopFrame({
                 <div className="ticker-group" key={copy} aria-hidden={copy === 1 || undefined}>
                   <span>New Season Drop</span>
                   <i aria-hidden="true" />
-                  <span>Free Shipping Above ₹999</span>
-                  <i aria-hidden="true" />
+                  {freeText && <><span>{freeText}</span><i aria-hidden="true" /></>}
                   <span>Handpicked Small Batches</span>
                   <i aria-hidden="true" />
                   <span>Easy 5-Day Size Swap</span>
@@ -146,6 +168,6 @@ export function ShopFrame({
           />
         </OpenQuickView>
       </OpenPanel>
-    </ShopWhatsapp>
+    </ShopWhatsapp></ShopDelivery></ShopCatalog>
   );
 }

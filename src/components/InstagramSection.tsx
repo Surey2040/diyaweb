@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { IgPost, IgProfile } from "@/lib/instagram";
 import { CheckBadgeIcon, HeartIcon, InstagramIcon, LayersIcon, PlayIcon } from "./icons";
 
@@ -14,6 +15,8 @@ export function InstagramSection({
 }) {
   const cleanHandle = (profile?.username || handle).replace(/^@/, "") || "diyacloset._";
   const profileUrl = `https://www.instagram.com/${encodeURIComponent(cleanHandle)}/`;
+  // Phones: full rows of 3 only (5 posts → 3), unless there are fewer than 3 in all.
+  const phoneCount = posts.length >= 3 ? Math.floor(posts.length / 3) * 3 : posts.length;
 
   return (
     <section className="ig-section" id="instagram" aria-label="Diya Closet on Instagram">
@@ -59,12 +62,12 @@ export function InstagramSection({
           </a>
         </div>
 
-        {/* Crisp 3-column Instagram grid */}
-        <div className="ig-posts">
-          {posts.map((post) => (
+        {/* 3 per row on phones; one row of up to 6 on wider screens. Any count fills the grid evenly. */}
+        <div className="ig-posts" style={{ "--ig-cols": Math.min(Math.max(posts.length, 1), 6) } as CSSProperties}>
+          {posts.map((post, i) => (
             <a
               key={post.id}
-              className="ig-tile"
+              className={i < phoneCount ? "ig-tile" : "ig-tile ig-wide-only"}
               href={post.href}
               target="_blank"
               rel="noopener"

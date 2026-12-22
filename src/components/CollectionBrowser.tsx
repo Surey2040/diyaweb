@@ -1,25 +1,42 @@
 "use client";
 
 import { useState } from "react";
-import { rupees } from "@/lib/format";
-import { ALL_SHOWCASE_ITEMS, COLLECTION_SUBCATEGORIES } from "@/lib/collection-catalog";
+import { photoUrl, rupees } from "@/lib/format";
 import { cardFromSlide, discountPercent } from "@/lib/quick-view";
-import type { CollectionProductCard } from "@/lib/queries";
+import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { toggleLike, useBag } from "./bag-store";
-import { DressCard } from "./DressCard";
-import { HeartIcon, PlusIcon } from "./icons";
+import { HeartIcon } from "./icons";
+import { QuickPick } from "./QuickPick";
 import { useQuickView } from "./ShopFrame";
+
+export type Variety = { slug: string; name: string; photo: string; banner?: string | null; bannerLine?: string };
+type Card = { photo: string | null; line: string };
 
 export function CollectionBrowser({
   collectionSlug,
   entries,
+  varieties,
+  allPhoto,
   initialSub,
+  collectionName,
+  card,
 }: {
   collectionSlug: string;
-  entries: CollectionProductCard[];
+  entries: ArrivalSlide[];
+  /** The collection's varieties, set in admin. */
+  varieties: Variety[];
+  /** Photo for the round "All" chip. */
+  allPhoto: string | null;
   initialSub?: string;
+  collectionName: string;
+  /** The collection's landing card; a picked variety shows its own. */
+  card: Card;
 }) {
-  const config = COLLECTION_SUBCATEGORIES[collectionSlug];
+  // Only varieties that have a dress in them get a chip.
+  const subs = varieties
+    .filter((s) => entries.some((e) => e.subcategories?.includes(s.slug)))
+    .map((s) => ({ ...s, photo: photoUrl(s.photo || null) ?? entries.find((e) => e.subcategories?.includes(s.slug))?.image ?? "" }));
+  const config = subs.length ? { allPhoto: allPhoto ?? entries[0]?.image ?? "", items: subs } : undefined;
   const validInitial = config?.items.some((s) => s.slug === initialSub) ? initialSub! : "all";
   const [activeSub, setActiveSub] = useState(validInitial);
   const openQuickView = useQuickView();
@@ -33,22 +50,23 @@ export function CollectionBrowser({
     window.history.replaceState(null, "", url);
   };
 
-  const filteredDb = activeSub === "all" || !activeObj
-    ? entries
-    : entries.filter((e) => {
-        const hay = `${e.name} ${e.description}`.toLowerCase();
-        return activeObj.keywords.some((kw) => hay.includes(kw));
-      });
-
-  const filteredShowcase = ALL_SHOWCASE_ITEMS.filter((item) => {
-    if (activeSub === "all") return item.collection === collectionSlug;
-    return item.subcategories.includes(activeSub);
-  });
-
-  const totalCount = filteredDb.length + filteredShowcase.length;
+  const shown = activeObj ? entries.filter((e) => e.subcategories?.includes(activeObj.slug)) : entries;
+  const totalCount = shown.length;
+  // The picked variety's card photo: its own card photo, else its chip photo, else the collection's card.
+  const cardPhoto = activeObj ? activeObj.banner ?? (activeObj.photo || card.photo) : card.photo;
+  const cardLine = activeObj ? activeObj.bannerLine || "" : card.line;
 
   return (
     <>
+      <section className="col-banner" aria-label={activeObj ? activeObj.name : collectionName}>
+        {cardPhoto && <img key={cardPhoto} className="col-banner-photo" src={cardPhoto} alt="" fetchPriority="high" decoding="async" />}
+        <div key={activeSub} className="col-banner-text">
+          <span className="col-banner-eyebrow">{activeObj ? collectionName : "Diya Closet"}</span>
+          <strong className="col-banner-name">{activeObj ? activeObj.name : collectionName}</strong>
+          {cardLine && <span className="col-banner-line">{cardLine}</span>}
+          <span className="col-banner-count">{totalCount} {totalCount === 1 ? "piece" : "pieces"}</span>
+        </div>
+      </section>
       {config && (
         <div className="ajio-strip" role="tablist" aria-label="Varieties in this collection">
           <button
@@ -92,11 +110,11 @@ export function CollectionBrowser({
 
       {totalCount > 0 ? (
         <div className="grid wide">
-          {filteredShowcase.map((item) => {
+          {shown.map((item) => {
             const cover = item.views?.[0]?.src ?? item.image;
             const fullBleed = item.fit === "cover";
             const off = discountPercent(item.price, item.mrp);
-            const pillText = item.badge === "New" ? "New" : off > 0 ? `−${off}%` : item.badge;
+            const pillText = item.soldOut ? "Sold out" : off > 0 ? `−${off}%` : item.badge;
             const pCard = cardFromSlide(item);
             const liked = likes.includes(pCard.id);
 
@@ -118,27 +136,20 @@ export function CollectionBrowser({
                   >
                     <HeartIcon />
                   </button>
-                  <button
-                    type="button"
-                    className="col-plus"
-                    aria-label={`Quick view ${item.title}`}
-                    onClick={(e) => { e.stopPropagation(); openQuickView(item); }}
-                  >
-                    <PlusIcon />
-                  </button>
+                  <QuickPick card={pCard} className="col-plus" onOpen={() => openQuickView(item)} />
                 </div>
                 <button type="button" className="col-card-foot" onClick={() => openQuickView(item)}>
                   <strong className="col-card-title">{item.title}</strong>
                   <span className="col-card-prices">
-                    {item.price !== undefined && <b>{rupees(item.price)}</b>}
-                    {item.mrp !== undefined && <s>{rupees(item.mrp)}</s>}
+                    {item.price ? <b>{rupees(item.price)}</b> : <b>Ask price</b>}
+                    {item.mrp && item.price && item.mrp > item.price ? <s>{rupees(item.mrp)}</s> : null}
                   </span>
                 </button>
               </article>
             );
           })}
 
-          {filteredDb.map((card) => <DressCard key={card.id} card={card} />)}
+
         </div>
       ) : (
         <p className="empty">Nothing here right now. Try another variety above or check back soon.</p>

@@ -1,7 +1,8 @@
 import { relations, sql } from "drizzle-orm";
 import {
-  boolean, check, customType, index, integer, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, uuid,
+  boolean, check, customType, date, index, integer, jsonb, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
+import type { SizeStock } from "@/lib/stock";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -20,7 +21,33 @@ export const collections = pgTable("collections", {
   name: text().notNull(),
   imageId: uuid("image_id").references(() => images.id, { onDelete: "set null" }),
   position: integer().notNull().default(0),
+  /** Whole-collection offer, like 20 for "20% off". 0 means no offer. Dates are India days, both included. */
+  discountPercent: integer("discount_percent").notNull().default(0),
+  discountStarts: date("discount_starts", { mode: "string" }),
+  discountEnds: date("discount_ends", { mode: "string" }),
+  /** The wide landing card at the top of the collection page: an uploaded photo id (null: its photo or first dress) and a short line. */
+  banner: text(),
+  bannerLine: text("banner_line").notNull().default(""),
 });
+
+/** Varieties inside a collection, like Short Kurthi in Kurtis: the round chips on the collection page. */
+export const subcategories = pgTable(
+  "subcategories",
+  {
+    id: serial().primaryKey(),
+    collectionId: integer("collection_id").notNull().references(() => collections.id, { onDelete: "cascade" }),
+    /** Set once when made, so dresses keep their variety when it is renamed. */
+    slug: text().notNull(),
+    name: text().notNull(),
+    /** An uploaded photo's id, or a file path in /public like /hero/black-corset.webp. Empty for none. */
+    photo: text().notNull().default(""),
+    position: integer().notNull().default(0),
+    /** The landing card shown when this variety is picked: an uploaded photo id (null: its chip photo) and a short line. */
+    banner: text(),
+    bannerLine: text("banner_line").notNull().default(""),
+  },
+  (t) => [uniqueIndex("subcategories_collection_slug").on(t.collectionId, t.slug)],
+);
 
 export const products = pgTable(
   "products",
@@ -30,18 +57,48 @@ export const products = pgTable(
     description: text().notNull().default(""),
     /** Whole rupees. 0 means "Ask price". */
     price: integer().notNull().default(0),
+    /** The crossed-out "was" price. 0 means none. */
+    mrp: integer().notNull().default(0),
+    /** A sale price for some days only. 0 means no offer. Dates are India days, both included; empty means open. */
+    offerPrice: integer("offer_price").notNull().default(0),
+    offerStarts: date("offer_starts", { mode: "string" }),
+    offerEnds: date("offer_ends", { mode: "string" }),
     sizes: text().array().notNull().default(sql`'{}'::text[]`),
+    /** Sizes from `sizes` that are sold out right now. Worked out from `stock` when the dress counts stock. */
+    soldOutSizes: text("sold_out_sizes").array().notNull().default(sql`'{}'::text[]`),
+    fabric: text().notNull().default(""),
+    /** Wash care, one instruction per line. */
+    care: text().notNull().default(""),
+    /** Short craft words, like "Coin work". */
+    tags: text().array().notNull().default(sql`'{}'::text[]`),
     collectionId: integer("collection_id").references(() => collections.id, { onDelete: "set null" }),
+    /** Sub-category slugs inside the collection, like "full-kurthi". */
+    subcategories: text().array().notNull().default(sql`'{}'::text[]`),
+    /** False: studio photos on a plain white background. True: full photos that fill the card. */
+    fullPhotos: boolean("full_photos").notNull().default(false),
+    /** The colour dot beside the name, like #27496d. Empty for none. */
+    accent: text().notNull().default(""),
     isNew: boolean("is_new").notNull().default(false),
+    /** Order in the New arrivals carousel, smallest first. */
+    newPosition: integer("new_position").notNull().default(0),
     isBest: boolean("is_best").notNull().default(false),
     inCatalogue: boolean("in_catalogue").notNull().default(true),
     inStock: boolean("in_stock").notNull().default(true),
+    /** Pieces left per size (see src/lib/stock.ts). Null: no counting, sold out is set by hand. At 0 everywhere the dress leaves the shop. */
+    stock: jsonb("size_stock").$type<SizeStock>(),
+    /** Hidden dresses are kept in admin but not shown or sold in the shop. */
+    hidden: boolean().notNull().default(false),
     createdAt: createdAt(),
   },
-  (t) => [check("price_not_negative", sql`${t.price} >= 0`), index("products_collection").on(t.collectionId)],
+  (t) => [
+    check("price_not_negative", sql`${t.price} >= 0`),
+    check("mrp_not_negative", sql`${t.mrp} >= 0`),
+    check("offer_price_not_negative", sql`${t.offerPrice} >= 0`),
+    index("products_collection").on(t.collectionId),
+  ],
 );
 
-/** Position 0 is the main photo. */
+/** Position is the photo's slot: 0 front (the main photo), 1 back, 2 side. */
 export const productPhotos = pgTable(
   "product_photos",
   {
@@ -69,6 +126,8 @@ export const orders = pgTable(
     /** False when a dress in the order had no price yet. */
     fullyPriced: boolean("fully_priced").notNull(),
     status: orderStatus().notNull().default("new"),
+    /** True while this order's pieces are taken out of the dresses' stock (confirmed, sent or done). */
+    stockTaken: boolean("stock_taken").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("orders_code").on(t.code), index("orders_phone").on(t.phone, t.createdAt)],
@@ -116,6 +175,18 @@ export const settings = pgTable(
     hours: text().notNull().default(""),
     headline: text().notNull().default("Dress up first."),
     tagline: text().notNull().default("The occasion can catch up."),
+    /** Landing hero photos chosen in admin (image ids). Null means the built-in bloom wall and model. */
+    heroBackground: text("hero_background"),
+    /** A cut-out with a see-through background, so the wordmark can weave around her. */
+    heroModel: text("hero_model"),
+    /** Rupees added to orders below `freeDeliveryFrom`. 0 means delivery is always free. */
+    deliveryFee: integer("delivery_fee").notNull().default(60),
+    /** Orders of this many rupees or more get free delivery. 0 means never free. */
+    freeDeliveryFrom: integer("free_delivery_from").notNull().default(999),
+    /** True once the dresses that used to be built into the code were copied into the database. */
+    showcaseImported: boolean("showcase_imported").notNull().default(false),
+    /** True once the varieties that used to be built into the code were copied into the database. */
+    subcategoriesImported: boolean("subcategories_imported").notNull().default(false),
   },
   (t) => [check("one_row", sql`${t.id} = 1`)],
 );
@@ -130,6 +201,10 @@ export const loginFailures = pgTable(
 export const productRelations = relations(products, ({ one, many }) => ({
   collection: one(collections, { fields: [products.collectionId], references: [collections.id] }),
   photos: many(productPhotos),
+}));
+export const collectionRelations = relations(collections, ({ many }) => ({ subcategories: many(subcategories) }));
+export const subcategoryRelations = relations(subcategories, ({ one }) => ({
+  collection: one(collections, { fields: [subcategories.collectionId], references: [collections.id] }),
 }));
 export const productPhotoRelations = relations(productPhotos, ({ one }) => ({
   product: one(products, { fields: [productPhotos.productId], references: [products.id] }),

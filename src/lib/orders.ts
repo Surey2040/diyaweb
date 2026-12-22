@@ -3,8 +3,8 @@ import { and, count, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products, settings } from "@/db/schema";
-import { ALL_SHOWCASE_ITEMS } from "./collection-catalog";
 import { cleanPhone, rupees, whatsappUrl } from "./format";
+import { deliveryFor, priceToday, todayInIndia } from "./pricing";
 
 export const orderInput = z.object({
   name: z.string().trim().min(2, "Enter your name.").max(80),
@@ -16,7 +16,7 @@ export const orderInput = z.object({
   address: z.string().trim().max(400).default(""),
   note: z.string().trim().max(400).default(""),
   items: z
-    .array(z.object({ id: z.number().int().refine((n) => n !== 0, "Invalid item."), size: z.string().max(20), qty: z.number().int().min(1).max(20) }))
+    .array(z.object({ id: z.number().int(), size: z.string().max(20), qty: z.number().int().min(1).max(20) }))
     .min(1, "Your bag is empty.")
     .max(30),
 });
@@ -27,6 +27,7 @@ export type OrderResult =
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1: easy to read out on the phone
 const newCode = () => `DC-${Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join("")}`;
+const GONE = "One dress in your bag is no longer sold. Remove it and try again.";
 
 /** Saves an order. Names and prices always come from the database, never from the browser. */
 export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
@@ -41,29 +42,32 @@ export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
     .where(and(eq(orders.phone, input.phone), gt(orders.createdAt, hourAgo)));
   if ((recent?.n ?? 0) >= 5) return { ok: false, error: "You placed many orders just now. Message us on WhatsApp instead." };
 
-  const dbIds = input.items.filter((i) => i.id > 0).map((i) => i.id);
-  const rows = dbIds.length ? await db.select().from(products).where(inArray(products.id, dbIds)) : [];
+  // Ids from before the dresses moved into the database were below 1: those dresses are sold under new ids now.
+  if (input.items.some((i) => i.id < 1 || i.id >= 2 ** 31)) return { ok: false, error: GONE };
+  const rows = await db.query.products.findMany({
+    where: inArray(products.id, input.items.map((i) => i.id)),
+    with: { collection: true },
+  });
+  const today = todayInIndia();
   const lines: { productId: number | null; name: string; size: string; qty: number; price: number }[] = [];
   for (const item of input.items) {
-    if (item.id < 0) {
-      const showcase = ALL_SHOWCASE_ITEMS.find((s) => s.productId === item.id);
-      if (!showcase) return { ok: false, error: "One dress in your bag is no longer sold. Remove it and try again." };
-      const soldOut = new Set(showcase.soldOutSizes ?? []);
-      const sizes = (showcase.sizes?.length ? showcase.sizes : ["S", "M", "L", "XL"]).filter((sz) => !soldOut.has(sz));
-      if (sizes.length > 0 && !sizes.includes(item.size)) return { ok: false, error: `Pick a size for ${showcase.title}.` };
-      lines.push({ productId: null, name: showcase.title, size: sizes.length ? item.size : "", qty: item.qty, price: showcase.price ?? 0 });
-      continue;
-    }
-
     const product = rows.find((p) => p.id === item.id);
-    if (!product) return { ok: false, error: "One dress in your bag is no longer sold. Remove it and try again." };
+    if (!product || product.hidden) return { ok: false, error: GONE };
     if (!product.inStock) return { ok: false, error: `${product.name} is sold out. Remove it and try again.` };
-    if (product.sizes.length > 0 && !product.sizes.includes(item.size)) return { ok: false, error: `Pick a size for ${product.name}.` };
-    lines.push({ productId: product.id, name: product.name, size: product.sizes.length ? item.size : "", qty: item.qty, price: product.price });
+    if (product.sizes.length > 0) {
+      if (!product.sizes.includes(item.size)) return { ok: false, error: `Pick a size for ${product.name}.` };
+      if (product.soldOutSizes.includes(item.size)) return { ok: false, error: `Size ${item.size} of ${product.name} is sold out. Pick another size.` };
+    }
+    const { price } = priceToday(product, product.collection, today);
+    lines.push({ productId: product.id, name: product.name, size: product.sizes.length ? item.size : "", qty: item.qty, price });
   }
 
-  const total = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
+  const [shop] = await db.select().from(settings);
+  const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
   const fullyPriced = lines.every((l) => l.price > 0);
+  // Same delivery rule as the bag, so the saved total and the WhatsApp message match what the shopper saw.
+  const delivery = shop ? deliveryFor(subtotal, fullyPriced, shop) : 0;
+  const total = subtotal + delivery;
   const code = newCode();
 
   await db.transaction(async (tx) => {
@@ -74,12 +78,11 @@ export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
     await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
   });
 
-  const [shop] = await db.select({ whatsapp: settings.whatsapp }).from(settings);
   const message = [
     `Hi Diya Closet! My order number is ${code}.`,
     "",
     ...lines.map((l) => `- ${l.name}${l.size ? `, size ${l.size}` : ""} x ${l.qty}${l.price > 0 ? ` (${rupees(l.price * l.qty)})` : ""}`),
-    ...(fullyPriced ? [`Total: ${rupees(total)}`] : []),
+    ...(fullyPriced ? [`Delivery: ${delivery ? rupees(delivery) : "Free"}`, `Total: ${rupees(total)}`] : []),
     "",
     `Name: ${input.name}`,
     ...(input.address ? [`Address: ${input.address}`] : []),

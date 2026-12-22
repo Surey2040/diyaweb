@@ -1,10 +1,13 @@
 import "server-only";
-import { asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 import { cache } from "react";
+import type { ArrivalSlide } from "@/components/ArrivalsCarousel";
 import { getDb } from "@/db/client";
-import { collections, gallery, productPhotos, products, reviews, settings } from "@/db/schema";
+import { collections, gallery, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
+import { photoUrl } from "./format";
+import { priceToday, todayInIndia } from "./pricing";
 
-/** What the shop's dress cards and the bag need. */
+/** What the shop's dress cards and the bag need. `price` is today's price; `sizes` are the ones still in stock. */
 export type ProductCard = {
   id: number;
   name: string;
@@ -14,7 +17,8 @@ export type ProductCard = {
   photo: string | null;
 };
 
-export type CollectionProductCard = ProductCard & { description: string };
+/** Photo slots, by position. */
+export const PHOTO_SLOTS = ["Front", "Back", "Side"] as const;
 
 export const getSettings = cache(async () => {
   const db = await getDb();
@@ -28,22 +32,98 @@ async function listProducts(where?: SQL) {
   return db.query.products.findMany({
     where,
     orderBy: [desc(products.createdAt), desc(products.id)],
-    with: { photos: { orderBy: asc(productPhotos.position) } },
+    with: { photos: { orderBy: asc(productPhotos.position) }, collection: true },
   });
 }
 export type ProductRow = Awaited<ReturnType<typeof listProducts>>[number];
 
-export const toCard = (p: ProductRow): ProductCard => ({
-  id: p.id, name: p.name, price: p.price, sizes: p.sizes, inStock: p.inStock, photo: p.photos[0]?.imageId ?? null,
-});
+/** Shop pages never list or sell hidden dresses. */
+const visible = (where?: SQL) => (where ? and(eq(products.hidden, false), where) : eq(products.hidden, false));
+/** Shop lists also leave out dresses whose counted stock has run out; they come back when restocked.
+    (A dress marked sold out by hand, with no counting, still shows as "Sold out".) */
+const listed = (where?: SQL) => visible(and(or(isNull(products.stock), eq(products.inStock, true)), where));
 
+export const toCard = (p: ProductRow, today = todayInIndia()): ProductCard => {
+  const sold = new Set(p.soldOutSizes);
+  return {
+    id: p.id,
+    name: p.name,
+    price: priceToday(p, p.collection, today).price,
+    sizes: p.sizes.filter((s) => !sold.has(s)),
+    // A dress whose every size is sold out is sold out.
+    inStock: p.inStock && (p.sizes.length === 0 || p.sizes.some((s) => !sold.has(s))),
+    photo: p.photos[0]?.imageId ?? null,
+  };
+};
+
+/** Everything the quick view, the carousel and the collection cards show. */
+export function toSlide(p: ProductRow, today = todayInIndia()): ArrivalSlide {
+  const { price, mrp, offerEnds } = priceToday(p, p.collection, today);
+  const views = p.photos.map((photo) => ({
+    label: PHOTO_SLOTS[photo.position] ?? `Photo ${photo.position + 1}`,
+    src: photoUrl(photo.imageId, "full")!,
+    full: p.fullPhotos,
+  }));
+  const card = toCard(p, today);
+  return {
+    key: `p-${p.id}`,
+    productId: p.id,
+    href: `/dress/${p.id}`,
+    image: views[0]?.src ?? null,
+    title: p.name,
+    description: p.tags.join(" · "),
+    tags: p.tags,
+    // A running discount shows as "−38%" instead.
+    badge: mrp > price ? "" : p.isNew ? "New" : "",
+    fit: p.fullPhotos ? "cover" : "contain",
+    bg: p.fullPhotos ? "#f7f4f1" : "#ffffff",
+    ...(p.accent ? { accent: p.accent } : {}),
+    price,
+    mrp,
+    ...(offerEnds ? { offerEnds } : {}),
+    ...(p.fabric ? { fabric: p.fabric } : {}),
+    ...(p.description ? { details: p.description } : {}),
+    care: p.care.split("\n").map((l) => l.trim()).filter(Boolean),
+    sizes: p.sizes,
+    soldOutSizes: p.soldOutSizes,
+    soldOut: !card.inStock,
+    ...(p.collection ? { collection: p.collection.slug, collectionName: p.collection.name } : {}),
+    subcategories: p.subcategories,
+    views,
+  };
+}
+
+/** All dresses, hidden ones too: for admin. */
 export const getAllProducts = () => listProducts();
-export const getCards = async (where?: SQL) => (await listProducts(where)).map(toCard);
-export const getCardsByIds = (ids: number[]) => getCards(inArray(products.id, ids));
-export const getCardsInCollection = (id: number) => getCards(eq(products.collectionId, id));
-export const getCollectionEntries = async (id: number): Promise<CollectionProductCard[]> =>
-  (await listProducts(eq(products.collectionId, id))).map((p) => ({ ...toCard(p), description: p.description }));
 
+/** Every dress the shop shows. Cached for one page view. */
+export const getShopProducts = cache(() => listProducts(listed()));
+
+export const getCards = async (where?: SQL) => {
+  const today = todayInIndia();
+  return (await listProducts(listed(where))).map((p) => toCard(p, today));
+};
+/** For the bag and likes: a dress that ran out stays there, marked "Sold out", instead of vanishing. */
+export const getCardsByIds = async (ids: number[]) => {
+  const today = todayInIndia();
+  return (await listProducts(visible(inArray(products.id, ids)))).map((p) => toCard(p, today));
+};
+
+/** New arrivals carousel, in the order set in admin. */
+export async function getArrivals(): Promise<ArrivalSlide[]> {
+  const today = todayInIndia();
+  return (await getShopProducts())
+    .filter((p) => p.isNew)
+    .sort((a, b) => a.newPosition - b.newPosition || b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id)
+    .map((p) => toSlide(p, today));
+}
+
+export async function getCollectionSlides(id: number): Promise<ArrivalSlide[]> {
+  const today = todayInIndia();
+  return (await getShopProducts()).filter((p) => p.collectionId === id).map((p) => toSlide(p, today));
+}
+
+/** One dress, hidden or not: admin edits hidden ones, and the dress page checks `hidden` itself. */
 export const getProduct = cache(async (id: number) => {
   const db = await getDb();
   return db.query.products.findFirst({
@@ -55,6 +135,14 @@ export const getProduct = cache(async (id: number) => {
 export async function getCollections() {
   const db = await getDb();
   return db.select().from(collections).orderBy(asc(collections.position), asc(collections.id));
+}
+
+/** Varieties of one collection, or of all collections, in their set order. */
+export async function getSubcategories(collectionId?: number) {
+  const db = await getDb();
+  return db.select().from(subcategories)
+    .where(collectionId === undefined ? undefined : eq(subcategories.collectionId, collectionId))
+    .orderBy(asc(subcategories.position), asc(subcategories.id));
 }
 
 export const getCollection = cache(async (slug: string) => {

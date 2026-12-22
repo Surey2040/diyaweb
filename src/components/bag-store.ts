@@ -89,15 +89,20 @@ export const emptyBag = () => update({ ...current(), bag: [] });
 /** Gets today's prices and stock. Dresses that were deleted leave the bag. */
 export async function refreshCards() {
   const before = current();
-  const ids = [...new Set([...before.likes, ...before.bag.map((l) => l.id)])].filter((id) => id > 0);
-  if (!ids.length) return;
+  const all = [...new Set([...before.likes, ...before.bag.map((l) => l.id)])];
+  if (!all.length) return;
+  // Ids below 1 belonged to dresses that were built into the old shop code. They live in the database now, under new ids.
+  const ids = all.filter((id) => id > 0);
   try {
-    const response = await fetch(`/api/products?ids=${ids.join(",")}`);
-    if (!response.ok) return;
-    const fresh = (await response.json()) as ProductCard[];
+    let fresh: ProductCard[] = [];
+    if (ids.length) {
+      const response = await fetch(`/api/products?ids=${ids.join(",")}`);
+      if (!response.ok) return;
+      fresh = (await response.json()) as ProductCard[];
+    }
     const s = current();
     const cards = Object.fromEntries(fresh.map((c) => [c.id, c]));
-    const gone = (id: number) => ids.includes(id) && !cards[id];
+    const gone = (id: number) => id < 1 || (ids.includes(id) && !cards[id]);
     update({ likes: s.likes.filter((id) => !gone(id)), bag: s.bag.filter((l) => !gone(l.id)), cards: { ...s.cards, ...cards } });
   } catch {
     // Offline: keep showing what we have. The server checks prices again when ordering.

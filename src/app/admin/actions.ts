@@ -1,13 +1,14 @@
 "use server";
 
-import { count, eq, inArray } from "drizzle-orm";
+import { asc, count, desc, eq, inArray, min, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { collections, gallery, images, orders, orderStatus, productPhotos, products, reviews, settings } from "@/db/schema";
+import { collections, gallery, images, orderItems, orders, orderStatus, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
 import { cleanPhone, slugify } from "@/lib/format";
 import { storePhoto } from "@/lib/photos";
+import { moveStock, type SizeStock, stockState, TAKES_STOCK } from "@/lib/stock";
 import { endSession, requireAdmin, tryLogin } from "@/lib/session";
 
 /** `at` changes on every save, so the form can show the message again. */
@@ -32,8 +33,8 @@ function parse<T extends z.ZodType>(schema: T, form: FormData, extra: object = {
 /* ---------- Login ---------- */
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
-  const result = await tryLogin(String(form.get("password") ?? ""));
-  if (!result.ok) return failed(result.error ?? "Wrong password.");
+  const result = await tryLogin(String(form.get("username") ?? ""), String(form.get("password") ?? ""));
+  if (!result.ok) return failed(result.error ?? "Wrong username or password.");
   redirect("/admin");
 }
 
@@ -64,6 +65,11 @@ async function dropUnusedPhotos(ids: string[]) {
       db.select({ id: productPhotos.imageId }).from(productPhotos).where(inArray(productPhotos.imageId, ids)),
       db.select({ id: gallery.imageId }).from(gallery).where(inArray(gallery.imageId, ids)),
       db.select({ id: collections.imageId }).from(collections).where(inArray(collections.imageId, ids)),
+      db.select({ id: subcategories.photo }).from(subcategories).where(inArray(subcategories.photo, ids)),
+      db.select({ id: collections.banner }).from(collections).where(inArray(collections.banner, ids)),
+      db.select({ id: subcategories.banner }).from(subcategories).where(inArray(subcategories.banner, ids)),
+      db.select({ id: settings.heroBackground }).from(settings).where(inArray(settings.heroBackground, ids)),
+      db.select({ id: settings.heroModel }).from(settings).where(inArray(settings.heroModel, ids)),
     ])).flat().map((r) => r.id),
   );
   const unused = ids.filter((i) => !used.has(i));
@@ -72,55 +78,141 @@ async function dropUnusedPhotos(ids: string[]) {
 
 /* ---------- Orders ---------- */
 
+/**
+ * Confirming an order (or marking it sent or done) takes its pieces out of the counted stock;
+ * cancelling it, or moving it back to new, puts them back. Each order is counted once either way.
+ */
 export async function setOrderStatus(form: FormData): Promise<void> {
   await requireAdmin();
   const input = z.object({ id, status: z.enum(orderStatus.enumValues) }).parse(Object.fromEntries(form));
-  await (await getDb()).update(orders).set({ status: input.status }).where(eq(orders.id, input.id));
-  revalidatePath("/admin");
+  const db = await getDb();
+  await db.transaction(async (tx) => {
+    const [order] = await tx.select({ stockTaken: orders.stockTaken }).from(orders).where(eq(orders.id, input.id));
+    if (!order) return;
+    const take = TAKES_STOCK.has(input.status);
+    if (take !== order.stockTaken) {
+      const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, input.id));
+      const byProduct = Map.groupBy(items.filter((i) => i.productId !== null), (i) => i.productId!);
+      for (const [productId, lines] of byProduct) {
+        const [p] = await tx.select({ sizes: products.sizes, stock: products.stock }).from(products).where(eq(products.id, productId));
+        if (!p?.stock) continue; // This dress does not count stock.
+        const stock = moveStock(p.stock, p.sizes, lines, take ? -1 : 1);
+        await tx.update(products).set({ stock, ...stockState(p.sizes, stock) }).where(eq(products.id, productId));
+      }
+    }
+    await tx.update(orders).set({ status: input.status, stockTaken: take }).where(eq(orders.id, input.id));
+  });
+  revalidatePath("/", "layout");
 }
 
 /* ---------- Dresses ---------- */
 
+/** Whole rupees. Empty means 0. */
+const rupeeField = (what: string) => z.string().trim().default("").transform((v, ctx) => {
+  const amount = v === "" ? 0 : Number(v.replace(/[₹,\s]/g, ""));
+  if (!Number.isInteger(amount) || amount < 0 || amount > 10_000_000) ctx.addIssue({ code: "custom", message: `Enter the ${what} in whole rupees, like 1250.` });
+  return amount;
+});
+/** A date from <input type="date">, or null when empty. */
+const dayField = z.string().trim().default("").refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Pick the date again.").transform((v) => v || null);
+const commaList = (max: number, each: number) => text(400).default("").transform((v) =>
+  [...new Set(v.split(",").map((s) => s.trim().slice(0, each)).filter(Boolean))].slice(0, max));
+const photoSlot = z.literal("").or(z.uuid()).default("");
+
 const productForm = z.object({
   id: z.literal("").or(id),
   name: text(100).min(1, "Enter the dress name."),
-  description: text(2000),
-  price: z.string().trim().transform((v, ctx) => {
-    const price = v === "" ? 0 : Number(v.replace(/[₹,\s]/g, ""));
-    if (!Number.isInteger(price) || price < 0 || price > 10_000_000) ctx.addIssue({ code: "custom", message: "Enter the price in whole rupees, like 1250." });
-    return price;
-  }),
-  sizes: text(200).transform((v) => [...new Set(v.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 15)),
+  description: text(2000).default(""),
+  fabric: text(80).default(""),
+  care: text(600).default(""),
+  price: rupeeField("price"),
+  mrp: rupeeField("MRP"),
+  offerPrice: rupeeField("offer price"),
+  offerStarts: dayField,
+  offerEnds: dayField,
+  sizes: commaList(15, 20),
+  tags: commaList(4, 24),
   collectionId: z.literal("").or(id),
-  photos: photoIds.min(1, "Add at least one photo."),
+  accent: z.string().trim().default("").refine((v) => v === "" || /^#[0-9a-f]{6}$/i.test(v), "Pick the colour again."),
+  photo_front: photoSlot,
+  photo_back: photoSlot,
+  photo_side: photoSlot,
 });
 
 export async function saveProduct(_: FormState, form: FormData): Promise<FormState> {
   await requireAdmin();
-  const result = parse(productForm, form, { photos: form.getAll("photos") });
+  const result = parse(productForm, form);
   if ("error" in result) return failed(result.error);
-  const { id: productId, photos, collectionId, ...rest } = result.data;
-  const values = {
-    ...rest,
-    collectionId: collectionId || null,
-    isNew: form.has("isNew"), isBest: form.has("isBest"), inCatalogue: form.has("inCatalogue"), inStock: form.has("inStock"),
-  };
+  const { id: productId, collectionId, photo_front, photo_back, photo_side, ...rest } = result.data;
+
+  // Slot positions: 0 front, 1 back, 2 side. An empty slot is skipped.
+  const slots = [photo_front, photo_back, photo_side].map((imageId, position) => ({ imageId, position })).filter((s) => s.imageId);
+  if (!slots.length) return failed("Add at least one photo: front, back or side.");
+  if (new Set(slots.map((s) => s.imageId)).size !== slots.length) return failed("The same photo is in two places. Use a different photo for each.");
+
+  if (rest.mrp > 0 && rest.price > 0 && rest.mrp <= rest.price) return failed("The MRP should be more than the price. Leave MRP empty if there is no crossed-out price.");
+  if (rest.offerPrice > 0 && (rest.price === 0 || rest.offerPrice >= rest.price)) return failed("The offer price should be less than the price.");
+  if (rest.offerStarts && rest.offerEnds && rest.offerEnds < rest.offerStarts) return failed("The offer's last day is before its first day.");
+
+  const sizes = rest.sizes;
+  const stock = readStock(form.get("stock"), sizes);
+  if (stock === "bad") return failed("Enter the pieces left as whole numbers, like 3.");
+  // Counted stock decides sold out by itself; otherwise the sizes tapped sold out and the tick do.
+  const soldOutSizes = stock ? stockState(sizes, stock).soldOutSizes : [...new Set(form.getAll("soldOutSizes").map(String))].filter((s) => sizes.includes(s));
+  if (!stock && sizes.length > 0 && soldOutSizes.length === sizes.length) return failed("Every size is marked sold out. Untick “In stock” instead, or keep one size open.");
 
   const db = await getDb();
+  const known = new Set(collectionId
+    ? (await db.select({ slug: subcategories.slug }).from(subcategories).where(eq(subcategories.collectionId, collectionId))).map((s) => s.slug)
+    : []);
+  const varieties = [...new Set(form.getAll("subcategories").map(String))].filter((s) => known.has(s));
+
+  const isNew = form.has("isNew");
+  const values = {
+    ...rest,
+    // No offer price means no offer dates either.
+    ...(rest.offerPrice === 0 ? { offerStarts: null, offerEnds: null } : {}),
+    soldOutSizes,
+    subcategories: varieties,
+    collectionId: collectionId || null,
+    isNew,
+    inCatalogue: form.has("inCatalogue"),
+    inStock: stock ? stockState(sizes, stock).inStock : form.has("inStock"),
+    stock,
+    hidden: form.has("hidden"),
+    fullPhotos: form.get("photoStyle") === "full",
+  };
+
   const removed = await db.transaction(async (tx) => {
+    const [before] = productId ? await tx.select({ isNew: products.isNew }).from(products).where(eq(products.id, productId)) : [];
+    if (productId && !before) return null;
+    // A dress that just became a new arrival goes to the front of the carousel.
+    const front = isNew && !before?.isNew
+      ? { newPosition: ((await tx.select({ n: min(products.newPosition) }).from(products).where(eq(products.isNew, true)))[0]?.n ?? 1) - 1 }
+      : {};
     const old = productId ? await tx.select().from(productPhotos).where(eq(productPhotos.productId, productId)) : [];
     const [row] = productId
-      ? await tx.update(products).set(values).where(eq(products.id, productId)).returning({ id: products.id })
-      : await tx.insert(products).values(values).returning({ id: products.id });
+      ? await tx.update(products).set({ ...values, ...front }).where(eq(products.id, productId)).returning({ id: products.id })
+      : await tx.insert(products).values({ ...values, ...front }).returning({ id: products.id });
     if (!row) return null;
     await tx.delete(productPhotos).where(eq(productPhotos.productId, row.id));
-    await tx.insert(productPhotos).values(photos.map((imageId, position) => ({ productId: row.id, imageId, position })));
-    return old.map((p) => p.imageId).filter((i) => !photos.includes(i));
+    await tx.insert(productPhotos).values(slots.map((s) => ({ productId: row.id, imageId: s.imageId, position: s.position })));
+    return old.map((p) => p.imageId).filter((i) => !slots.some((s) => s.imageId === i));
   });
   if (!removed) return failed("This dress was deleted already.");
   await dropUnusedPhotos(removed);
   revalidatePath("/", "layout");
   redirect("/admin/dresses");
+}
+/** The stock editor sends {"S": 3, ...} as JSON, or nothing when the dress does not count stock. */
+function readStock(raw: FormDataEntryValue | null, sizes: string[]): SizeStock | null | "bad" {
+  if (typeof raw !== "string" || raw.trim() === "") return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return "bad"; }
+  const counts = z.record(z.string(), z.number().int().min(0).max(100_000)).safeParse(parsed);
+  if (!counts.success) return "bad";
+  const keys = sizes.length ? sizes : [""];
+  return Object.fromEntries(keys.map((k) => [k, counts.data[k] ?? 0]));
 }
 
 export async function deleteProduct(form: FormData): Promise<void> {
@@ -141,17 +233,67 @@ export async function toggleStock(form: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+/* ---------- New arrivals ---------- */
+
+/** Up or down one place in the carousel. Positions are rewritten as 0, 1, 2… each time. */
+export async function moveArrival(form: FormData): Promise<void> {
+  await requireAdmin();
+  const input = z.object({ id, dir: z.enum(["up", "down"]) }).parse(Object.fromEntries(form));
+  const db = await getDb();
+  await db.transaction(async (tx) => {
+    const list = await tx.select({ id: products.id }).from(products).where(eq(products.isNew, true))
+      .orderBy(asc(products.newPosition), desc(products.createdAt), desc(products.id));
+    const at = list.findIndex((p) => p.id === input.id);
+    const to = input.dir === "up" ? at - 1 : at + 1;
+    if (at < 0 || to < 0 || to >= list.length) return;
+    [list[at], list[to]] = [list[to]!, list[at]!];
+    for (const [position, p] of list.entries()) await tx.update(products).set({ newPosition: position }).where(eq(products.id, p.id));
+  });
+  revalidatePath("/", "layout");
+}
+
+/** Puts a dress into the carousel (at the front) or takes it out. */
+export async function setArrival(form: FormData): Promise<void> {
+  await requireAdmin();
+  const input = z.object({ id, on: z.enum(["yes", "no"]) }).parse(Object.fromEntries(form));
+  const db = await getDb();
+  if (input.on === "yes") {
+    const [first] = await db.select({ n: min(products.newPosition) }).from(products).where(eq(products.isNew, true));
+    await db.update(products).set({ isNew: true, newPosition: (first?.n ?? 1) - 1 }).where(eq(products.id, input.id));
+  } else {
+    await db.update(products).set({ isNew: false }).where(eq(products.id, input.id));
+  }
+  revalidatePath("/", "layout");
+}
+
 /* ---------- Collections ---------- */
 
 export async function saveCollection(_: FormState, form: FormData): Promise<FormState> {
   await requireAdmin();
-  const schema = z.object({ id: z.literal("").or(id), name: text(40).min(1, "Enter a name."), position: z.coerce.number().int().min(0).max(999) });
+  const schema = z.object({
+    id: z.literal("").or(id),
+    name: text(40).min(1, "Enter a name."),
+    position: z.coerce.number().int().min(0).max(999),
+    discountPercent: z.string().trim().default("").transform((v, ctx) => {
+      const pct = v === "" ? 0 : Number(v.replace(/%/g, ""));
+      if (!Number.isInteger(pct) || pct < 0 || pct > 90) ctx.addIssue({ code: "custom", message: "Enter the offer as a whole number from 1 to 90, like 20. Leave it empty for no offer." });
+      return pct;
+    }),
+    discountStarts: dayField,
+    discountEnds: dayField,
+    banner: photoChoice,
+    bannerLine: text(90).default(""),
+  });
   const result = parse(schema, form);
   if ("error" in result) return failed(result.error);
+  if (result.data.discountStarts && result.data.discountEnds && result.data.discountEnds < result.data.discountStarts) return failed("The offer's last day is before its first day.");
   const photo = photoIds.safeParse(form.getAll("photos"));
   if (!photo.success) return failed("Pick the photo again.");
 
-  const { id: collectionId, name, position } = result.data;
+  const { id: collectionId, name, position, discountPercent, banner, bannerLine } = result.data;
+  const offer = discountPercent > 0
+    ? { discountPercent, discountStarts: result.data.discountStarts, discountEnds: result.data.discountEnds }
+    : { discountPercent: 0, discountStarts: null, discountEnds: null };
   const db = await getDb();
   const all = await db.select().from(collections);
   const old = all.find((c) => c.id === collectionId);
@@ -160,29 +302,87 @@ export async function saveCollection(_: FormState, form: FormData): Promise<Form
   let slug = base;
   for (let n = 2; others.has(slug); n++) slug = `${base}-${n}`;
 
-  const values = { name, slug, position, imageId: photo.data[0] ?? null };
+  const values = { name, slug, position, imageId: photo.data[0] ?? null, banner, bannerLine, ...offer };
   if (collectionId) await db.update(collections).set(values).where(eq(collections.id, collectionId));
   else await db.insert(collections).values(values);
-  if (old?.imageId && old.imageId !== values.imageId) await dropUnusedPhotos([old.imageId]);
+  await dropUnusedPhotos([old?.imageId, old?.banner].filter((p): p is string => !!p && p !== values.imageId && p !== banner));
   return saved(collectionId ? "Saved." : `${name} added.`);
 }
 
 export async function deleteCollection(form: FormData): Promise<void> {
   await requireAdmin();
   const db = await getDb();
-  const [old] = await db.delete(collections).where(eq(collections.id, id.parse(form.get("id")))).returning();
-  if (old?.imageId) await dropUnusedPhotos([old.imageId]);
+  const collectionId = id.parse(form.get("id"));
+  // Its varieties go with it, so their uploaded photos may be free to delete too.
+  const varietyPhotos = (await db.select({ photo: subcategories.photo, banner: subcategories.banner }).from(subcategories).where(eq(subcategories.collectionId, collectionId)))
+    .flatMap((v) => [v.photo, v.banner ?? ""]).filter(isPhotoId);
+  const [old] = await db.delete(collections).where(eq(collections.id, collectionId)).returning();
+  await dropUnusedPhotos([...[old?.imageId, old?.banner].filter((p): p is string => !!p), ...varietyPhotos]);
   revalidatePath("/", "layout");
 }
 
-/* ---------- Landing and Instagram photos ---------- */
+/* ---------- Varieties inside a collection ---------- */
+
+const isPhotoId = (v: string) => z.uuid().safeParse(v).success;
+
+export async function saveVariety(_: FormState, form: FormData): Promise<FormState> {
+  await requireAdmin();
+  const schema = z.object({
+    id: z.literal("").or(id),
+    collectionId: id,
+    name: text(40).min(1, "Enter the variety's name, like Short Kurthi."),
+    position: z.coerce.number().int().min(0).max(999).default(0),
+    banner: photoChoice,
+    bannerLine: text(90).default(""),
+  });
+  const result = parse(schema, form);
+  if ("error" in result) return failed(result.error);
+  const { id: varietyId, collectionId, name, position, banner, bannerLine } = result.data;
+
+  const db = await getDb();
+  const siblings = await db.select().from(subcategories).where(eq(subcategories.collectionId, collectionId));
+  const old = siblings.find((s) => s.id === varietyId);
+  if (varietyId && !old) return failed("This variety was deleted already.");
+  if (siblings.some((s) => s.id !== varietyId && s.name.toLowerCase() === name.toLowerCase())) return failed(`${name} is already in this collection.`);
+
+  // One photo: a new upload, or the photo it already had (which may be a built-in file path).
+  const [photo = ""] = form.getAll("photos").map(String);
+  if (photo && !isPhotoId(photo) && photo !== old?.photo) return failed("Pick the photo again.");
+
+  if (old) {
+    // The slug stays, so dresses keep this variety after a rename.
+    await db.update(subcategories).set({ name, position, photo, banner, bannerLine }).where(eq(subcategories.id, old.id));
+    await dropUnusedPhotos([old.photo, old.banner ?? ""].filter((p) => isPhotoId(p) && p !== photo && p !== banner));
+  } else {
+    if (siblings.length >= 20) return failed("20 varieties is the most for one collection.");
+    const taken = new Set(siblings.map((s) => s.slug));
+    const base = slugify(name);
+    let slug = base;
+    for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+    await db.insert(subcategories).values({ collectionId, name, slug, photo, position, banner, bannerLine });
+  }
+  return saved(old ? "Saved." : `${name} added.`);
+}
+
+export async function deleteVariety(form: FormData): Promise<void> {
+  await requireAdmin();
+  const db = await getDb();
+  const [old] = await db.delete(subcategories).where(eq(subcategories.id, id.parse(form.get("id")))).returning();
+  if (!old) return;
+  // Dresses in this collection forget the variety.
+  await db.update(products).set({ subcategories: sql`array_remove(${products.subcategories}, ${old.slug})` })
+    .where(eq(products.collectionId, old.collectionId));
+  await dropUnusedPhotos([old.photo, old.banner ?? ""].filter(isPhotoId));
+  revalidatePath("/", "layout");
+}
+
+/* ---------- Instagram photos ---------- */
 
 export async function saveGallery(_: FormState, form: FormData): Promise<FormState> {
   await requireAdmin();
-  const place = z.enum(["landing", "instagram"]).parse(form.get("place"));
+  const place = z.literal("instagram").parse(form.get("place"));
   const photos = photoIds.safeParse(form.getAll("photos"));
   if (!photos.success) return failed("12 photos is the most.");
-  if (place === "landing" && photos.data.length !== 5) return failed(`The landing needs exactly 5 photos. You have ${photos.data.length}.`);
 
   const db = await getDb();
   const old = await db.select().from(gallery).where(eq(gallery.place, place));
@@ -215,6 +415,9 @@ export async function deleteReview(form: FormData): Promise<void> {
 
 /* ---------- Shop details ---------- */
 
+/** One photo from a PhotoPicker: its id, or nothing (null) for the built-in one. */
+const photoChoice = z.string().trim().optional().refine((v) => !v || z.uuid().safeParse(v).success, "Pick the photo again.").transform((v) => v || null);
+
 const settingsForm = z.object({
   whatsapp: z.string().trim().max(30).transform((v, ctx) => {
     if (v === "") return "";
@@ -225,14 +428,19 @@ const settingsForm = z.object({
   instagram: text(100).transform((v) => v.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?].*$/, "")),
   address: text(300),
   hours: text(100),
-  headline: text(40).min(1, "Enter the headline."),
-  tagline: text(80),
+  heroBackground: photoChoice,
+  heroModel: photoChoice,
+  deliveryFee: rupeeField("delivery charge"),
+  freeDeliveryFrom: rupeeField("free delivery total"),
 });
 
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
   await requireAdmin();
   const result = parse(settingsForm, form);
   if ("error" in result) return failed(result.error);
-  await (await getDb()).update(settings).set(result.data).where(eq(settings.id, 1));
+  const db = await getDb();
+  const [old] = await db.select({ heroBackground: settings.heroBackground, heroModel: settings.heroModel }).from(settings);
+  await db.update(settings).set(result.data).where(eq(settings.id, 1));
+  await dropUnusedPhotos([old?.heroBackground, old?.heroModel].filter((p): p is string => !!p && p !== result.data.heroBackground && p !== result.data.heroModel));
   return saved();
 }

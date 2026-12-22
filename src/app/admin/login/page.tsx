@@ -12,7 +12,8 @@ export default async function LoginPage() {
     <main className="login">
       <img src="/logo-plum.png" alt="Diya Closet" width={180} height={80} />
       <ActionForm action={login} button="Log in">
-        <label>Admin password<input type="password" name="password" autoComplete="current-password" required /></label>
+        <label>Username<input type="text" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required /></label>
+        <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>
       </ActionForm>
     </main>
   );

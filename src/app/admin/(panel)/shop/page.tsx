@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/admin/ActionForm";
+import { PhotoPicker } from "@/components/admin/PhotoPicker";
 import { getSettings } from "@/lib/queries";
 import { requireAdmin } from "@/lib/session";
 import { saveSettings } from "../../actions";
@@ -17,8 +18,15 @@ export default async function ShopPage() {
         <label>Instagram name<input name="instagram" placeholder="diyacloset" defaultValue={s.instagram} /></label>
         <label>Shop address<textarea name="address" rows={3} maxLength={300} defaultValue={s.address} /></label>
         <label>Opening hours<input name="hours" placeholder="Mon to Sat, 10 am to 8 pm" maxLength={100} defaultValue={s.hours} /></label>
-        <label>Big line on the landing<input name="headline" required maxLength={40} defaultValue={s.headline} /></label>
-        <label>Small line under it<input name="tagline" maxLength={80} defaultValue={s.tagline} /></label>
+        <PhotoPicker name="heroBackground" label="Landing background" initial={s.heroBackground ? [s.heroBackground] : []} hint="A wide, calm photo works best: a wall, flowers, fabric. Leave empty for the built-in flower wall." />
+        <PhotoPicker name="heroModel" keepClear label="Landing model photo" initial={s.heroModel ? [s.heroModel] : []} hint="Use a cut-out of the model with a see-through background (PNG), standing, head near the top. Leave empty for the built-in saree photo." />
+        <fieldset>
+          <legend>Delivery</legend>
+          <div className="pair">
+            <label>Delivery charge (₹)<input name="deliveryFee" inputMode="numeric" placeholder="60" defaultValue={String(s.deliveryFee)} /><small>0 means delivery is always free.</small></label>
+            <label>Free delivery from (₹)<input name="freeDeliveryFrom" inputMode="numeric" placeholder="999" defaultValue={String(s.freeDeliveryFrom)} /><small>Bags of this much or more pay no delivery. 0 means never free.</small></label>
+          </div>
+        </fieldset>
       </ActionForm>
     </div>
   );

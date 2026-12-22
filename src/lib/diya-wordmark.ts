@@ -1,6 +1,6 @@
 /**
  * Clean cubic-Bezier vector path extracted and refined from `public/logo-plum.png` ("Diya").
- * Shared by both the solid back plum wordmark and portrait-masked front outline in `HeroSlider`.
+ * Drawn as the faint outlined "Diya" behind the landing hero (`Hero`).
  */
 export const DIYA_WORDMARK_VIEWBOX = "0 0 4000 1784";
 

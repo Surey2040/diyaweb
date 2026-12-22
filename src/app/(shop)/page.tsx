@@ -3,13 +3,12 @@ import { Catalogue } from "@/components/Catalogue";
 import Link from "next/link";
 import { ArrivalsCarousel } from "@/components/ArrivalsCarousel";
 import { HeroSlider } from "@/components/HeroSlider";
-import { InstagramSection } from "@/components/InstagramSection";
-import { MULTIVIEW_ARRIVALS } from "@/lib/collection-catalog";
 import { HERO_SLIDES } from "@/lib/hero-slides";
+import { InstagramSection } from "@/components/InstagramSection";
 import { getInstagramFeed } from "@/lib/instagram";
 import { products } from "@/db/schema";
 import { photoUrl } from "@/lib/format";
-import { getCards, getCollections, getGallery, getReviews, getSettings } from "@/lib/queries";
+import { getArrivals, getCards, getCollections, getGallery, getReviews, getSettings } from "@/lib/queries";
 
 /** Collection covers until a photo is set for the collection in admin. */
 const COVERS: Record<string, string> = {
@@ -32,22 +31,27 @@ const arrange = <T extends { slug: string }>(list: T[]) => {
 const COVERS_SPARE = ["/arrivals/02-peacock-blue.webp", "/arrivals/08-rust-lotus.webp", "/arrivals/06-indigo-coin.webp", "/arrivals/03-emerald-a-line.webp"];
 
 export default async function HomePage() {
-  const [shop, instagram, catalogue, groups, reviews] = await Promise.all([
+  const [shop, instagram, catalogue, groups, reviews, arrivals] = await Promise.all([
     getSettings(), getGallery("instagram"),
     getCards(eq(products.inCatalogue, true)),
-    getCollections(), getReviews(),
+    getCollections(), getReviews(), getArrivals(),
   ]);
   const igFeed = await getInstagramFeed(instagram, shop.instagram);
 
   return (
     <>
-      <HeroSlider slides={HERO_SLIDES} />
+      <HeroSlider
+        slides={shop.heroModel ? HERO_SLIDES.map((s) => ({ ...s, model: photoUrl(shop.heroModel, "full")!, offsetX: 0 })) : HERO_SLIDES}
+        background={photoUrl(shop.heroBackground, "full")}
+      />
 
       <main>
-        <section className="arrivals wrap" id="arrivals">
-          <h2 className="title">New <em>arrivals</em></h2>
-          <ArrivalsCarousel slides={MULTIVIEW_ARRIVALS} whatsapp={shop.whatsapp} />
-        </section>
+        {arrivals.length > 0 && (
+          <section className="arrivals wrap" id="arrivals">
+            <h2 className="title">New <em>arrivals</em></h2>
+            <ArrivalsCarousel slides={arrivals} whatsapp={shop.whatsapp} />
+          </section>
+        )}
 
         <section className="collections wrap" id="collections">
           <h2 className="title">Shop by <em>collection</em></h2>

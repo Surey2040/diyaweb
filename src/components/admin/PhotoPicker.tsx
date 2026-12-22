@@ -6,8 +6,11 @@ import { photoUrl } from "@/lib/format";
 
 const LONGEST_SIDE = 2000;
 
-/** Phone photos are often over 5 MB. Making them smaller here keeps the upload quick and within hosting limits. */
-async function shrink(file: File): Promise<Blob> {
+/**
+ * Phone photos are often over 5 MB. Making them smaller here keeps the upload quick and within hosting limits.
+ * `keepClear` keeps a see-through background (PNG) instead of laying the photo on white (JPEG).
+ */
+export async function shrink(file: File, keepClear = false): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
     const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -15,18 +18,20 @@ async function shrink(file: File): Promise<Blob> {
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     const context = canvas.getContext("2d")!;
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    if (!keepClear) {
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
-    return await new Promise((done) => canvas.toBlob((blob) => done(blob ?? file), "image/jpeg", 0.88));
+    return await new Promise((done) => canvas.toBlob((blob) => done(blob ?? file), keepClear ? "image/png" : "image/jpeg", 0.88));
   } catch {
     return file; // The server checks it and gives a clear message.
   }
 }
 
-/** Keeps the chosen photos in hidden "photos" inputs, in order. */
-export function PhotoPicker({ label, initial, max = 1, hint }: { label: string; initial: string[]; max?: number; hint?: string }) {
+/** Keeps the chosen photos in hidden inputs named `name` ("photos" unless given), in order. */
+export function PhotoPicker({ label, initial, max = 1, hint, name = "photos", keepClear = false }: { label: string; initial: string[]; max?: number; hint?: string; name?: string; keepClear?: boolean }) {
   const [ids, setIds] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -46,7 +51,7 @@ export function PhotoPicker({ label, initial, max = 1, hint }: { label: string; 
     for (const file of files) {
       if (next.length >= max) { setError(`${max} photos is the most here. Remove one first.`); break; }
       const form = new FormData();
-      form.set("photo", await shrink(file), "photo.jpg");
+      form.set("photo", await shrink(file, keepClear), keepClear ? "photo.png" : "photo.jpg");
       try {
         const result = await uploadPhoto(form);
         if ("error" in result) setError(result.error);
@@ -73,7 +78,7 @@ export function PhotoPicker({ label, initial, max = 1, hint }: { label: string; 
         <ol className="picker-list">
           {ids.map((id, i) => (
             <li key={id}>
-              <input type="hidden" name="photos" value={id} />
+              <input type="hidden" name={name} value={id} />
               <img src={photoUrl(id)!} alt={`Photo ${i + 1}`} />
               {max > 1 && <span className="picker-number">{i + 1}</span>}
               <div className="picker-tools">

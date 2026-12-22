@@ -9,15 +9,11 @@ export const metadata: Metadata = { title: "Photos" };
 
 export default async function PhotosPage() {
   await requireAdmin();
-  const [landing, instagram] = await Promise.all([getGallery("landing"), getGallery("instagram")]);
+  // The old 5-photo landing collage is no longer on the site, so its picker is gone; its saved photos stay in the database.
+  const instagram = await getGallery("instagram");
   return (
     <div className="narrow">
       <h1 className="title">Photos</h1>
-      <h2 className="sub">Landing folders</h2>
-      <ActionForm action={saveGallery} button="Save landing photos">
-        <input type="hidden" name="place" value="landing" />
-        <PhotoPicker label="Landing photos" max={5} initial={landing} hint="Five photos: 1 top left, 2 bottom left, 3 middle, 4 top right, 5 bottom right." />
-      </ActionForm>
       <h2 className="sub">Instagram section</h2>
       <ActionForm action={saveGallery} button="Save Instagram photos">
         <input type="hidden" name="place" value="instagram" />

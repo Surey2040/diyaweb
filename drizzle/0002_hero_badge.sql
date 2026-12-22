@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "hero_badge" text DEFAULT '' NOT NULL;

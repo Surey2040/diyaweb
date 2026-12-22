@@ -8,6 +8,7 @@ const icon = (children: ReactNode) =>
 export const MenuIcon = icon(<path d="M4 8h16M4 16h11" />);
 export const HeartIcon = icon(<path d="M12 20S4 15 4 9a4.3 4.3 0 0 1 8-2a4.3 4.3 0 0 1 8 2c0 6-8 11-8 11z" />);
 export const BagIcon = icon(<path d="M5 8h14l1 12H4zM9 8V7a3 3 0 0 1 6 0v1" />);
+export const UserIcon = icon(<><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20.5c1-3.8 4-5.8 7.5-5.8s6.5 2 7.5 5.8" /></>);
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const CrossIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
 export const ChevronLeftIcon = icon(<path d="M14.5 6l-6 6l6 6" />);

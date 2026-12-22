@@ -25,7 +25,7 @@ npm run dev
    - Shop: http://localhost:3000
    - Admin: http://localhost:3000/admin
 
-Admin password `.env.local` file-la `ADMIN_PASSWORD` pakkathula irukkum. `npm run setup` adha thaanaa create pannum. Adha yaarukkum kudukkaadheenga, GitHub-la podaadheenga.
+Admin login-ku username, password rendum ketkum. Username `.env.local` file-la `ADMIN_USERNAME`, password `ADMIN_PASSWORD` pakkathula irukkum. Login browser mooduna udanae (illaa 12 mani naerathula) mudinjidum. `npm run setup` adha thaanaa create pannum. Adha yaarukkum kudukkaadheenga, GitHub-la podaadheenga.
 
 Computer-la database thaniyaa install panna theva illa. `.data` folder-la thaanaa create aagum. Sample dresses-oda pudhusaa aarambikka: site-a stop panni `.data` folder-a delete pannunga.
 
@@ -52,6 +52,7 @@ npm run db:setup
 3. Code-a GitHub **private** repository-la podunga. `.env.local` thaanaa skip aagum.
 4. Next.js run aagura hosting-la (example: Vercel) andha repository-a import pannunga. Anga settings-la idha add pannunga:
    - `DATABASE_URL`
+   - `ADMIN_USERNAME` (admin login name)
    - `ADMIN_PASSWORD` (12 letters-ku mela)
    - `SESSION_SECRET` (32 letters-ku mela)
    - `SITE_URL` (example: `https://www.example.com`)

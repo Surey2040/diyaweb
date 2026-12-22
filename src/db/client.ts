@@ -39,6 +39,10 @@ async function open(): Promise<Db> {
     const db = await openRemote(url);
     const { syncLegacyCollections } = await import("./seed");
     await syncLegacyCollections(db);
+    const { importShowcase, importSubcategories } = await import("./showcase");
+    await importSubcategories(db);
+    // The host has no /public files to read: there `npm run db:setup` copies the built-in dresses.
+    if (!process.env.VERCEL) await importShowcase(db);
     return db;
   }
   if (process.env.VERCEL) throw new Error("DATABASE_URL is missing. Add your PostgreSQL address to the host's settings.");
@@ -46,6 +50,9 @@ async function open(): Promise<Db> {
   const { seedIfEmpty, syncLegacyCollections } = await import("./seed");
   await seedIfEmpty(db);
   await syncLegacyCollections(db);
+  const { importShowcase, importSubcategories } = await import("./showcase");
+  await importSubcategories(db);
+  await importShowcase(db);
   return db;
 }
 

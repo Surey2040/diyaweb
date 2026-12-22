@@ -1,17 +1,8 @@
 import type { ArrivalSlide } from "@/components/ArrivalsCarousel";
-import { ALL_SHOWCASE_ITEMS, type CatalogItem } from "./collection-catalog";
 import { photoUrl } from "./format";
 import type { ProductCard } from "./queries";
 
 const DEFAULT_SIZES = ["S", "M", "L", "XL"];
-
-export const COLLECTION_LABELS: Record<string, string> = {
-  kurtis: "Kurtis",
-  "raw-silks": "Raw Silks",
-  rayon: "Rayon",
-  "co-ord-set": "Co-ord Sets",
-  cotton: "Cotton",
-};
 
 export function availableSizesOf(sizes?: string[], soldOutSizes?: string[]): string[] {
   const soldOut = new Set(soldOutSizes ?? []);
@@ -29,21 +20,18 @@ export function cardFromSlide(slide: ArrivalSlide): ProductCard {
     name: slide.title,
     price: slide.price ?? 0,
     sizes,
-    inStock: true,
+    inStock: !slide.soldOut,
     photo: slide.views?.[0]?.src ?? slide.image ?? null,
   };
 }
 
+/** A plain slide from a bag or likes card. ShopFrame swaps in the full one from the shop's list when it has it. */
 export function slideFromCard(card: ProductCard & { description?: string }): ArrivalSlide {
-  if (card.id < 0) {
-    const curated = ALL_SHOWCASE_ITEMS.find((item) => item.productId === card.id);
-    if (curated) return curated;
-  }
   const fullSrc = photoUrl(card.photo, "full");
   return {
     key: `db-${card.id}`,
     productId: card.id,
-    href: card.id > 0 ? `/dress/${card.id}` : "/#catalogue",
+    href: card.id > 0 ? `/dress/${card.id}` : "/#collections",
     image: fullSrc,
     title: card.name,
     description: card.description ?? "",
@@ -52,6 +40,7 @@ export function slideFromCard(card: ProductCard & { description?: string }): Arr
     bg: "#ffffff",
     price: card.price,
     sizes: card.sizes,
+    soldOut: !card.inStock,
     details: card.description || "Handpicked small-batch piece from Diya Closet.",
     views: fullSrc ? [{ label: "View", src: fullSrc, full: true }] : [],
   };
@@ -68,13 +57,29 @@ export function preferredQuickSize(sizes: string[], soldOutSizes?: string[]): st
   return avail[0] ?? "";
 }
 
-export function relatedShowcaseItems(slide: ArrivalSlide, limit = 4): { heading: string; items: CatalogItem[] } {
-  const col = (slide as Partial<CatalogItem>).collection;
-  const heading = col && COLLECTION_LABELS[col] ? `More from ${COLLECTION_LABELS[col]}` : "You may also love";
-  const others = ALL_SHOWCASE_ITEMS.filter((item) => item.key !== slide.key && item.productId !== slide.productId);
+/** Other dresses for the quick view: same collection first. */
+export function relatedItems(slide: ArrivalSlide, catalog: ArrivalSlide[], limit = 4): { heading: string; items: ArrivalSlide[] } {
+  const col = slide.collection;
+  const heading = slide.collectionName ? `More from ${slide.collectionName}` : "You may also love";
+  const others = catalog.filter((item) => item.key !== slide.key && item.productId !== slide.productId && !item.soldOut);
   const sameCol = col ? others.filter((item) => item.collection === col) : [];
   const rest = col ? others.filter((item) => item.collection !== col) : others;
   return { heading, items: [...sameCol, ...rest].slice(0, limit) };
+}
+
+/** Care lines typed in admin, each with a fitting picture. */
+export function careTiles(lines: string[]): { emoji: string; label: string }[] {
+  const pick = (line: string) => {
+    const l = line.toLowerCase();
+    if (l.includes("dry clean")) return "🫧";
+    if (/bleach|soak|wring|tumble|avoid|don't|do not|no /.test(l)) return "🚫";
+    if (/iron|press|steam/.test(l)) return "♨️";
+    if (/dry|shade|sun/.test(l)) return "🌤️";
+    if (/wash|rinse|clean/.test(l)) return "🧺";
+    if (/fold|store|keep|wrap/.test(l)) return "🤍";
+    return "✨";
+  };
+  return lines.map((label) => ({ emoji: pick(label), label }));
 }
 
 export function fabricCareDetails(fabric = ""): {

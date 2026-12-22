@@ -3,19 +3,18 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { submitOrder } from "@/app/actions";
-import { ALL_SHOWCASE_ITEMS } from "@/lib/collection-catalog";
-import { priceText, rupees, whatsappUrl } from "@/lib/format";
+import { priceText, rupees } from "@/lib/format";
+import { deliveryFor } from "@/lib/pricing";
 import { cardFromSlide, availableSizesOf } from "@/lib/quick-view";
 import { addToBag, changeLine, emptyBag, MAX_QTY, toggleLike, useBag } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
 import { Photo } from "./Photo";
-import { useQuickView, useShopWhatsapp } from "./ShopFrame";
-
-const FREE_SHIP = 999;
+import { useDeliveryRules, useQuickView, useShopCatalog } from "./ShopFrame";
 
 export function BagPanel({ onClose }: { onClose: () => void }) {
   const { bag, likes, cards } = useBag();
-  const whatsapp = useShopWhatsapp();
+  const catalog = useShopCatalog();
+  const rules = useDeliveryRules();
   const openQuickView = useQuickView();
   const [step, setStep] = useState<"bag" | "details">("bag");
   const [error, setError] = useState("");
@@ -66,20 +65,24 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   const count = lines.reduce((sum, { line }) => sum + line.qty, 0);
   const fullyPriced = lines.every(({ card }) => card.price > 0);
   const subtotal = lines.reduce((sum, { line, card }) => sum + card.price * line.qty, 0);
-  const remaining = Math.max(0, FREE_SHIP - subtotal);
-  const shipPct = Math.min(100, Math.round((subtotal / FREE_SHIP) * 100));
-  const deliveryFee = fullyPriced && subtotal > 0 && remaining > 0 ? 60 : 0;
+  const DELIVERY_FEE = rules.deliveryFee;
+  const FREE_SHIP = rules.freeDeliveryFrom;
+  // The "add more for free delivery" bar only makes sense when there is a fee and a free-delivery total.
+  const showShipBar = fullyPriced && DELIVERY_FEE > 0 && FREE_SHIP > 0;
+  const remaining = showShipBar ? Math.max(0, FREE_SHIP - subtotal) : 0;
+  const shipPct = showShipBar ? Math.min(100, Math.round((subtotal / FREE_SHIP) * 100)) : 100;
+  const deliveryFee = deliveryFor(subtotal, fullyPriced, rules);
   const grandTotal = subtotal + deliveryFee;
 
   const preferredBagSize = [...lines].reverse().find(({ line }) => Boolean(line.size))?.line.size ?? "";
 
-  // Affordable kurtis/tops from showcase catalog matching customer's bag size to unlock free shipping
-  const upsells = fullyPriced && remaining > 0
-    ? ALL_SHOWCASE_ITEMS
+  // Dresses in the shopper's size that would unlock free delivery.
+  const upsells = showShipBar && remaining > 0
+    ? catalog
         .filter((item) => {
           const id = item.productId;
           const p = item.price ?? 0;
-          return id !== undefined && p > 0 && p <= 949 && !bag.some((b) => b.id === id);
+          return id !== undefined && p > 0 && p < FREE_SHIP && !item.soldOut && !bag.some((b) => b.id === id);
         })
         .sort((a, b) => {
           if (preferredBagSize) {
@@ -106,52 +109,16 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
     setStep("details");
   }
 
-  function showcaseFallbackOrder(form: FormData) {
-    if (!whatsapp || !bag.every((i) => i.id < 0)) return null;
-    const rawPhone = String(form.get("phone") ?? "").replace(/\D/g, "");
-    const name = String(form.get("name") ?? "").trim();
-    if (name.length < 2 || rawPhone.length < 10) return null;
-    const code = `DC-W${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    const address = String(form.get("address") ?? "").trim();
-    const note = String(form.get("note") ?? "").trim();
-    const msg = [
-      `Hi Diya Closet! My order number is ${code}.`,
-      "",
-      ...lines.map(({ line, card }) => `- ${card.name}${line.size ? `, size ${line.size}` : ""} x ${line.qty}${card.price > 0 ? ` (${rupees(card.price * line.qty)})` : ""}`),
-      ...(fullyPriced ? [`Total: ${rupees(grandTotal)}`] : []),
-      "",
-      `Name: ${name}`,
-      ...(address ? [`Address: ${address}`] : []),
-      ...(note ? [`Note: ${note}`] : []),
-    ].join("\n");
-    return { code, whatsapp: whatsappUrl(whatsapp, msg) };
-  }
-
   function send(form: FormData) {
     startSending(async () => {
       try {
         const result = await submitOrder({
           name: form.get("name"), phone: form.get("phone"), address: form.get("address"), note: form.get("note"), items: bag,
         });
-        if (!result.ok) {
-          const isServerErr = result.error.includes("Something went wrong");
-          const fallback = isServerErr ? showcaseFallbackOrder(form) : null;
-          if (fallback) {
-            setPlaced(fallback);
-            emptyBag();
-            return;
-          }
-          return setError(result.error);
-        }
+        if (!result.ok) return setError(result.error);
         setPlaced(result);
         emptyBag();
       } catch {
-        const fallback = showcaseFallbackOrder(form);
-        if (fallback) {
-          setPlaced(fallback);
-          emptyBag();
-          return;
-        }
         setError("No connection. Check your internet and try again.");
       }
     });
@@ -184,13 +151,13 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="bag-wrap">
-      {fullyPriced && (
+      {showShipBar && (
         <div className={`bag-ship${remaining === 0 ? " unlocked" : ""}`}>
           <div className="bag-ship-top">
             {remaining === 0 ? (
-              <span><strong>Free delivery</strong> unlocked · ₹60 saved!</span>
+              <span><strong>Free delivery</strong> unlocked · {rupees(DELIVERY_FEE)} saved!</span>
             ) : (
-              <span>Add <strong>{rupees(remaining)}</strong> more for free delivery (saves ₹60)</span>
+              <span>Add <strong>{rupees(remaining)}</strong> more for free delivery (saves {rupees(DELIVERY_FEE)})</span>
             )}
             <small>{shipPct}%</small>
           </div>
@@ -204,7 +171,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
         <div className="bag-upsell" aria-label="Pair to unlock free shipping">
           <div className="bag-upsell-head">
             <span>Pair &amp; unlock free shipping</span>
-            <b>Saves ₹60</b>
+            <b>Saves {rupees(DELIVERY_FEE)}</b>
           </div>
           <div className="bag-upsell-row">
             {upsells.map((item) => {
@@ -371,7 +338,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
           </div>
           <div className="bag-bill-row">
             <span>Delivery</span>
-            <span className={remaining === 0 ? "bag-free" : undefined}>{remaining === 0 ? "FREE" : rupees(deliveryFee)}</span>
+            <span className={deliveryFee === 0 ? "bag-free" : undefined}>{deliveryFee === 0 ? "FREE" : rupees(deliveryFee)}</span>
           </div>
           <div className="bag-bill-total">
             <span>Total payable</span>

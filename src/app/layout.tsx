@@ -3,6 +3,10 @@ import type { ReactNode } from "react";
 // Apple's SF Pro is used where the device has it (iPhone, iPad, Mac). Elsewhere Inter, which looks close to it.
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/inter/wght-italic.css";
+// Bodoni Moda and Caveat: the poster serif and hand-written script on the phone landing's ad cards.
+import "@fontsource-variable/bodoni-moda/opsz.css";
+import "@fontsource-variable/bodoni-moda/opsz-italic.css";
+import "@fontsource-variable/caveat/wght.css";
 import "./globals.css";
 
 const host = process.env.SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
@@ -16,5 +20,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#4b315c" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en" data-scroll-behavior="smooth"><body>{children}</body></html>;
+  // suppressHydrationWarning: some browsers (Chrome on iPhone) add their own attributes to <html> before React loads.
+  return <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning><body>{children}</body></html>;
 }

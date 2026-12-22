@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { priceText } from "@/lib/format";
 import { slideFromCard } from "@/lib/quick-view";
 import type { ProductCard } from "@/lib/queries";
 import { toggleLike, useBag } from "./bag-store";
-import { HeartIcon, PlusIcon } from "./icons";
+import { HeartIcon } from "./icons";
 import { Photo } from "./Photo";
+import { QuickPick } from "./QuickPick";
 import { useQuickView } from "./ShopFrame";
 
 export function LikeButton({ card, hidden }: { card: ProductCard; hidden?: boolean }) {
@@ -20,13 +22,19 @@ export function LikeButton({ card, hidden }: { card: ProductCard; hidden?: boole
 
 /** `copy` marks the repeated cards that only fill the moving catalogue. */
 export function DressCard({ card, copy = false }: { card: ProductCard & { description?: string }; copy?: boolean }) {
-  const openQuickView = useQuickView();
   const liked = useBag().likes.includes(card.id);
+  const openQuickView = useQuickView();
+  // A plain tap opens the quick view popup; ctrl/cmd-click still opens the full page in a new tab.
+  const quickView = (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    openQuickView(slideFromCard(card));
+  };
   const tabIndex = copy ? -1 : undefined;
   return (
     <article className={copy ? "card copy" : "card"} aria-hidden={copy || undefined}>
       <div className="photo">
-        <Link href={`/dress/${card.id}`} tabIndex={tabIndex} aria-label={card.name}><Photo id={card.photo} alt={card.name} /></Link>
+        <Link href={`/dress/${card.id}`} tabIndex={tabIndex} aria-label={card.name} onClick={quickView}><Photo id={card.photo} alt={card.name} /></Link>
         <button
           type="button"
           className={`card-heart like${liked ? " on" : ""}`}
@@ -37,20 +45,10 @@ export function DressCard({ card, copy = false }: { card: ProductCard & { descri
         >
           <HeartIcon />
         </button>
-        {card.inStock && (
-          <button
-            type="button"
-            className="card-plus"
-            aria-label={`Quick view ${card.name}`}
-            tabIndex={tabIndex}
-            onClick={() => openQuickView(slideFromCard(card))}
-          >
-            <PlusIcon />
-          </button>
-        )}
+        <QuickPick card={card} className="card-plus" tabIndex={tabIndex} />
       </div>
       <div className="info">
-        <Link href={`/dress/${card.id}`} tabIndex={tabIndex} className="info-link">
+        <Link href={`/dress/${card.id}`} tabIndex={tabIndex} className="info-link" onClick={quickView}>
           <h3>{card.name}</h3>
           <span>{card.inStock ? priceText(card.price) : "Sold out"}</span>
         </Link>

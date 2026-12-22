@@ -2,23 +2,23 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
-import { cardFromSlide, discountPercent, fabricCareDetails, relatedShowcaseItems } from "@/lib/quick-view";
+import { shortDate } from "@/lib/pricing";
+import { cardFromSlide, careTiles, discountPercent, fabricCareDetails, relatedItems } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { addToBag, toggleLike, useBag } from "./bag-store";
+import { flyToBag } from "./QuickPick";
 import {
   CrossIcon,
   HeartIcon,
-  MessageIcon,
   PinIcon,
   PlusIcon,
   RefreshIcon,
   ShieldIcon,
   SizeIcon,
-  StarIcon,
   TruckIcon,
   VideoIcon,
 } from "./icons";
-import { useOpenPanel, useShopWhatsapp, type ShopReviewItem } from "./ShopFrame";
+import { freeDeliveryText, useDeliveryRules, useOpenPanel, useShopCatalog, useShopWhatsapp, type ShopReviewItem } from "./ShopFrame";
 
 const SIZE_CHART: [size: string, bust: string, length: string][] = [
   ["S", '36"', '29"'],
@@ -52,6 +52,8 @@ export function QuickViewSheet({
   const programmatic = useRef(false);
   const openPanel = useOpenPanel();
   const whatsapp = useShopWhatsapp();
+  const catalog = useShopCatalog();
+  const freeText = freeDeliveryText(useDeliveryRules());
   const { likes } = useBag();
 
   const [viewAt, setViewAt] = useState(0);
@@ -68,7 +70,6 @@ export function QuickViewSheet({
       setChartOpen(false);
       setSizePrompt(false);
       setAddedToast(null);
-      setWaHint(false);
       setInfoTab("details");
       if (trackRef.current) trackRef.current.scrollLeft = 0;
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -123,32 +124,35 @@ export function QuickViewSheet({
   const saved = mrp > price && price > 0 ? mrp - price : 0;
   const off = discountPercent(price, mrp);
   const soldOut = new Set(slide?.soldOutSizes ?? []);
-  const rating = slide?.rating;
-  const reviewCount = slide?.reviews;
   const sizes = slide?.sizes === undefined ? ["S", "M", "L", "XL", "XXL"] : slide.sizes;
   const needsSize = Boolean(card && card.sizes.length > 0 && !card.sizes.includes(selectedSize));
   const bustFit = selectedSize ? BUST_BY_SIZE[selectedSize] : undefined;
   const fabricInfo = fabricCareDetails(slide?.fabric);
-  const more = slide ? relatedShowcaseItems(slide, 4) : { heading: "", items: [] };
-  const [waHint, setWaHint] = useState(false);
+  const careItems = slide?.care?.length ? careTiles(slide.care) : fabricInfo.careItems;
+  const more = slide ? relatedItems(slide, catalog, 4) : { heading: "", items: [] };
+  const soldOutDress = Boolean(slide?.soldOut);
 
   const guideToSize = () => {
     setSizePrompt(true);
     sizeBlockRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
-  const onAddToBag = () => {
-    if (!card || !slide) return;
+  const onAddToBag = (button: HTMLElement) => {
+    if (!card || !slide || soldOutDress) return;
     if (needsSize) {
       guideToSize();
       return;
     }
     addToBag(card, selectedSize);
+    // The photo on show flies from the gallery into the bag.
+    const photo = views[viewAt]?.src ?? slide.image;
+    const stage = trackRef.current?.getBoundingClientRect();
+    if (photo && stage) flyToBag(photo, stage, button);
     setAddedToast(selectedSize ? `Added Size ${selectedSize} to bag` : "Added to your bag");
   };
 
   const onBuyFallback = () => {
-    if (!card || !slide) return;
+    if (!card || !slide || soldOutDress) return;
     if (needsSize) {
       guideToSize();
       return;
@@ -158,22 +162,28 @@ export function QuickViewSheet({
     openPanel("bag");
   };
 
-  const expressMessage = slide
+  // The dress's own page, so the shop sees exactly which piece (WhatsApp also shows its photo preview).
+  const dressPath = slide?.productId ? `/dress/${slide.productId}` : slide?.href.startsWith("/") ? slide.href : "";
+  const dressLink = dressPath && typeof window !== "undefined" ? `${window.location.origin}${dressPath}` : "";
+  const priceLine = price > 0 ? `Price: ${rupees(price)}${mrp > price ? ` (MRP ${rupees(mrp)})` : ""}` : "";
+  const dressDetails = slide
     ? [
-        `Hi Diya Closet! I'd like to buy:`,
-        `- ${slide.title}${selectedSize ? `, Size ${selectedSize}` : ""}${price > 0 ? ` (${rupees(price)})` : ""}`,
-        `Could you confirm availability?`,
-      ].join("\n")
+        `Dress: ${slide.title}`,
+        ...(slide.collectionName ? [`Collection: ${slide.collectionName}`] : []),
+        ...(priceLine ? [priceLine] : []),
+        ...(slide.fabric ? [`Fabric: ${slide.fabric}`] : []),
+        ...(selectedSize ? [`Size: ${selectedSize}`] : []),
+        ...(dressLink ? [`Link: ${dressLink}`] : []),
+      ]
+    : [];
+
+  const expressMessage = slide
+    ? [`Hi Diya Closet! I'd like to buy this dress:`, "", ...dressDetails, "", `Could you confirm availability?`].join("\n")
     : "";
-  const buyNowWaUrl = whatsapp && slide && !needsSize ? whatsappUrl(whatsapp, expressMessage) : null;
+  const buyNowWaUrl = whatsapp && slide && !needsSize && !soldOutDress ? whatsappUrl(whatsapp, expressMessage) : null;
 
   const dressInquiryMsg = slide
-    ? [
-        `Hi Diya Closet! Could you share more details about ${slide.title}${price > 0 ? ` (${rupees(price)})` : ""}?`,
-        ...(slide.fabric ? [`Fabric: ${slide.fabric}`] : []),
-        ...(selectedSize ? [`Interested size: ${selectedSize}`] : []),
-        `Please share fit, stock & care details.`,
-      ].join("\n")
+    ? [`Hi Diya Closet! I have a question about this dress:`, "", ...dressDetails, "", `Please share fit, stock & care details.`].join("\n")
     : "";
   const dressInquiryUrl = whatsapp && slide ? whatsappUrl(whatsapp, dressInquiryMsg) : null;
 
@@ -197,13 +207,7 @@ export function QuickViewSheet({
           <div className="qv-scroll" ref={scrollRef}>
             <div className="qv-stage">
               <div className="qv-stage-bar">
-                {rating !== undefined ? (
-                  <div className="qv-rating" aria-label={`${rating} out of 5 stars${reviewCount ? `, ${reviewCount} reviews` : ""}`}>
-                    <StarIcon />
-                    <strong>{rating.toFixed(1)}</strong>
-                    {reviewCount !== undefined && <span>{reviewCount}</span>}
-                  </div>
-                ) : <span />}
+                <span />
                 <div className="qv-stage-right">
                   {views.length > 1 && (
                     <span className="qv-view-count" aria-hidden="true">{viewAt + 1}/{views.length}</span>
@@ -280,6 +284,7 @@ export function QuickViewSheet({
                   <strong>{rupees(price)}</strong>
                   {mrp > price && <s>{rupees(mrp)}</s>}
                   {saved > 0 && <small className="qv-save">Save {rupees(saved)}</small>}
+                  {slide.offerEnds && <small className="qv-offer-end">Offer till {shortDate(slide.offerEnds)}</small>}
                 </div>
               )}
 
@@ -344,37 +349,30 @@ export function QuickViewSheet({
                 </div>
               )}
 
-              {/* Direct WhatsApp Dress & Fit Enquiry Card */}
-              {dressInquiryUrl ? (
-                <a className="qv-wa-card" href={dressInquiryUrl} target="_blank" rel="noopener">
+              {/* Direct WhatsApp Dress & Fit Enquiry Card — only when the shop has a WhatsApp number */}
+              {dressInquiryUrl && (
+                <a className="qv-wa-card" href={dressInquiryUrl} target="_blank" rel="noopener" aria-label={`Chat on WhatsApp about ${slide.title}`}>
                   <div className="qv-wa-copy">
-                    <strong>Not sure about size or details?</strong>
-                    <span>Ask about {slide.title} on WhatsApp</span>
+                    <strong>Unsure about the <em>fit?</em></strong>
+                    <span>Chat with <b>Diya</b> about this</span>
                   </div>
-                  <span className="qv-wa-btn">
-                    <MessageIcon />
-                    <span>WhatsApp ↗</span>
+                  <span className="qv-wa-btn" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <path className="qv-wa-bubble" d="M12 3.4a8.6 8.6 0 0 0-7.4 13L3.4 20.6l4.3-1.1A8.6 8.6 0 1 0 12 3.4z" />
+                      <path className="qv-wa-phone" d="M9.1 8.2c.2-.4.5-.4.7-.4h.5c.2 0 .4 0 .5.4l.7 1.6c.1.2 0 .4-.1.6l-.5.6c-.1.1-.1.3 0 .5c.5.9 1.3 1.7 2.3 2.2c.2.1.4.1.5-.1l.6-.7c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5c0 .5-.2 1.2-.7 1.5c-.6.4-1.4.5-2.3.2c-1.3-.4-2.6-1.3-3.6-2.4c-.9-1-1.6-2.2-1.8-3.3c-.1-.8.1-1.5.7-1.9z" />
+                    </svg>
                   </span>
                 </a>
-              ) : (
-                <button type="button" className="qv-wa-card" onClick={() => setWaHint(true)}>
-                  <div className="qv-wa-copy">
-                    <strong>Not sure about size or details?</strong>
-                    <span>{waHint ? "Set your WhatsApp number in Admin Settings" : `Ask about ${slide.title} on WhatsApp`}</span>
-                  </div>
-                  <span className="qv-wa-btn">
-                    <MessageIcon />
-                    <span>WhatsApp ↗</span>
-                  </span>
-                </button>
               )}
 
               {/* 5-Icon Diya Closet Trust Grid */}
               <div className="qv-trust" aria-label="Boutique assurances">
-                <div className="qv-trust-item">
-                  <TruckIcon />
-                  <span>Free delivery ₹999+</span>
-                </div>
+                {freeText && (
+                  <div className="qv-trust-item">
+                    <TruckIcon />
+                    <span>{freeText}</span>
+                  </div>
+                )}
                 <div className="qv-trust-item">
                   <RefreshIcon />
                   <span>5-day size swap</span>
@@ -455,7 +453,7 @@ export function QuickViewSheet({
                   {infoTab === "care" && (
                     <div className="qv-dossier-pane">
                       <div className="qv-care-grid">
-                        {fabricInfo.careItems.map((c) => (
+                        {careItems.map((c) => (
                           <div key={c.label} className="qv-care-tile">
                             <span aria-hidden="true">{c.emoji}</span>
                             <b>{c.label}</b>
@@ -471,23 +469,14 @@ export function QuickViewSheet({
               {reviews.length > 0 && (
                 <section className="qv-reviews" aria-label="Customer loves">
                   <div className="qv-sec-head">
-                    <h3>Worn &amp; loved</h3>
-                    {rating !== undefined && (
-                      <span className="qv-rev-avg">
-                        <StarIcon />
-                        <b>{rating.toFixed(1)}</b>
-                        {reviewCount !== undefined && <small> ({reviewCount})</small>}
-                      </span>
-                    )}
+                    {/* Shop-wide notes from customers, not reviews of this one piece. */}
+                    <h3>From our shoppers</h3>
                   </div>
                   <div className="qv-rev-row">
                     {reviews.map((r) => (
                       <article className="qv-rev-card" key={r.id}>
-                        <div className="qv-rev-stars" aria-hidden="true">
-                          {[0, 1, 2, 3, 4].map((s) => <StarIcon key={s} />)}
-                        </div>
                         <p>{r.text}</p>
-                        <span className="qv-rev-author">✓ Verified shopper · {r.name}</span>
+                        <span className="qv-rev-author">— {r.name}</span>
                       </article>
                     ))}
                   </div>
@@ -536,8 +525,8 @@ export function QuickViewSheet({
                           <button type="button" className="qv-more-foot" onClick={switchToItem}>
                             <strong>{item.title}</strong>
                             <span>
-                              {item.price !== undefined && <b>{rupees(item.price)}</b>}
-                              {item.mrp !== undefined && <s>{rupees(item.mrp)}</s>}
+                              {item.price ? <b>{rupees(item.price)}</b> : <b>Ask price</b>}
+                              {item.mrp && item.price && item.mrp > item.price ? <s>{rupees(item.mrp)}</s> : null}
                             </span>
                           </button>
                         </article>
@@ -565,31 +554,37 @@ export function QuickViewSheet({
           )}
 
           <div className="qv-actions">
-            <button
-              type="button"
-              className="qv-outline"
-              onClick={onAddToBag}
-            >
-              {addedToast ? "Add +1 more" : "Add to bag"}
-            </button>
-
-            {buyNowWaUrl ? (
-              <a
-                className="qv-primary"
-                href={buyNowWaUrl}
-                target="_blank"
-                rel="noopener"
-              >
-                {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"} <span aria-hidden="true">↗</span>
-              </a>
+            {soldOutDress ? (
+              <button type="button" className="qv-primary qv-sold" disabled>Sold out</button>
             ) : (
+              <>
               <button
                 type="button"
-                className="qv-primary"
-                onClick={onBuyFallback}
+                className="qv-outline"
+                onClick={(e) => onAddToBag(e.currentTarget)}
               >
-                {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"} <span aria-hidden="true">↗</span>
+                {addedToast ? "Add +1 more" : "Add to bag"}
               </button>
+
+              {buyNowWaUrl ? (
+                <a
+                  className="qv-primary"
+                  href={buyNowWaUrl}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"} <span aria-hidden="true">↗</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="qv-primary"
+                  onClick={onBuyFallback}
+                >
+                  {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"} <span aria-hidden="true">↗</span>
+                </button>
+              )}
+              </>
             )}
           </div>
         </div>

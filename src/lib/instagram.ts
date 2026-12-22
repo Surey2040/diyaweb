@@ -50,10 +50,26 @@ const FALLBACK_LOCAL = [
 ];
 
 /**
- * Fetches latest Instagram posts from Behold.so with a 1-hour server cache.
- * - Zero client JS overhead / zero iframe lag
- * - Max 24 requests/day (well inside Behold's free tier regardless of visitor count)
- * - Falls back seamlessly to `/admin/photos` gallery, then curated boutique shots.
+ * The shop pages are rendered for every visit (`dynamic = "force-dynamic"`), which turns off fetch()
+ * caching, so the Behold feed is kept here in server memory instead: fetched at most once an hour,
+ * and after a failure not tried again for 5 minutes, so a slow Behold never holds up each page.
+ */
+const LIVE_TTL = 60 * 60 * 1000;
+const FAIL_TTL = 5 * 60 * 1000;
+type LiveFeed = { posts: IgPost[]; profile?: IgProfile } | null;
+let liveCache: { url: string; at: number; ttl: number; feed: LiveFeed } | undefined;
+
+async function cachedLiveFeed(feedUrl: string, profileUrl: string): Promise<LiveFeed> {
+  const now = Date.now();
+  if (liveCache && liveCache.url === feedUrl && now - liveCache.at < liveCache.ttl) return liveCache.feed;
+  const feed = await fetchLiveFeed(feedUrl, profileUrl);
+  liveCache = { url: feedUrl, at: now, ttl: feed ? LIVE_TTL : FAIL_TTL, feed };
+  return feed;
+}
+
+/**
+ * Latest Instagram posts from Behold.so (cached above), falling back to the `/admin/photos` gallery,
+ * then curated boutique shots.
  */
 export async function getInstagramFeed(
   galleryIds: string[],
@@ -64,9 +80,18 @@ export async function getInstagramFeed(
   const feedUrl = process.env.BEHOLD_FEED_URL?.trim();
 
   if (feedUrl && feedUrl.startsWith("https://")) {
-    try {
+    const live = await cachedLiveFeed(feedUrl, profileUrl);
+    if (live) return { posts: live.posts, isLive: true, ...(live.profile ? { profile: live.profile } : {}) };
+  }
+
+  return galleryFeed(galleryIds, profileUrl);
+}
+
+/** One Behold request. Null when it fails or has no usable posts. */
+async function fetchLiveFeed(feedUrl: string, profileUrl: string): Promise<LiveFeed> {
+  try {
       const res = await fetch(feedUrl, {
-        next: { revalidate: 3600 },
+        cache: "no-store",
         signal: AbortSignal.timeout(4000),
       });
       if (res.ok) {
@@ -74,7 +99,8 @@ export async function getInstagramFeed(
         const obj = Array.isArray(data) ? undefined : data;
         const rawList = Array.isArray(data) ? data : Array.isArray(data?.posts) ? data.posts : [];
         const livePosts: IgPost[] = [];
-        for (let i = 0; i < Math.min(rawList.length, 6); i++) {
+        // Up to 6 posts that have a picture; posts without one are skipped, not counted.
+        for (let i = 0; i < rawList.length && livePosts.length < 6; i++) {
           const p = rawList[i]!;
           const img =
             p.sizes?.medium?.mediaUrl ??
@@ -104,14 +130,16 @@ export async function getInstagramFeed(
                 ...(typeof obj.followsCount === "number" ? { following: obj.followsCount } : {}),
               }
             : undefined;
-          return { posts: livePosts, isLive: true, ...(profile ? { profile } : {}) };
+          return { posts: livePosts, ...(profile ? { profile } : {}) };
         }
       }
-    } catch {
-      // Silently fall back to admin gallery / curated local images.
-    }
+  } catch {
+    // Fall back to the admin gallery / curated local images.
   }
+  return null;
+}
 
+function galleryFeed(galleryIds: string[], profileUrl: string): { posts: IgPost[]; isLive: boolean } {
   const galleryPosts: IgPost[] = galleryIds
     .slice(0, 6)
     .map((id, i) => {

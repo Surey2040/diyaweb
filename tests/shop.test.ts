@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { openLocal, type Db } from "@/db/client";
-import { orderItems, orders, products, settings } from "@/db/schema";
+import { collections, orderItems, orders, products, settings, subcategories } from "@/db/schema";
 import { seedIfEmpty } from "@/db/seed";
+import { importShowcase, importSubcategories, SHOWCASE } from "@/db/showcase";
 import { cleanPhone, rupees, slugify } from "@/lib/format";
 import { placeOrder } from "@/lib/orders";
+import { deliveryFor, priceToday, todayInIndia } from "@/lib/pricing";
 import { storePhoto } from "@/lib/photos";
 import { createToken, isValidToken } from "@/lib/token";
 
@@ -72,20 +74,95 @@ describe("orders", () => {
     expect((await placeOrder(db, input)).ok).toBe(false);
   });
 
-  it("saves showcase catalog orders using server catalog prices and enforces sizes", async () => {
-    const okResult = await placeOrder(db, order({ phone: "9000000006", items: [{ id: -1, size: "M", qty: 2, price: 1 }] }));
-    expect(okResult.ok).toBe(true);
-    const savedOrders = await db.select().from(orders).where(eq(orders.phone, "919000000006"));
-    expect(savedOrders[0]).toMatchObject({ total: 1598, fullyPriced: true });
+  it("uses today's offer price and a sold-out size, and never sells hidden dresses", async () => {
+    const [dress] = await db.insert(products).values({ name: "Offer kurti", price: 1000, mrp: 1500, offerPrice: 800, sizes: ["M", "L"], soldOutSizes: ["L"] }).returning();
+    const ok = await placeOrder(db, order({ phone: "9000000006", items: [{ id: dress!.id, size: "M", qty: 2, price: 1 }] }));
+    expect(ok.ok).toBe(true);
+    const [saved] = await db.select().from(orders).where(eq(orders.phone, "919000000006"));
+    expect(saved).toMatchObject({ total: 1600, fullyPriced: true });
 
-    const missingSize = await placeOrder(db, order({ phone: "9000000007", items: [{ id: -1, size: "", qty: 1 }] }));
-    expect(missingSize).toMatchObject({ ok: false, error: expect.stringMatching(/size/) });
+    expect(await placeOrder(db, order({ phone: "9000000007", items: [{ id: dress!.id, size: "L", qty: 1 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/sold out/) });
 
-    const soldOutSize = await placeOrder(db, order({ phone: "9000000007", items: [{ id: -1, size: "XXL", qty: 1 }] }));
-    expect(soldOutSize).toMatchObject({ ok: false, error: expect.stringMatching(/size/) });
+    await db.update(products).set({ hidden: true }).where(eq(products.id, dress!.id));
+    expect(await placeOrder(db, order({ phone: "9000000007", items: [{ id: dress!.id, size: "M", qty: 1 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/no longer sold/) });
+  });
+
+  it("refuses ids from the old built-in dresses", async () => {
+    expect(await placeOrder(db, order({ phone: "9000000007", items: [{ id: -1, size: "M", qty: 1 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/no longer sold/) });
+  });
+
+  it("adds the delivery charge from Shop details below the free-delivery total", async () => {
+    const [dress] = await db.insert(products).values({ name: "Small kurti", price: 700 }).returning();
+    await db.update(settings).set({ deliveryFee: 50, freeDeliveryFrom: 1000 });
+    const result = await placeOrder(db, order({ phone: "9000000008", items: [{ id: dress!.id, size: "", qty: 1 }] }));
+    const [saved] = await db.select().from(orders).where(eq(orders.phone, "919000000008"));
+    expect(saved).toMatchObject({ total: 750, fullyPriced: true });
+    if (result.ok && result.whatsapp) expect(decodeURIComponent(result.whatsapp)).toContain("Delivery: ₹50");
+    await db.update(settings).set({ deliveryFee: 60, freeDeliveryFrom: 999 });
   });
 });
 
+describe("prices", () => {
+  const dress = { price: 1000, mrp: 1500, offerPrice: 0, offerStarts: null, offerEnds: null };
+
+  it("crosses out the MRP and runs an offer only on its days", () => {
+    expect(priceToday(dress, null, "2026-12-22")).toEqual({ price: 1000, mrp: 1500 });
+    const offer = { ...dress, offerPrice: 800, offerStarts: "2026-12-20", offerEnds: "2026-12-25" };
+    expect(priceToday(offer, null, "2026-12-19")).toEqual({ price: 1000, mrp: 1500 });
+    expect(priceToday(offer, null, "2026-12-25")).toEqual({ price: 800, mrp: 1500, offerEnds: "2026-12-25" });
+    expect(priceToday(offer, null, "2026-12-26")).toEqual({ price: 1000, mrp: 1500 });
+  });
+
+  it("takes the lower of the dress offer and the collection offer, and crosses out the normal price", () => {
+    const sale = { discountPercent: 30, discountStarts: null, discountEnds: "2026-12-31" };
+    expect(priceToday({ ...dress, mrp: 0 }, sale, "2026-12-22")).toEqual({ price: 700, mrp: 1000, offerEnds: "2026-12-31" });
+    expect(priceToday({ ...dress, offerPrice: 600 }, sale, "2026-12-22")).toEqual({ price: 600, mrp: 1500 });
+    expect(priceToday({ ...dress, price: 0 }, sale, "2026-12-22")).toEqual({ price: 0, mrp: 0 });
+  });
+
+  it("works out delivery", () => {
+    const rules = { deliveryFee: 60, freeDeliveryFrom: 999 };
+    expect(deliveryFor(500, true, rules)).toBe(60);
+    expect(deliveryFor(999, true, rules)).toBe(0);
+    expect(deliveryFor(500, false, rules)).toBe(0);
+    expect(deliveryFor(5000, true, { deliveryFee: 60, freeDeliveryFrom: 0 })).toBe(60);
+    expect(deliveryFor(500, true, { deliveryFee: 0, freeDeliveryFrom: 999 })).toBe(0);
+  });
+
+  it("uses India's date", () => {
+    // 20:00 UTC on 22 Dec is already 23 Dec in India.
+    expect(todayInIndia(new Date("2026-12-22T20:00:00Z"))).toBe("2026-12-23");
+  });
+});
+
+describe("built-in dresses", () => {
+  it("are copied into the database once, with front, back and side photos", async () => {
+    const fresh = await openLocal();
+    await seedIfEmpty(fresh);
+    expect(await importShowcase(fresh)).toBe(true);
+    expect(await importShowcase(fresh)).toBe(false);
+    const rows = await fresh.query.products.findMany({ with: { photos: true } });
+    const copied = rows.filter((p) => SHOWCASE.some((s) => s.name === p.name));
+    expect(copied).toHaveLength(SHOWCASE.length);
+    expect(rows.filter((p) => p.isNew).map((p) => p.name).sort()).toEqual(SHOWCASE.filter((s) => s.isNew).map((s) => s.name).sort());
+    const indigo = copied.find((p) => p.name === "Indigo Geometric")!;
+    expect(indigo.photos.map((p) => p.position).sort()).toEqual([0, 1, 2]);
+    expect(indigo).toMatchObject({ price: 799, mrp: 1299, soldOutSizes: ["XXL"] });
+  }, 60_000);
+
+  it("copies the built-in varieties into their collections once", async () => {
+    const fresh = await openLocal();
+    await seedIfEmpty(fresh);
+    expect(await importSubcategories(fresh)).toBe(true);
+    expect(await importSubcategories(fresh)).toBe(false);
+    const [kurtis] = await fresh.select().from(collections).where(eq(collections.slug, "kurtis"));
+    const rows = await fresh.select().from(subcategories).where(eq(subcategories.collectionId, kurtis!.id));
+    expect(rows.map((r) => r.name).sort()).toEqual(["Back Knot Kurthi", "Full Kurthi", "Short Kurthi"]);
+  });
+});
 describe("photos", () => {
   it("refuses a file that is not a photo", async () => {
     await expect(storePhoto(db, new TextEncoder().encode("<script>"))).rejects.toThrow();
