@@ -3,6 +3,7 @@ import { and, count, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products, settings } from "@/db/schema";
+import { ALL_SHOWCASE_ITEMS } from "./collection-catalog";
 import { cleanPhone, rupees, whatsappUrl } from "./format";
 
 export const orderInput = z.object({
@@ -15,7 +16,7 @@ export const orderInput = z.object({
   address: z.string().trim().max(400).default(""),
   note: z.string().trim().max(400).default(""),
   items: z
-    .array(z.object({ id: z.number().int().positive(), size: z.string().max(20), qty: z.number().int().min(1).max(20) }))
+    .array(z.object({ id: z.number().int().refine((n) => n !== 0, "Invalid item."), size: z.string().max(20), qty: z.number().int().min(1).max(20) }))
     .min(1, "Your bag is empty.")
     .max(30),
 });
@@ -40,9 +41,20 @@ export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
     .where(and(eq(orders.phone, input.phone), gt(orders.createdAt, hourAgo)));
   if ((recent?.n ?? 0) >= 5) return { ok: false, error: "You placed many orders just now. Message us on WhatsApp instead." };
 
-  const rows = await db.select().from(products).where(inArray(products.id, input.items.map((i) => i.id)));
-  const lines: { productId: number; name: string; size: string; qty: number; price: number }[] = [];
+  const dbIds = input.items.filter((i) => i.id > 0).map((i) => i.id);
+  const rows = dbIds.length ? await db.select().from(products).where(inArray(products.id, dbIds)) : [];
+  const lines: { productId: number | null; name: string; size: string; qty: number; price: number }[] = [];
   for (const item of input.items) {
+    if (item.id < 0) {
+      const showcase = ALL_SHOWCASE_ITEMS.find((s) => s.productId === item.id);
+      if (!showcase) return { ok: false, error: "One dress in your bag is no longer sold. Remove it and try again." };
+      const soldOut = new Set(showcase.soldOutSizes ?? []);
+      const sizes = (showcase.sizes?.length ? showcase.sizes : ["S", "M", "L", "XL"]).filter((sz) => !soldOut.has(sz));
+      if (sizes.length > 0 && !sizes.includes(item.size)) return { ok: false, error: `Pick a size for ${showcase.title}.` };
+      lines.push({ productId: null, name: showcase.title, size: sizes.length ? item.size : "", qty: item.qty, price: showcase.price ?? 0 });
+      continue;
+    }
+
     const product = rows.find((p) => p.id === item.id);
     if (!product) return { ok: false, error: "One dress in your bag is no longer sold. Remove it and try again." };
     if (!product.inStock) return { ok: false, error: `${product.name} is sold out. Remove it and try again.` };

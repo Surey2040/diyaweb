@@ -1,10 +1,24 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
+import { cardFromSlide, discountPercent, fabricCareDetails, relatedShowcaseItems } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
-import { CrossIcon, SizeIcon, StarIcon } from "./icons";
+import { addToBag, toggleLike, useBag } from "./bag-store";
+import {
+  CrossIcon,
+  HeartIcon,
+  MessageIcon,
+  PinIcon,
+  PlusIcon,
+  RefreshIcon,
+  ShieldIcon,
+  SizeIcon,
+  StarIcon,
+  TruckIcon,
+  VideoIcon,
+} from "./icons";
+import { useOpenPanel, useShopWhatsapp, type ShopReviewItem } from "./ShopFrame";
 
 const SIZE_CHART: [size: string, bust: string, length: string][] = [
   ["S", '36"', '29"'],
@@ -13,28 +27,38 @@ const SIZE_CHART: [size: string, bust: string, length: string][] = [
   ["XL", '42"', '30.5"'],
   ["XXL", '44"', '31"'],
 ];
+const BUST_BY_SIZE: Record<string, string> = Object.fromEntries(SIZE_CHART.map(([s, bust]) => [s, bust]));
 
 export function QuickViewSheet({
   slide,
-  whatsapp,
   selectedSize,
   onPickSize,
+  onSelectSlide,
+  reviews = [],
   onClose,
 }: {
   slide: ArrivalSlide | null;
-  whatsapp?: string;
   selectedSize: string;
   onPickSize: (size: string) => void;
+  onSelectSlide?: (slide: ArrivalSlide) => void;
+  reviews?: ShopReviewItem[];
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const sizeBlockRef = useRef<HTMLDivElement>(null);
   const scrollFrame = useRef(0);
   const programmatic = useRef(false);
+  const openPanel = useOpenPanel();
+  const whatsapp = useShopWhatsapp();
+  const { likes } = useBag();
 
   const [viewAt, setViewAt] = useState(0);
   const [chartOpen, setChartOpen] = useState(false);
-  const [sizeWarn, setSizeWarn] = useState(false);
+  const [sizePrompt, setSizePrompt] = useState(false);
+  const [addedToast, setAddedToast] = useState<string | null>(null);
+  const [infoTab, setInfoTab] = useState<"details" | "fabric" | "care">("details");
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -42,8 +66,12 @@ export function QuickViewSheet({
     if (slide) {
       setViewAt(0);
       setChartOpen(false);
-      setSizeWarn(false);
+      setSizePrompt(false);
+      setAddedToast(null);
+      setWaHint(false);
+      setInfoTab("details");
       if (trackRef.current) trackRef.current.scrollLeft = 0;
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
       if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
@@ -51,6 +79,12 @@ export function QuickViewSheet({
   }, [slide]);
 
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
+
+  useEffect(() => {
+    if (!addedToast) return;
+    const t = setTimeout(() => setAddedToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [addedToast]);
 
   const views = slide
     ? slide.views?.length
@@ -82,30 +116,66 @@ export function QuickViewSheet({
     });
   };
 
+  const card = slide ? cardFromSlide(slide) : null;
+  const liked = card ? likes.includes(card.id) : false;
   const price = slide?.price ?? 0;
   const mrp = slide?.mrp ?? 0;
-  const off = mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0;
+  const saved = mrp > price && price > 0 ? mrp - price : 0;
+  const off = discountPercent(price, mrp);
   const soldOut = new Set(slide?.soldOutSizes ?? []);
-  const rating = slide?.rating ?? 4.8;
-  const reviews = slide?.reviews ?? 120;
-  const sizes = slide?.sizes?.length ? slide.sizes : ["S", "M", "L", "XL"];
+  const rating = slide?.rating;
+  const reviewCount = slide?.reviews;
+  const sizes = slide?.sizes === undefined ? ["S", "M", "L", "XL", "XXL"] : slide.sizes;
+  const needsSize = Boolean(card && card.sizes.length > 0 && !card.sizes.includes(selectedSize));
+  const bustFit = selectedSize ? BUST_BY_SIZE[selectedSize] : undefined;
+  const fabricInfo = fabricCareDetails(slide?.fabric);
+  const more = slide ? relatedShowcaseItems(slide, 4) : { heading: "", items: [] };
+  const [waHint, setWaHint] = useState(false);
 
-  const orderHref = slide
-    ? whatsapp
-      ? whatsappUrl(
-          whatsapp,
-          `Hi Diya Closet! I'd love to order ${slide.title}${selectedSize ? ` (Size ${selectedSize})` : ""}${price ? ` — ${rupees(price)}` : ""}.`,
-        )
-      : slide.href
-    : "#";
-
-  const onCtaClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (sizes.length && !selectedSize) {
-      e.preventDefault();
-      setSizeWarn(true);
-      setTimeout(() => setSizeWarn(false), 900);
-    }
+  const guideToSize = () => {
+    setSizePrompt(true);
+    sizeBlockRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
+
+  const onAddToBag = () => {
+    if (!card || !slide) return;
+    if (needsSize) {
+      guideToSize();
+      return;
+    }
+    addToBag(card, selectedSize);
+    setAddedToast(selectedSize ? `Added Size ${selectedSize} to bag` : "Added to your bag");
+  };
+
+  const onBuyFallback = () => {
+    if (!card || !slide) return;
+    if (needsSize) {
+      guideToSize();
+      return;
+    }
+    addToBag(card, selectedSize);
+    onClose();
+    openPanel("bag");
+  };
+
+  const expressMessage = slide
+    ? [
+        `Hi Diya Closet! I'd like to buy:`,
+        `- ${slide.title}${selectedSize ? `, Size ${selectedSize}` : ""}${price > 0 ? ` (${rupees(price)})` : ""}`,
+        `Could you confirm availability?`,
+      ].join("\n")
+    : "";
+  const buyNowWaUrl = whatsapp && slide && !needsSize ? whatsappUrl(whatsapp, expressMessage) : null;
+
+  const dressInquiryMsg = slide
+    ? [
+        `Hi Diya Closet! Could you share more details about ${slide.title}${price > 0 ? ` (${rupees(price)})` : ""}?`,
+        ...(slide.fabric ? [`Fabric: ${slide.fabric}`] : []),
+        ...(selectedSize ? [`Interested size: ${selectedSize}`] : []),
+        `Please share fit, stock & care details.`,
+      ].join("\n")
+    : "";
+  const dressInquiryUrl = whatsapp && slide ? whatsappUrl(whatsapp, dressInquiryMsg) : null;
 
   return (
     <dialog
@@ -117,152 +187,410 @@ export function QuickViewSheet({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {slide && (
-        <div className="qv-shell">
-          <div className="qv-scroll">
-            {/* Airy full-bleed studio gallery */}
+      {slide && card && (
+        <div
+          className="qv-shell"
+          style={slide.accent ? ({ "--qv-accent": slide.accent } as CSSProperties) : undefined}
+        >
+          <div className="qv-handle" aria-hidden="true"><span /></div>
+
+          <div className="qv-scroll" ref={scrollRef}>
             <div className="qv-stage">
               <div className="qv-stage-bar">
-                <div className="qv-rating" aria-label={`${rating} out of 5 stars, ${reviews} reviews`}>
-                  <StarIcon />
-                  <strong>{rating.toFixed(1)}</strong>
-                  <span>{reviews}</span>
+                {rating !== undefined ? (
+                  <div className="qv-rating" aria-label={`${rating} out of 5 stars${reviewCount ? `, ${reviewCount} reviews` : ""}`}>
+                    <StarIcon />
+                    <strong>{rating.toFixed(1)}</strong>
+                    {reviewCount !== undefined && <span>{reviewCount}</span>}
+                  </div>
+                ) : <span />}
+                <div className="qv-stage-right">
+                  {views.length > 1 && (
+                    <span className="qv-view-count" aria-hidden="true">{viewAt + 1}/{views.length}</span>
+                  )}
+                  <button type="button" className="qv-close" aria-label="Close" onClick={onClose}>
+                    <CrossIcon />
+                  </button>
                 </div>
-                <button type="button" className="qv-close" aria-label="Close" onClick={onClose}>
-                  <CrossIcon />
-                </button>
               </div>
 
               <div className="qv-track" ref={trackRef} onScroll={onGalleryScroll}>
-                {views.map((v, i) => (
-                  <div key={v.src} className={`qv-pane${v.full ? " is-full" : ""}`}>
-                    <img
-                      src={v.src}
-                      alt={`${slide.title} - ${v.label}`}
-                      draggable={false}
-                      loading={i <= 1 ? "eager" : "lazy"}
-                    />
-                  </div>
-                ))}
+                {views.length > 0 ? (
+                  views.map((v, i) => (
+                    <div key={v.src} className={`qv-pane${v.full ? " is-full" : ""}`}>
+                      <img
+                        src={v.src}
+                        alt={`${slide.title} - ${v.label}`}
+                        draggable={false}
+                        loading={i <= 1 ? "eager" : "lazy"}
+                      />
+                    </div>
+                  ))
+                ) : (
+                  <div className="qv-pane"><span className="photo-blank" /></div>
+                )}
               </div>
 
-              {/* Bottom floating glass filmstrip + discount pill */}
-              <div className="qv-stage-foot">
-                {views.length > 1 && (
-                  <div className="qv-filmstrip" role="tablist" aria-label="Choose photo view">
-                    {views.map((v, i) => (
-                      <button
-                        key={v.src}
-                        type="button"
-                        role="tab"
-                        className={`qv-chip-img${i === viewAt ? " on" : ""}${v.full ? " is-full" : ""}`}
-                        aria-selected={i === viewAt}
-                        aria-label={`Show ${v.label} view`}
-                        onClick={() => goView(i)}
-                      >
-                        <img src={v.src} alt="" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {off > 0 && <span className="qv-off">−{off}%</span>}
-              </div>
+              {(views.length > 1 || off > 0) && (
+                <div className="qv-stage-foot">
+                  {views.length > 1 ? (
+                    <div className="qv-filmstrip" role="tablist" aria-label="Choose photo view">
+                      {views.map((v, i) => (
+                        <button
+                          key={v.src}
+                          type="button"
+                          role="tab"
+                          className={`qv-chip-img${i === viewAt ? " on" : ""}${v.full ? " is-full" : ""}`}
+                          aria-selected={i === viewAt}
+                          aria-label={`Show ${v.label} view`}
+                          onClick={() => goView(i)}
+                        >
+                          <img src={v.src} alt="" />
+                        </button>
+                      ))}
+                    </div>
+                  ) : <span />}
+                  {off > 0 && <span className="qv-off">−{off}%</span>}
+                </div>
+              )}
             </div>
 
-            {/* Editorial minimalist info panel */}
             <div className="qv-body">
               <div className="qv-head">
-                <div>
-                  <span className="qv-fabric">{slide.fabric ?? "Boutique Edit"}</span>
+                <div className="qv-title-wrap">
+                  <span className="qv-fabric">
+                    {slide.accent && <i className="qv-swatch" aria-hidden="true" />}
+                    {slide.fabric ?? "Boutique Edit"}
+                  </span>
                   <h2 className="qv-title">{slide.title}</h2>
                 </div>
-                {price > 0 && (
-                  <div className="qv-prices">
-                    <strong>{rupees(price)}</strong>
-                    {mrp > price && <span>{rupees(mrp)}</span>}
-                  </div>
-                )}
+                <button
+                  type="button"
+                  className={`qv-heart${liked ? " on" : ""}`}
+                  aria-pressed={liked}
+                  aria-label={liked ? `Remove ${slide.title} from likes` : `Save ${slide.title} to likes`}
+                  onClick={() => toggleLike(card)}
+                >
+                  <HeartIcon />
+                </button>
               </div>
 
-              <p className="qv-desc">{slide.details ?? slide.description}</p>
-
-              {slide.tags && slide.tags.length > 0 && (
-                <div className="qv-tags">
-                  {slide.tags.map((t) => <span key={t}>{t}</span>)}
-                  <span>Easy swap</span>
+              {price > 0 && (
+                <div className="qv-prices">
+                  <strong>{rupees(price)}</strong>
+                  {mrp > price && <s>{rupees(mrp)}</s>}
+                  {saved > 0 && <small className="qv-save">Save {rupees(saved)}</small>}
                 </div>
               )}
 
-              {/* Sleek iOS-style segmented size bar */}
-              <div className={`qv-size-block${sizeWarn ? " is-warn" : ""}`}>
-                <div className="qv-size-head">
-                  <span>{sizeWarn ? <b className="qv-warn">Pick a size first</b> : selectedSize ? <>Size <b>{selectedSize}</b></> : "Select size"}</span>
-                  <button type="button" className="qv-guide-btn" aria-expanded={chartOpen} onClick={() => setChartOpen((o) => !o)}>
-                    <SizeIcon />
-                    <span>{chartOpen ? "Hide guide" : "Size guide"}</span>
+              <p className="qv-desc">{slide.details ?? slide.description}</p>
+
+              {/* Size selector */}
+              {sizes.length > 0 && (
+                <div ref={sizeBlockRef} className={`qv-size-block${sizePrompt ? " is-gentle" : ""}`}>
+                  <div className="qv-size-head">
+                    <span>
+                      {sizePrompt ? (
+                        <b className="qv-gentle">Choose your size below ✨</b>
+                      ) : selectedSize ? (
+                        <>Size <b>{selectedSize}</b>{bustFit && <em className="qv-fit-note"> · {bustFit} bust</em>}</>
+                      ) : (
+                        "Choose your size (Bust)"
+                      )}
+                    </span>
+                    <button type="button" className="qv-guide-btn" aria-expanded={chartOpen} onClick={() => setChartOpen((o) => !o)}>
+                      <SizeIcon />
+                      <span>{chartOpen ? "Hide guide" : "Size guide"}</span>
+                    </button>
+                  </div>
+
+                  <div className="qv-seg" role="group" aria-label="Choose a size" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(sizes.length, 3), 6)}, minmax(0, 1fr))` }}>
+                    {sizes.map((sz) => {
+                      const out = soldOut.has(sz);
+                      const picked = selectedSize === sz;
+                      const bust = BUST_BY_SIZE[sz];
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          disabled={out}
+                          className={`qv-seg-btn${picked ? " on" : ""}${out ? " out" : ""}`}
+                          aria-pressed={picked}
+                          aria-label={out ? `Size ${sz} sold out` : `Size ${sz}${bust ? `, ${bust} bust` : ""}`}
+                          onClick={() => {
+                            setSizePrompt(false);
+                            onPickSize(sz);
+                          }}
+                        >
+                          <span className="qv-sz-code">{sz}</span>
+                          {bust && <small className="qv-sz-bust">{out ? "Sold" : bust}</small>}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {chartOpen && (
+                    <div className="qv-chart">
+                      <div className="qv-chart-row qv-chart-head">
+                        <span>Size</span><span>Bust</span><span>Length</span>
+                      </div>
+                      {SIZE_CHART.map(([sz, bust, len]) => (
+                        <div key={sz} className={`qv-chart-row${selectedSize === sz ? " on" : ""}`}>
+                          <span>{sz}</span><span>{bust}</span><span>{len}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Direct WhatsApp Dress & Fit Enquiry Card */}
+              {dressInquiryUrl ? (
+                <a className="qv-wa-card" href={dressInquiryUrl} target="_blank" rel="noopener">
+                  <div className="qv-wa-copy">
+                    <strong>Not sure about size or details?</strong>
+                    <span>Ask about {slide.title} on WhatsApp</span>
+                  </div>
+                  <span className="qv-wa-btn">
+                    <MessageIcon />
+                    <span>WhatsApp ↗</span>
+                  </span>
+                </a>
+              ) : (
+                <button type="button" className="qv-wa-card" onClick={() => setWaHint(true)}>
+                  <div className="qv-wa-copy">
+                    <strong>Not sure about size or details?</strong>
+                    <span>{waHint ? "Set your WhatsApp number in Admin Settings" : `Ask about ${slide.title} on WhatsApp`}</span>
+                  </div>
+                  <span className="qv-wa-btn">
+                    <MessageIcon />
+                    <span>WhatsApp ↗</span>
+                  </span>
+                </button>
+              )}
+
+              {/* 5-Icon Diya Closet Trust Grid */}
+              <div className="qv-trust" aria-label="Boutique assurances">
+                <div className="qv-trust-item">
+                  <TruckIcon />
+                  <span>Free delivery ₹999+</span>
+                </div>
+                <div className="qv-trust-item">
+                  <RefreshIcon />
+                  <span>5-day size swap</span>
+                </div>
+                <div className="qv-trust-item">
+                  <VideoIcon />
+                  <span>Packing check photo</span>
+                </div>
+                <div className="qv-trust-item">
+                  <PinIcon />
+                  <span>Small-batch curated</span>
+                </div>
+                <div className="qv-trust-item">
+                  <ShieldIcon />
+                  <span>Stock checked first</span>
+                </div>
+              </div>
+
+              {/* Boutique Atelier Dossier Switcher: Story, Fabric, Wash Care */}
+              <div className="qv-dossier">
+                <div className="qv-dossier-tabs" role="tablist" aria-label="Outfit guide">
+                  <button
+                    type="button"
+                    role="tab"
+                    className={`qv-dtab${infoTab === "details" ? " on" : ""}`}
+                    aria-selected={infoTab === "details"}
+                    onClick={() => setInfoTab("details")}
+                  >
+                    ✦ Details
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    className={`qv-dtab${infoTab === "fabric" ? " on" : ""}`}
+                    aria-selected={infoTab === "fabric"}
+                    onClick={() => setInfoTab("fabric")}
+                  >
+                    🌿 Fabric
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    className={`qv-dtab${infoTab === "care" ? " on" : ""}`}
+                    aria-selected={infoTab === "care"}
+                    onClick={() => setInfoTab("care")}
+                  >
+                    🫧 Care
                   </button>
                 </div>
 
-                <div className="qv-seg" role="group" aria-label="Choose a size">
-                  {sizes.map((sz) => {
-                    const out = soldOut.has(sz);
-                    const picked = selectedSize === sz;
-                    return (
-                      <button
-                        key={sz}
-                        type="button"
-                        disabled={out}
-                        className={`qv-seg-btn${picked ? " on" : ""}${out ? " out" : ""}`}
-                        aria-pressed={picked}
-                        aria-label={out ? `Size ${sz} sold out` : `Size ${sz}`}
-                        onClick={() => {
-                          setSizeWarn(false);
-                          onPickSize(sz);
-                        }}
-                      >
-                        {sz}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {chartOpen && (
-                  <div className="qv-chart">
-                    <div className="qv-chart-row qv-chart-head">
-                      <span>Size</span><span>Bust</span><span>Length</span>
-                    </div>
-                    {SIZE_CHART.map(([sz, bust, len]) => (
-                      <div key={sz} className={`qv-chart-row${selectedSize === sz ? " on" : ""}`}>
-                        <span>{sz}</span><span>{bust}</span><span>{len}</span>
+                <div className="qv-dossier-body" role="tabpanel">
+                  {infoTab === "details" && (
+                    <div className="qv-dossier-pane">
+                      <p className="qv-dquote">“{slide.details ?? slide.description}”</p>
+                      <div className="qv-spec-grid">
+                        <div><small>Craft batch</small><b>Small-batch finish</b></div>
+                        <div><small>Silhouette</small><b>{slide.tags?.[0] ?? "Boutique fit"}</b></div>
+                        {slide.tags?.[1] && <div><small>Detail</small><b>{slide.tags[1]}</b></div>}
                       </div>
+                    </div>
+                  )}
+
+                  {infoTab === "fabric" && (
+                    <div className="qv-dossier-pane">
+                      <span className="qv-dhead">{fabricInfo.headline}</span>
+                      <p>{fabricInfo.fabricCopy}</p>
+                      <div className="qv-mood-row">
+                        {fabricInfo.fabricMoods.map((m) => (
+                          <span key={m.label} className="qv-mood-chip">
+                            <i aria-hidden="true">{m.emoji}</i>
+                            {m.label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {infoTab === "care" && (
+                    <div className="qv-dossier-pane">
+                      <div className="qv-care-grid">
+                        {fabricInfo.careItems.map((c) => (
+                          <div key={c.label} className="qv-care-tile">
+                            <span aria-hidden="true">{c.emoji}</span>
+                            <b>{c.label}</b>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Real Community Reviews from Diya Closet DB */}
+              {reviews.length > 0 && (
+                <section className="qv-reviews" aria-label="Customer loves">
+                  <div className="qv-sec-head">
+                    <h3>Worn &amp; loved</h3>
+                    {rating !== undefined && (
+                      <span className="qv-rev-avg">
+                        <StarIcon />
+                        <b>{rating.toFixed(1)}</b>
+                        {reviewCount !== undefined && <small> ({reviewCount})</small>}
+                      </span>
+                    )}
+                  </div>
+                  <div className="qv-rev-row">
+                    {reviews.map((r) => (
+                      <article className="qv-rev-card" key={r.id}>
+                        <div className="qv-rev-stars" aria-hidden="true">
+                          {[0, 1, 2, 3, 4].map((s) => <StarIcon key={s} />)}
+                        </div>
+                        <p>{r.text}</p>
+                        <span className="qv-rev-author">✓ Verified shopper · {r.name}</span>
+                      </article>
                     ))}
                   </div>
-                )}
-              </div>
+                </section>
+              )}
+
+              {/* More from this collection */}
+              {more.items.length > 0 && (
+                <section className="qv-more" aria-label={more.heading}>
+                  <div className="qv-sec-head">
+                    <h3>{more.heading}</h3>
+                  </div>
+                  <div className="qv-more-grid">
+                    {more.items.map((item) => {
+                      const cover = item.views?.[0]?.src ?? item.image;
+                      const mCard = cardFromSlide(item);
+                      const mLiked = likes.includes(mCard.id);
+                      const mOff = discountPercent(item.price, item.mrp);
+                      const switchToItem = () => onSelectSlide?.(item);
+                      return (
+                        <article className="qv-more-card" key={item.key}>
+                          <div
+                            className={`qv-more-stage${item.fit === "cover" ? " is-full" : ""}`}
+                            onClick={switchToItem}
+                          >
+                            {cover && <img src={cover} alt={item.title} loading="lazy" decoding="async" />}
+                            {mOff > 0 && <span className="col-badge">−{mOff}%</span>}
+                            <button
+                              type="button"
+                              className={`card-heart qv-more-heart${mLiked ? " on" : ""}`}
+                              aria-pressed={mLiked}
+                              aria-label={mLiked ? `Remove ${item.title} from likes` : `Save ${item.title} to likes`}
+                              onClick={(e) => { e.stopPropagation(); toggleLike(mCard); }}
+                            >
+                              <HeartIcon />
+                            </button>
+                            <button
+                              type="button"
+                              className="qv-more-plus"
+                              aria-label={`View ${item.title}`}
+                              onClick={(e) => { e.stopPropagation(); switchToItem(); }}
+                            >
+                              <PlusIcon />
+                            </button>
+                          </div>
+                          <button type="button" className="qv-more-foot" onClick={switchToItem}>
+                            <strong>{item.title}</strong>
+                            <span>
+                              {item.price !== undefined && <b>{rupees(item.price)}</b>}
+                              {item.mrp !== undefined && <s>{rupees(item.mrp)}</s>}
+                            </span>
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
             </div>
           </div>
 
-          {/* Crisp modern split action bar */}
+          {addedToast && (
+            <div className="qv-added-bar" role="status">
+              <span>✓ {addedToast}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  openPanel("bag");
+                }}
+              >
+                View Bag →
+              </button>
+            </div>
+          )}
+
           <div className="qv-actions">
-            <Link className="qv-secondary" href={slide.href} onClick={onClose}>
-              View all
-            </Link>
-            <a
-              className={`qv-primary${sizes.length && !selectedSize ? " idle" : ""}`}
-              href={orderHref}
-              target={whatsapp ? "_blank" : undefined}
-              rel={whatsapp ? "noopener" : undefined}
-              onClick={onCtaClick}
+            <button
+              type="button"
+              className="qv-outline"
+              onClick={onAddToBag}
             >
-              {whatsapp
-                ? selectedSize
-                  ? `Order ${selectedSize} · ${rupees(price)}`
-                  : `Order on WhatsApp · ${rupees(price)}`
-                : selectedSize
-                  ? `Shop Size ${selectedSize}`
-                  : "Shop now"}
-              <span aria-hidden="true">↗</span>
-            </a>
+              {addedToast ? "Add +1 more" : "Add to bag"}
+            </button>
+
+            {buyNowWaUrl ? (
+              <a
+                className="qv-primary"
+                href={buyNowWaUrl}
+                target="_blank"
+                rel="noopener"
+              >
+                {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"} <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="qv-primary"
+                onClick={onBuyFallback}
+              >
+                {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"} <span aria-hidden="true">↗</span>
+              </button>
+            )}
           </div>
         </div>
       )}

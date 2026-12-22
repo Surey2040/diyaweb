@@ -71,6 +71,19 @@ describe("orders", () => {
     for (let i = 0; i < 5; i++) expect((await placeOrder(db, input)).ok).toBe(true);
     expect((await placeOrder(db, input)).ok).toBe(false);
   });
+
+  it("saves showcase catalog orders using server catalog prices and enforces sizes", async () => {
+    const okResult = await placeOrder(db, order({ phone: "9000000006", items: [{ id: -1, size: "M", qty: 2, price: 1 }] }));
+    expect(okResult.ok).toBe(true);
+    const savedOrders = await db.select().from(orders).where(eq(orders.phone, "919000000006"));
+    expect(savedOrders[0]).toMatchObject({ total: 1598, fullyPriced: true });
+
+    const missingSize = await placeOrder(db, order({ phone: "9000000007", items: [{ id: -1, size: "", qty: 1 }] }));
+    expect(missingSize).toMatchObject({ ok: false, error: expect.stringMatching(/size/) });
+
+    const soldOutSize = await placeOrder(db, order({ phone: "9000000007", items: [{ id: -1, size: "XXL", qty: 1 }] }));
+    expect(soldOutSize).toMatchObject({ ok: false, error: expect.stringMatching(/size/) });
+  });
 });
 
 describe("photos", () => {

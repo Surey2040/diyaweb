@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { rupees } from "@/lib/format";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./icons";
-import { QuickViewSheet } from "./QuickViewSheet";
+import { cardFromSlide, discountPercent } from "@/lib/quick-view";
+import { toggleLike, useBag } from "./bag-store";
+import { ChevronLeftIcon, ChevronRightIcon, HeartIcon, PlusIcon } from "./icons";
+import { useQuickView } from "./ShopFrame";
 
 export type ArrivalView = {
   label: string;
@@ -15,6 +17,8 @@ export type ArrivalView = {
 
 export type ArrivalSlide = {
   key: string;
+  /** Positive for DB products, negative for static New Arrivals showcase items so bag/likes work seamlessly. */
+  productId?: number;
   href: string;
   image: string | null;
   title: string;
@@ -25,7 +29,7 @@ export type ArrivalSlide = {
   bg?: string;
   /** Optional jewel-tone color swatch shown beside the title on mobile cards. */
   accent?: string;
-  /** Short 1–2 word craft tags rendered as borderless tinted chips on mobile cards. */
+  /** Short 1–2 word craft tags rendered as borderless tinted chips. */
   tags?: string[];
   /** Optional quick-view pricing, rating, fabric, and details. */
   price?: number;
@@ -74,6 +78,9 @@ function MobileArrivalCard({
   s: ArrivalSlide;
   onOpenQuickView: () => void;
 }) {
+  const { likes } = useBag();
+  const card = cardFromSlide(s);
+  const liked = likes.includes(card.id);
   const views = s.views?.length ? s.views : s.image ? [{ label: "Front", src: s.image, full: s.fit === "cover" }] : [];
   const hasMulti = views.length > 1;
   const backIdx = Math.max(0, views.findIndex((v) => v.label.toLowerCase() === "back"));
@@ -107,7 +114,10 @@ function MobileArrivalCard({
   };
 
   const onPhotoTap = () => {
-    if (!hasMulti) return;
+    if (!hasMulti) {
+      onOpenQuickView();
+      return;
+    }
     const target = viewAt === 0 ? (backIdx > 0 ? backIdx : 1) : 0;
     goView(target);
   };
@@ -125,14 +135,13 @@ function MobileArrivalCard({
             ref={trackRef}
             onScroll={onTrackScroll}
             onClick={onPhotoTap}
-            role={hasMulti ? "button" : undefined}
-            tabIndex={hasMulti ? 0 : undefined}
+            role="button"
+            tabIndex={0}
             aria-label={hasMulti ? `${s.title}, showing ${currentView?.label ?? "Front"} view. Tap to toggle back view or swipe for more views.` : s.title}
             onKeyDown={(e) => {
-              if (!hasMulti) return;
               if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPhotoTap(); }
-              if (e.key === "ArrowRight") goView(viewAt + 1);
-              if (e.key === "ArrowLeft") goView(viewAt - 1);
+              if (hasMulti && e.key === "ArrowRight") goView(viewAt + 1);
+              if (hasMulti && e.key === "ArrowLeft") goView(viewAt - 1);
             }}
           >
             {views.map((v, i) => (
@@ -155,9 +164,19 @@ function MobileArrivalCard({
 
         <button
           type="button"
+          className={`card-heart mv-heart${liked ? " on" : ""}`}
+          aria-pressed={liked}
+          aria-label={liked ? `Remove ${s.title} from likes` : `Save ${s.title} to likes`}
+          onClick={(e) => { e.stopPropagation(); toggleLike(card); }}
+        >
+          <HeartIcon />
+        </button>
+
+        <button
+          type="button"
           className="mv-plus-pill"
           onClick={(e) => { e.stopPropagation(); onOpenQuickView(); }}
-          aria-label={`Quick view ${s.title}`}
+          aria-label={`Quick pick ${s.title}`}
         >
           <PlusIcon />
         </button>
@@ -177,14 +196,14 @@ function MobileArrivalCard({
 }
 
 /** Cards on a gentle curve on desktop; swipeable multi-view 2-col grid on mobile. */
-export function ArrivalsCarousel({ slides: given, whatsapp }: { slides: ArrivalSlide[]; whatsapp?: string }) {
+export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; whatsapp?: string }) {
+  const openQuickView = useQuickView();
+  const { likes } = useBag();
   const repeat = Math.max(1, Math.ceil(7 / Math.max(given.length, 1)));
   const slides = Array.from({ length: repeat }, (_, r) => given.map((s) => ({ ...s, key: `${s.key}~${r}` }))).flat();
   const total = slides.length;
   const [progress, setProgress] = useState(0);
   const [frontView, setFrontView] = useState<Record<string, number>>({});
-  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
-  const [quickSlide, setQuickSlide] = useState<ArrivalSlide | null>(null);
   const [size, setSize] = useState({ w: 1280, card: 256 });
   const stage = useRef<HTMLDivElement>(null);
   const live = useRef(0);
@@ -257,7 +276,7 @@ export function ArrivalsCarousel({ slides: given, whatsapp }: { slides: ArrivalS
             <MobileArrivalCard
               key={s.key}
               s={s}
-              onOpenQuickView={() => setQuickSlide(s)}
+              onOpenQuickView={() => openQuickView(s)}
             />
           ))}
         </div>
@@ -287,9 +306,13 @@ export function ArrivalsCarousel({ slides: given, whatsapp }: { slides: ArrivalS
               } as CSSProperties;
               const front = i === active;
               const baseKey = s.key.split("~")[0]!;
+              const match = given.find((g) => g.key === baseKey) ?? s;
               const picked = s.views?.length ? s.views[frontView[baseKey] ?? 0] ?? s.views[0] : undefined;
               const src = picked?.src ?? s.image;
               const isFull = picked ? Boolean(picked.full) : s.fit === "cover";
+              const card = cardFromSlide(match);
+              const liked = likes.includes(card.id);
+              const off = discountPercent(s.price, s.mrp);
               return (
                 <div
                   key={s.key}
@@ -319,21 +342,31 @@ export function ArrivalsCarousel({ slides: given, whatsapp }: { slides: ArrivalS
                       <span className="stack-text"><strong>{s.title}</strong><small>{s.description}</small></span>
                     )}
                   </Link>
-                  <span className="stack-badge">{s.badge}</span>
-                  {front && s.views?.length ? (
-                    <button
-                      type="button"
-                      className="stack-plus"
-                      aria-label={`Quick view ${s.title}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const match = given.find((g) => g.key === baseKey);
-                        if (match) setQuickSlide(match);
-                      }}
-                    >
-                      <PlusIcon />
-                    </button>
-                  ) : null}
+                  <span className="stack-badge">{s.badge || (off > 0 ? `−${off}%` : "New")}</span>
+                  {front && (
+                    <>
+                      <button
+                        type="button"
+                        className={`card-heart stack-heart${liked ? " on" : ""}`}
+                        aria-pressed={liked}
+                        aria-label={liked ? `Remove ${s.title} from likes` : `Save ${s.title} to likes`}
+                        onClick={(e) => { e.stopPropagation(); toggleLike(card); }}
+                      >
+                        <HeartIcon />
+                      </button>
+                      <button
+                        type="button"
+                        className="stack-plus"
+                        aria-label={`Quick view ${s.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openQuickView(match);
+                        }}
+                      >
+                        <PlusIcon />
+                      </button>
+                    </>
+                  )}
                 </div>
               );
             })}
@@ -351,7 +384,7 @@ export function ArrivalsCarousel({ slides: given, whatsapp }: { slides: ArrivalS
               className="stack-caption"
               onClick={() => {
                 const match = given.find((g) => g.key === activeBaseKey);
-                if (match) setQuickSlide(match);
+                if (match) openQuickView(match);
               }}
             >
               <strong>{activeSlide.title}</strong>
@@ -365,17 +398,6 @@ export function ArrivalsCarousel({ slides: given, whatsapp }: { slides: ArrivalS
           </div>
         )}
       </div>
-
-      <QuickViewSheet
-        slide={quickSlide}
-        whatsapp={whatsapp}
-        selectedSize={quickSlide ? (selectedSizes[quickSlide.key] ?? "") : ""}
-        onPickSize={(sz) => {
-          if (!quickSlide) return;
-          setSelectedSizes((old) => ({ ...old, [quickSlide.key]: sz }));
-        }}
-        onClose={() => setQuickSlide(null)}
-      />
     </>
   );
 }

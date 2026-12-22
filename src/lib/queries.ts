@@ -14,6 +14,8 @@ export type ProductCard = {
   photo: string | null;
 };
 
+export type CollectionProductCard = ProductCard & { description: string };
+
 export const getSettings = cache(async () => {
   const db = await getDb();
   const [row] = await db.select().from(settings);
@@ -39,6 +41,8 @@ export const getAllProducts = () => listProducts();
 export const getCards = async (where?: SQL) => (await listProducts(where)).map(toCard);
 export const getCardsByIds = (ids: number[]) => getCards(inArray(products.id, ids));
 export const getCardsInCollection = (id: number) => getCards(eq(products.collectionId, id));
+export const getCollectionEntries = async (id: number): Promise<CollectionProductCard[]> =>
+  (await listProducts(eq(products.collectionId, id))).map((p) => ({ ...toCard(p), description: p.description }));
 
 export const getProduct = cache(async (id: number) => {
   const db = await getDb();

@@ -4,8 +4,8 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CrossIcon } from "./icons";
 
 /** A side panel. The browser's own dialog keeps the keyboard inside it and closes it on Escape. */
-export function Panel({ title, open, left, onClose, children }: {
-  title: string; open: boolean; left?: boolean; onClose: () => void; children: ReactNode;
+export function Panel({ title, open, left, edgeBag, onClose, children }: {
+  title: string; open: boolean; left?: boolean; edgeBag?: boolean; onClose: () => void; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -19,7 +19,7 @@ export function Panel({ title, open, left, onClose, children }: {
   return (
     <dialog
       ref={ref}
-      className={left ? "panel left" : "panel"}
+      className={`panel${left ? " left" : ""}${edgeBag ? " has-edge-bag" : ""}`}
       aria-labelledby={titleId}
       // Moving from one panel to another also fires this, after the new one is open.
       onClose={() => { if (open) onClose(); }}
@@ -29,11 +29,23 @@ export function Panel({ title, open, left, onClose, children }: {
         if (e.clientX < box.left || e.clientX > box.right) onClose();
       }}
     >
-      <div className="panel-head">
-        <h2 id={titleId}>{title}</h2>
-        <button type="button" className="icon-btn lilac" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}><CrossIcon /></button>
+      <div className="panel-surface">
+        <div className="panel-head">
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" className="icon-btn lilac" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}><CrossIcon /></button>
+        </div>
+        {open && children}
       </div>
-      {open && children}
+      {edgeBag && (
+        <img
+          className="panel-edge-bag"
+          src="/bag-icon.webp"
+          alt=""
+          aria-hidden="true"
+          width={84}
+          height={105}
+        />
+      )}
     </dialog>
   );
 }

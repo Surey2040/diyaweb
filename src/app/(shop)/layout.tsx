@@ -17,10 +17,13 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
     { href: "/#instagram", label: "Instagram" },
   ];
 
+  const reviewList = reviews.map((r) => ({ id: r.id, text: r.text, name: r.name }));
+
   return (
-    <ShopFrame links={links} chatUrl={chatUrl}>
+    <ShopFrame links={links} chatUrl={chatUrl} whatsapp={shop.whatsapp} reviews={reviewList}>
       {children}
       <footer className="footer" id="contact">
+        <span className="footer-watermark" aria-hidden="true">Diya <em>Closet</em></span>
         <div className="wrap">
           <h2>Like one?<br />Say hi.</h2>
           {chatUrl && <a className="btn light" href={chatUrl} target="_blank" rel="noopener">Chat on WhatsApp</a>}

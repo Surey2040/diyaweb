@@ -2,7 +2,8 @@ const rupeeFormat = new Intl.NumberFormat("en-IN");
 
 export const rupees = (amount: number) => `₹${rupeeFormat.format(amount)}`;
 export const priceText = (price: number) => (price > 0 ? rupees(price) : "Ask price");
-export const photoUrl = (id: string | null, size: "full" | "thumb" = "thumb") => (id ? `/img/${id}?s=${size}` : null);
+export const photoUrl = (id: string | null, size: "full" | "thumb" = "thumb") =>
+  id ? (id.startsWith("/") ? id : `/img/${id}?s=${size}`) : null;
 
 /** "98765 43210" → "919876543210". Returns null when it cannot be a phone number. */
 export function cleanPhone(input: string): string | null {

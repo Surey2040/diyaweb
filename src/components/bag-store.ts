@@ -89,7 +89,7 @@ export const emptyBag = () => update({ ...current(), bag: [] });
 /** Gets today's prices and stock. Dresses that were deleted leave the bag. */
 export async function refreshCards() {
   const before = current();
-  const ids = [...new Set([...before.likes, ...before.bag.map((l) => l.id)])];
+  const ids = [...new Set([...before.likes, ...before.bag.map((l) => l.id)])].filter((id) => id > 0);
   if (!ids.length) return;
   try {
     const response = await fetch(`/api/products?ids=${ids.join(",")}`);

@@ -1,3 +1,4 @@
+import { eq, inArray } from "drizzle-orm";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Db } from "./client";
@@ -9,29 +10,79 @@ const KIDS = ["2Y", "4Y", "6Y"];
 
 /** Sample dresses, so the shop is not blank on the first run. Delete them from the admin panel. */
 const SAMPLES: [name: string, photo: string, collection: string, sizes: string[], place: "new" | "best" | "catalogue"][] = [
-  ["Printed kurti", "mustard", "short-kurthi", ALL, "new"],
-  ["Satin gown", "teal", "rayon-top", ALL, "new"],
-  ["Soft silk saree", "maroon", "raw-silk-set", [], "new"],
-  ["Butta saree", "green", "raw-silk-set", [], "best"],
-  ["Plain silk kurti", "indigo", "raw-silk-top", ALL, "best"],
+  ["Printed kurti", "mustard", "kurtis", ALL, "new"],
+  ["Satin gown", "teal", "rayon", ALL, "new"],
+  ["Soft silk saree", "maroon", "raw-silks", [], "new"],
+  ["Butta saree", "green", "raw-silks", [], "best"],
+  ["Plain silk kurti", "indigo", "raw-silks", ALL, "best"],
   ["Kids frock", "sky", "cotton", KIDS, "best"],
-  ["Draped gown", "coral", "rayon-top", ALL, "catalogue"],
-  ["Printed saree", "maroon", "raw-silk-set", [], "catalogue"],
-  ["Plum lehenga", "plum", "short-kurthi-back-knot", ALL, "catalogue"],
-  ["Satin kurti", "mustard", "short-kurthi", ALL, "catalogue"],
-  ["Anarkali", "rose", "short-kurthi-back-knot", ALL, "catalogue"],
+  ["Draped gown", "coral", "rayon", ALL, "catalogue"],
+  ["Printed saree", "maroon", "raw-silks", [], "catalogue"],
+  ["Plum lehenga", "plum", "co-ord-set", ALL, "catalogue"],
+  ["Satin kurti", "mustard", "kurtis", ALL, "catalogue"],
+  ["Anarkali", "rose", "co-ord-set", ALL, "catalogue"],
   ["Pink lehenga", "pink", "cotton", ALL, "catalogue"],
 ];
 
 /** Shop categories, in the order they show on the home page. */
 export const COLLECTIONS = [
-  { slug: "short-kurthi", name: "Short Kurthi" },
-  { slug: "short-kurthi-back-knot", name: "Short Kurthi Back Knot" },
-  { slug: "raw-silk-top", name: "Raw Silk Top" },
-  { slug: "raw-silk-set", name: "Raw Silk Set" },
-  { slug: "rayon-top", name: "Rayon Top" },
+  { slug: "kurtis", name: "Kurtis" },
+  { slug: "raw-silks", name: "Raw Silks" },
+  { slug: "rayon", name: "Rayon" },
+  { slug: "co-ord-set", name: "Co-ord Set" },
   { slug: "cotton", name: "Cotton" },
 ];
+
+const LEGACY_TO_CANONICAL: Record<string, string> = {
+  "short-kurthi": "kurtis",
+  "short-kurthi-back-knot": "co-ord-set",
+  "raw-silk-top": "raw-silks",
+  "raw-silk-set": "raw-silks",
+  "rayon-top": "rayon",
+  "cotton": "cotton",
+};
+
+/** One-time safe migration for existing databases that still carry the initial 6 legacy slugs. */
+export async function syncLegacyCollections(db: Db): Promise<void> {
+  const existing = await db.select().from(collections);
+  const hasLegacy = existing.some((c) => c.slug in LEGACY_TO_CANONICAL && c.slug !== "cotton");
+  if (!hasLegacy) return;
+
+  await db.transaction(async (tx) => {
+    const bySlug = new Map(existing.map((c) => [c.slug, c]));
+    const targetIds: Record<string, number> = {};
+
+    for (let pos = 0; pos < COLLECTIONS.length; pos++) {
+      const target = COLLECTIONS[pos]!;
+      const cur = bySlug.get(target.slug);
+      if (cur) {
+        targetIds[target.slug] = cur.id;
+        await tx.update(collections).set({ name: target.name, position: pos }).where(eq(collections.id, cur.id));
+      } else {
+        const [inserted] = await tx
+          .insert(collections)
+          .values({ slug: target.slug, name: target.name, position: pos })
+          .returning({ id: collections.id });
+        targetIds[target.slug] = inserted!.id;
+      }
+    }
+
+    const removeIds: number[] = [];
+    for (const c of existing) {
+      const mapped = LEGACY_TO_CANONICAL[c.slug];
+      if (!mapped || c.slug === mapped) continue;
+      const newId = targetIds[mapped];
+      if (newId) {
+        await tx.update(products).set({ collectionId: newId }).where(eq(products.collectionId, c.id));
+      }
+      removeIds.push(c.id);
+    }
+
+    if (removeIds.length) {
+      await tx.delete(collections).where(inArray(collections.id, removeIds));
+    }
+  });
+}
 
 export async function seedIfEmpty(db: Db): Promise<boolean> {
   if ((await db.select({ id: settings.id }).from(settings)).length > 0) return false;

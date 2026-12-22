@@ -35,11 +35,17 @@ export async function openRemote(url: string, runMigrations = false): Promise<Db
 
 async function open(): Promise<Db> {
   const url = process.env.DATABASE_URL;
-  if (url) return openRemote(url);
+  if (url) {
+    const db = await openRemote(url);
+    const { syncLegacyCollections } = await import("./seed");
+    await syncLegacyCollections(db);
+    return db;
+  }
   if (process.env.VERCEL) throw new Error("DATABASE_URL is missing. Add your PostgreSQL address to the host's settings.");
   const db = await openLocal(path.join(process.cwd(), ".data", "db"));
-  const { seedIfEmpty } = await import("./seed");
+  const { seedIfEmpty, syncLegacyCollections } = await import("./seed");
   await seedIfEmpty(db);
+  await syncLegacyCollections(db);
   return db;
 }
 

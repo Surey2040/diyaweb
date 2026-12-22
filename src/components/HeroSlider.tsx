@@ -1,199 +1,233 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, CrossIcon } from "./icons";
+import { DIYA_WORDMARK_HEIGHT, DIYA_WORDMARK_PATH, DIYA_WORDMARK_WIDTH } from "@/lib/diya-wordmark";
 
 export type HeroSlide = {
   /** Big words: `title` upright, `accent` in italic. */
   title: string;
   accent: string;
-  /** Dress name and one line about it, shown bottom-left. */
+  /** Dress name and one line about it. */
   name: string;
   line: string;
   /** Cut-out of the model (transparent background). */
   model: string;
-  /** Close-up of the fabric, for the small card. */
+  /** Close-up of the fabric. */
   fabric: string;
-  /** Where "Shop now" goes. */
+  /** Collection link. */
   href: string;
-  /** Soft glow colour in the panel behind the model. */
+  /** Soft glow colour. */
   glow: string;
-  /** Deep base colour used for the mobile slide card backdrop. */
+  /** Optional base colour. */
   tone?: string;
+  /** Horizontal optical nudge in the 1440px hero stage. */
+  offsetX?: number;
 };
 
-const EVERY = 3000; // ms between slides
+const EVERY = 3000;
 
 /**
- * Landing hero:
- * - Desktop (`>=760px`): big words, a colour panel and a cut-out model standing in front of both.
- * - Mobile (`<760px`): smooth horizontal swipe carousel with peeking next card, fabric swatch preview, and progress rail.
+ * Unified editorial Diya Closet hero across mobile and desktop:
+ * - Sunlit Venetian plaster archway backdrop fading gently into `--canvas`
+ * - 3-layer woven `Diya CLOSET` wordmark (solid plum behind, portrait middle, silhouette-masked dark outline front)
+ * - Scroll-choreographed transition: wordmark shrinks and docks smoothly into the top navbar on scroll.
  */
 export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [fabricOpen, setFabricOpen] = useState<number | null>(null);
-  const [touching, setTouching] = useState(false);
-  const touchX = useRef<number | null>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const scrollFrame = useRef(0);
-  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isProgrammatic = useRef(false);
+  const heroRef = useRef<HTMLElement>(null);
   const count = slides.length;
 
-  const scrollMobileTo = useCallback((index: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const target = track.children[index] as HTMLElement | undefined;
-    if (!target) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const offsetLeft = Math.max(0, target.offsetLeft - track.offsetLeft - 16);
-    isProgrammatic.current = true;
-    track.scrollTo({ left: offsetLeft, behavior: reduce ? "auto" : "smooth" });
-    setTimeout(() => { isProgrammatic.current = false; }, 480);
-  }, []);
-
-  const go = useCallback((n: number, scrollMobile = true) => {
-    const wrapped = ((n % count) + count) % count;
-    setAt(wrapped);
-    setFabricOpen(null);
-    if (scrollMobile && typeof window !== "undefined" && window.innerWidth < 760) {
-      scrollMobileTo(wrapped);
-    }
-  }, [count, scrollMobileTo]);
+  const go = useCallback((n: number) => {
+    setAt(((n % count) + count) % count);
+  }, [count]);
 
   useEffect(() => {
-    if (paused || touching || fabricOpen !== null || count < 2) return;
+    if (paused || count < 2) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setTimeout(() => go(at + 1), EVERY);
     return () => clearTimeout(timer);
-  }, [at, paused, touching, fabricOpen, count, go]);
+  }, [at, paused, count, go]);
 
-  useEffect(() => () => {
-    cancelAnimationFrame(scrollFrame.current);
-    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+  useEffect(() => {
+    let raf = 0;
+    const syncDock = () => {
+      raf = 0;
+      const hero = heroRef.current;
+      if (!hero) return;
+      const range = Math.max(150, hero.offsetHeight * 0.65);
+      const p = Math.min(1, Math.max(0, window.scrollY / range));
+      document.documentElement.style.setProperty("--dock", p.toFixed(4));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(syncDock);
+    };
+    syncDock();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      document.documentElement.style.removeProperty("--dock");
+    };
   }, []);
 
-  const onMobileScroll = () => {
-    if (isProgrammatic.current) return;
-    cancelAnimationFrame(scrollFrame.current);
-    scrollFrame.current = requestAnimationFrame(() => {
-      const track = trackRef.current;
-      if (!track || !track.children.length) return;
-      const cards = track.children;
-      const anchor = track.scrollLeft + 16;
-      let closest = 0;
-      let best = Infinity;
-      for (let i = 0; i < cards.length; i++) {
-        const el = cards[i] as HTMLElement;
-        const dist = Math.abs(el.offsetLeft - track.offsetLeft - anchor);
-        if (dist < best) { best = dist; closest = i; }
-      }
-      setAt((prev) => {
-        if (prev !== closest) setFabricOpen(null);
-        return closest;
-      });
-    });
-  };
-
-  const pauseTouch = () => {
-    if (resumeTimer.current) clearTimeout(resumeTimer.current);
-    setTouching(true);
-  };
-  const resumeTouch = () => {
-    if (resumeTimer.current) clearTimeout(resumeTimer.current);
-    resumeTimer.current = setTimeout(() => setTouching(false), 1800);
-  };
-
-  const slide = slides[at]!;
-  const next = slides[(at + 1) % count]!;
-  const autoPaused = paused || touching || fabricOpen !== null;
+  const logoWidth = 860;
+  const logoScale = logoWidth / DIYA_WORDMARK_WIDTH;
+  const logoX = (1440 - logoWidth) / 2;
+  const logoY = (620 - logoScale * DIYA_WORDMARK_HEIGHT) / 2 - 4;
 
   return (
-    <>
-      <section
-        className="m-hero"
-        aria-roledescription="carousel"
-        aria-label="Featured looks"
-        style={{ "--every": `${EVERY}ms` } as CSSProperties}
-        onFocus={() => setPaused(true)}
-        onBlur={() => setPaused(false)}
+    <header
+      ref={heroRef}
+      className="vibe diya-hero"
+      style={{ "--every": `${EVERY}ms` } as CSSProperties}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <h1 className="sr-only">Diya Closet</h1>
+
+      {/* Sunlit Venetian-plaster & billowing organza architectural studio backdrop (39 KB WebP) */}
+      <img
+        className="diya-bg-photo"
+        src="/hero/diya-atelier-bg.webp"
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        fetchPriority="high"
+      />
+      <span className="diya-bg-wash" aria-hidden="true" />
+
+      {/* Unified vector coordinate stage shared by solid logo, portrait silhouette mask & front outline */}
+      <svg
+        className="diya-stage-svg"
+        viewBox="0 0 1440 620"
+        preserveAspectRatio="xMidYMid meet"
+        aria-hidden="true"
       >
-        <div
-          className="m-hero-track"
-          ref={trackRef}
-          onScroll={onMobileScroll}
-          onTouchStart={pauseTouch}
-          onTouchEnd={resumeTouch}
-          onTouchCancel={resumeTouch}
-          onPointerDown={(e) => { if (e.pointerType === "touch") pauseTouch(); }}
-          onPointerUp={(e) => { if (e.pointerType === "touch") resumeTouch(); }}
-        >
+        <defs>
+          <linearGradient id="diya-bottom-fade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="72%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="96%" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+          <mask id="diya-model-fade" maskContentUnits="objectBoundingBox">
+            <rect x="0" y="0" width="1" height="1" fill="url(#diya-bottom-fade)" />
+          </mask>
+
+          <filter id="diya-alpha-white" colorInterpolationFilters="sRGB">
+            <feColorMatrix
+              type="matrix"
+              values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"
+            />
+          </filter>
+
           {slides.map((s, i) => {
-            const active = i === at;
-            const previewing = fabricOpen === i;
+            const mx = 420 + (s.offsetX ?? 0);
             return (
-              <article
-                key={s.model}
-                className={`m-slide${active ? " is-active" : ""}${previewing ? " is-preview" : ""}`}
-                style={{ "--glow": s.glow, "--tone": s.tone ?? "#2a1735" } as CSSProperties}
-                aria-roledescription="slide"
-                aria-label={`${i + 1} of ${count}: ${s.name}`}
+              <mask
+                key={`m-${s.model}`}
+                id={`diya-portrait-mask-${i}`}
+                maskUnits="userSpaceOnUse"
+                x={0}
+                y={0}
+                width={1440}
+                height={620}
               >
-                <span className="m-slide-watermark" aria-hidden="true">{s.accent}</span>
-
-                <img
-                  className="m-slide-model"
-                  src={s.model}
-                  alt={s.name}
-                  draggable={false}
-                  fetchPriority={i === 0 ? "high" : "low"}
+                <image
+                  href={s.model}
+                  x={mx}
+                  y={16}
+                  width={600}
+                  height={638}
+                  preserveAspectRatio="xMidYMin meet"
+                  filter="url(#diya-alpha-white)"
                 />
-
-                <div className="m-slide-top">
-                  <button
-                    type="button"
-                    className="m-slide-swatch"
-                    aria-label={previewing ? `Close fabric preview of ${s.name}` : `See fabric of ${s.name}`}
-                    aria-expanded={previewing}
-                    onClick={() => setFabricOpen(previewing ? null : i)}
-                  >
-                    <img src={s.fabric} alt="" />
-                    <span>Fabric</span>
-                  </button>
-                </div>
-
-                {previewing && (
-                  <div className="m-fabric-pop" role="dialog" aria-label={`Fabric close-up of ${s.name}`}>
-                    <img src={s.fabric} alt={`Close-up fabric of ${s.name}`} />
-                    <div className="m-fabric-pop-bar">
-                      <div>
-                        <strong>{s.name}</strong>
-                        <small>Closer look at the weave</small>
-                      </div>
-                      <button type="button" className="m-fabric-close" aria-label="Close fabric preview" onClick={() => setFabricOpen(null)}>
-                        <CrossIcon />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <div className="m-slide-copy">
-                  <p className="m-slide-title">{s.title} <em>{s.accent}</em></p>
-                  <p className="m-slide-name">{s.name}</p>
-                  <p className="m-slide-line">{s.line}</p>
-                  <Link className="m-slide-btn" href={s.href}>
-                    Shop now <span aria-hidden="true">↗</span>
-                  </Link>
-                </div>
-              </article>
+              </mask>
             );
           })}
-        </div>
+        </defs>
 
-        <div className="m-hero-controls">
-          <div className="m-hero-bars" role="tablist" aria-label="Choose featured look">
+        {/* Layer 1: Solid plum Diya CLOSET (rises smoothly toward navbar on scroll) */}
+        <g className="diya-word-fly">
+          <g transform={`translate(${logoX.toFixed(1)}, ${logoY.toFixed(1)}) scale(${logoScale.toFixed(5)})`}>
+            <path fill="#4b315c" fillRule="evenodd" d={DIYA_WORDMARK_PATH} />
+            <text
+              x="3670"
+              y="1555"
+              textAnchor="end"
+              fill="#4b315c"
+              fontFamily="var(--sans)"
+              fontWeight={700}
+              fontSize={144}
+              letterSpacing={46}
+            >
+              CLOSET
+            </text>
+          </g>
+        </g>
+
+        {/* Layer 2 & 3 per slide: portrait cutout + silhouette-masked dark outline */}
+        {slides.map((s, i) => {
+          const active = i === at;
+          const mx = 420 + (s.offsetX ?? 0);
+          return (
+            <g key={s.model} className={`diya-layer${active ? " is-active" : ""}`}>
+              <image
+                href={s.model}
+                x={mx}
+                y={16}
+                width={600}
+                height={638}
+                preserveAspectRatio="xMidYMin meet"
+                mask="url(#diya-model-fade)"
+              />
+              <g className="diya-outline-fade" mask={`url(#diya-portrait-mask-${i})`}>
+                <g transform={`translate(${logoX.toFixed(1)}, ${logoY.toFixed(1)}) scale(${logoScale.toFixed(5)})`}>
+                  <path
+                    fill="none"
+                    stroke="rgba(247,244,241,0.44)"
+                    strokeWidth="13.5"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                    d={DIYA_WORDMARK_PATH}
+                  />
+                  <path
+                    fill="none"
+                    stroke="#180723"
+                    strokeWidth="8.2"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                    d={DIYA_WORDMARK_PATH}
+                  />
+                  <text
+                    x="3670"
+                    y="1555"
+                    textAnchor="end"
+                    fill="none"
+                    stroke="#180723"
+                    strokeWidth="5.5"
+                    strokeLinejoin="round"
+                    fontFamily="var(--sans)"
+                    fontWeight={700}
+                    fontSize={144}
+                    letterSpacing={46}
+                  >
+                    CLOSET
+                  </text>
+                </g>
+              </g>
+            </g>
+          );
+        })}
+      </svg>
+
+      {count > 1 && (
+        <div className="diya-hud">
+          <div className="diya-dots" role="tablist" aria-label="Choose featured look">
             {slides.map((s, i) => {
               const active = i === at;
               return (
@@ -201,78 +235,18 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
                   key={s.model}
                   type="button"
                   role="tab"
-                  className={`m-bar${active ? " on" : ""}${active && autoPaused ? " paused" : ""}`}
+                  className={`diya-dot${active ? " on" : ""}${active && paused ? " paused" : ""}`}
                   aria-selected={active}
                   aria-label={`Show ${s.name}`}
                   onClick={() => go(i)}
                 >
-                  <span aria-hidden="true"><b key={active ? `fill-${at}` : `idle-${i}`} /></span>
+                  <span aria-hidden="true"><b key={active ? `d-${at}` : `di-${i}`} /></span>
                 </button>
               );
             })}
           </div>
-
-          <div className="m-hero-nav">
-            <button type="button" className="m-hero-arrow" aria-label="Previous look" onClick={() => go(at - 1)}>
-              <ChevronLeftIcon />
-            </button>
-            <button type="button" className="m-hero-arrow" aria-label="Next look" onClick={() => go(at + 1)}>
-              <ChevronRightIcon />
-            </button>
-          </div>
         </div>
-      </section>
-
-      <header
-        className="vibe"
-        // --len lets long titles shrink so they always fit on one line.
-        style={{ "--glow": slide.glow, "--len": slide.title.length + slide.accent.length + 1 } as CSSProperties}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        onFocus={() => setPaused(true)}
-        onBlur={() => setPaused(false)}
-        onTouchStart={(e) => { touchX.current = e.touches[0]!.clientX; }}
-        onTouchEnd={(e) => {
-          if (touchX.current === null) return;
-          const dx = e.changedTouches[0]!.clientX - touchX.current;
-          touchX.current = null;
-          if (Math.abs(dx) > 40) go(at + (dx < 0 ? 1 : -1), false);
-        }}
-      >
-        <h1 className="vibe-title" key={`t${at}`}>{slide.title} <em>{slide.accent}</em></h1>
-
-        <div className="vibe-panel">
-          <div className="vibe-copy" key={`c${at}`}>
-            <h2>{slide.name}</h2>
-            <p>{slide.line}</p>
-            <Link className="vibe-btn" href={slide.href}>Shop now <span aria-hidden="true">↗</span></Link>
-          </div>
-          <div className="vibe-card one" key={`f${at}`}>
-            <img src={slide.fabric} alt={`Fabric of the ${slide.name}`} />
-            <span>The <b>Fabric</b></span>
-          </div>
-          <button type="button" className="vibe-card two" onClick={() => go(at + 1, false)} aria-label={`Next: ${next.name}`}>
-            <img src={next.model} alt="" />
-            <span>Up <b>Next</b></span>
-          </button>
-          <div className="vibe-dots">
-            {slides.map((s, i) => (
-              <button key={s.model} type="button" className={i === at ? "on" : undefined} aria-label={`Show ${s.name}`} aria-current={i === at} onClick={() => go(i, false)} />
-            ))}
-          </div>
-        </div>
-
-        {slides.map((s, i) => (
-          <img
-            key={s.model}
-            className={`vibe-model${i === at ? " on" : ""}`}
-            src={s.model}
-            alt={i === at ? s.name : ""}
-            aria-hidden={i !== at}
-            fetchPriority={i === 0 ? "high" : "low"}
-          />
-        ))}
-      </header>
-    </>
+      )}
+    </header>
   );
 }
