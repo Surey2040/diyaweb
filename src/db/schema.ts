@@ -195,6 +195,14 @@ export const settings = pgTable(
     deliveryFee: integer("delivery_fee").notNull().default(60),
     /** Orders of this many rupees or more get free delivery. 0 means never free. */
     freeDeliveryFrom: integer("free_delivery_from").notNull().default(999),
+    /**
+     * The shop's promises, in the owner's words, each shown only once filled in (empty: never shown).
+     * The site promises nothing the owner has not written here.
+     */
+    paymentMethods: text("payment_methods").notNull().default(""),
+    sizeSwap: text("size_swap").notNull().default(""),
+    dispatchTime: text("dispatch_time").notNull().default(""),
+    packingPhoto: text("packing_photo").notNull().default(""),
     /** True once the dresses that used to be built into the code were copied into the database. */
     showcaseImported: boolean("showcase_imported").notNull().default(false),
     /** True once the varieties that used to be built into the code were copied into the database. */

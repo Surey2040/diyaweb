@@ -418,6 +418,10 @@ const settingsForm = z.object({
   heroModel: photoChoice,
   deliveryFee: rupeeField("delivery charge"),
   freeDeliveryFrom: rupeeField("free delivery total"),
+  paymentMethods: text(60),
+  sizeSwap: text(60),
+  dispatchTime: text(60),
+  packingPhoto: text(60),
 });
 
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {

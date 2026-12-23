@@ -27,6 +27,14 @@ export default async function ShopPage() {
             <label>Free delivery from (₹)<input name="freeDeliveryFrom" inputMode="numeric" placeholder="999" defaultValue={String(s.freeDeliveryFrom)} /><small>Bags of this much or more pay no delivery. 0 means never free.</small></label>
           </div>
         </fieldset>
+        <fieldset>
+          <legend>What you promise shoppers</legend>
+          <small>Each line shows on every dress&apos;s details (and in the bag) only once you fill it in. Write only what you really do; leave it empty otherwise.</small>
+          <label>How they pay<input name="paymentMethods" maxLength={60} placeholder="UPI or bank transfer" defaultValue={s.paymentMethods} /><small>Shown as &ldquo;Pay by &hellip; after we confirm&rdquo;.</small></label>
+          <label>Size swap<input name="sizeSwap" maxLength={60} placeholder="5-day size swap" defaultValue={s.sizeSwap} /></label>
+          <label>Dispatch time<input name="dispatchTime" maxLength={60} placeholder="Ships in 2 to 3 days" defaultValue={s.dispatchTime} /></label>
+          <label>Packing photo<input name="packingPhoto" maxLength={60} placeholder="Photo of your parcel before it ships" defaultValue={s.packingPhoto} /></label>
+        </fieldset>
       </ActionForm>
     </div>
   );

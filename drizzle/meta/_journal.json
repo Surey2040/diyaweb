@@ -71,6 +71,13 @@
       "when": 1798002053128,
       "tag": "0009_legacy_merge_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798033166467,
+      "tag": "0010_shop_promises",
+      "breakpoints": true
     }
   ]
 }

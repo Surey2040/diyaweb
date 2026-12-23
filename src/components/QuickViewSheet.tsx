@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
 import { shortDate } from "@/lib/pricing";
 import { cardFromSlide, careTiles, coverOf, discountPercent, fabricCareDetails, fewLeftFor, relatedItems } from "@/lib/quick-view";
@@ -61,7 +61,16 @@ export function QuickViewSheet({
   const openPanel = useOpenPanel();
   const whatsapp = useShopWhatsapp();
   const catalog = useShopCatalog();
-  const freeText = freeDeliveryText(useDeliveryRules());
+  const rules = useDeliveryRules();
+  const freeText = freeDeliveryText(rules);
+  // Only what the owner wrote in admin, plus what the order steps themselves guarantee (stock is confirmed before paying).
+  const promises: { icon: ReactNode; text: string }[] = [
+    { icon: <TruckIcon />, text: freeText ?? "" },
+    { icon: <RefreshIcon />, text: rules.sizeSwap },
+    { icon: <VideoIcon />, text: rules.packingPhoto },
+    { icon: <PinIcon />, text: rules.dispatchTime },
+    { icon: <ShieldIcon />, text: "Stock checked before you pay" },
+  ].filter((p) => p.text);
   const { likes } = useBag();
 
   const [viewAt, setViewAt] = useState(0);
@@ -392,30 +401,14 @@ export function QuickViewSheet({
                 </a>
               )}
 
-              {/* 5-Icon Diya Closet Trust Grid */}
-              <div className="qv-trust" aria-label="Boutique assurances">
-                {freeText && (
-                  <div className="qv-trust-item">
-                    <TruckIcon />
-                    <span>{freeText}</span>
+              {/* The shop's promises: set in admin (Shop details), never written into the code. */}
+              <div className="qv-trust" aria-label="Our promises" data-count={promises.length}>
+                {promises.map((p) => (
+                  <div className="qv-trust-item" key={p.text}>
+                    {p.icon}
+                    <span>{p.text}</span>
                   </div>
-                )}
-                <div className="qv-trust-item">
-                  <RefreshIcon />
-                  <span>5-day size swap</span>
-                </div>
-                <div className="qv-trust-item">
-                  <VideoIcon />
-                  <span>Packing check photo</span>
-                </div>
-                <div className="qv-trust-item">
-                  <PinIcon />
-                  <span>Small-batch curated</span>
-                </div>
-                <div className="qv-trust-item">
-                  <ShieldIcon />
-                  <span>Stock checked first</span>
-                </div>
+                ))}
               </div>
 
               {/* Boutique Atelier Dossier Switcher: Story, Fabric, Wash Care */}
@@ -444,7 +437,8 @@ export function QuickViewSheet({
                     <div className="qv-dossier-pane">
                       <p className="qv-dquote">“{slide.details ?? slide.description}”</p>
                       <div className="qv-spec-grid">
-                        <div><small>Craft batch</small><b>Small-batch finish</b></div>
+                        {/* Only the dress's own facts (no "small-batch" claim made for every dress). */}
+                        {slide.fabric && <div><small>Fabric</small><b>{slide.fabric}</b></div>}
                         <div><small>Silhouette</small><b>{slide.tags?.[0] ?? "Boutique fit"}</b></div>
                         {slide.tags?.[1] && <div><small>Detail</small><b>{slide.tags[1]}</b></div>}
                       </div>

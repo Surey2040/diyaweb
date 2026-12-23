@@ -31,7 +31,10 @@ const OpenPanel = createContext<(name: PanelName) => void>(() => {});
 const ShopWhatsapp = createContext<string>("");
 const OpenQuickView = createContext<(slide: ArrivalSlide) => void>(() => {});
 const ShopCatalog = createContext<ArrivalSlide[]>([]);
-const ShopDelivery = createContext<DeliveryRules>({ deliveryFee: 0, freeDeliveryFrom: 0 });
+/** The owner's promises from admin (Shop details); an empty one is never shown. */
+export type ShopPromises = { paymentMethods: string; sizeSwap: string; dispatchTime: string; packingPhoto: string };
+export type ShopRules = DeliveryRules & ShopPromises;
+const ShopDelivery = createContext<ShopRules>({ deliveryFee: 0, freeDeliveryFrom: 0, paymentMethods: "", sizeSwap: "", dispatchTime: "", packingPhoto: "" });
 
 export const useOpenPanel = () => use(OpenPanel);
 export const useShopWhatsapp = () => use(ShopWhatsapp);
@@ -63,7 +66,7 @@ export function ShopFrame({
   whatsapp?: string;
   reviews?: ShopReviewItem[];
   catalog: ArrivalSlide[];
-  delivery: DeliveryRules;
+  delivery: ShopRules;
   children: ReactNode;
 }) {
   const [panel, setPanelNow] = useState<PanelName>(null);

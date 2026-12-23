@@ -388,7 +388,10 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
         <button type="button" className="bag-cta" onClick={goToDetails}>
           {fullyPriced ? `Order these · ${rupees(grandTotal)}` : "Order these"} <span aria-hidden="true">↗</span>
         </button>
-        <p className="bag-note">No payment now · We confirm stock on WhatsApp first</p>
+        <p className="bag-note">
+          No payment now · We confirm stock on WhatsApp first
+          {rules.paymentMethods && <><br />Pay by {rules.paymentMethods} after we confirm</>}
+        </p>
       </div>
     </div>
   );

@@ -16,7 +16,11 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   // Every shown dress, short (no description, care or gallery), for search, "More from" and the bag's
   // suggestions. The quick view fetches the rest of a dress when it opens it.
   const catalog = all.map((p) => toCatalogItem(p, today));
-  const delivery = { deliveryFee: shop.deliveryFee, freeDeliveryFrom: shop.freeDeliveryFrom };
+  // Delivery rules and the owner's written promises (admin, Shop details); empty promises never show.
+  const delivery = {
+    deliveryFee: shop.deliveryFee, freeDeliveryFrom: shop.freeDeliveryFrom,
+    paymentMethods: shop.paymentMethods, sizeSwap: shop.sizeSwap, dispatchTime: shop.dispatchTime, packingPhoto: shop.packingPhoto,
+  };
   const chatUrl = shop.whatsapp ? whatsappUrl(shop.whatsapp, "Hi Diya Closet!") : null;
   const links: NavLink[] = [
     { href: "/shop", label: "Shop all" },
