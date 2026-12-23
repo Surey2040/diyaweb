@@ -32,7 +32,15 @@ export function fewLeftFor(card: Pick<ProductCard, "sizes" | "fewLeft">, size: s
   return card.fewLeft?.[card.sizes.length ? size : ""] ?? 0;
 }
 
-/** A plain slide from a bag or likes card. ShopFrame swaps in the full one from the shop's list when it has it. */
+/**
+ * Whether a slide has everything the quick view shows. Shop lists, the bag and likes carry short slides
+ * (no `care`); the quick view fetches the full one for a shop dress when it opens it.
+ */
+export function hasFullDetails(slide: ArrivalSlide): boolean {
+  return Array.isArray(slide.care) || !slide.productId || slide.productId <= 0;
+}
+
+/** A plain slide from a bag or likes card. The quick view fetches the full one when it opens it. */
 export function slideFromCard(card: ProductCard & { description?: string }): ArrivalSlide {
   const fullSrc = photoUrl(card.photo, "full");
   const thumb = photoUrl(card.photo, "thumb");

@@ -101,6 +101,23 @@ export function toSlide(p: ProductRow, today = todayInIndia()): ArrivalSlide {
   };
 }
 
+/**
+ * The short slide every shop page carries for each dress (search, the bag's suggestions, "More from",
+ * collection covers): no description, care, varieties or photo gallery, only the small cover photo.
+ * The quick view fetches the full slide from /api/dress/{id} when it opens one.
+ */
+export function toCatalogItem(p: ProductRow, today = todayInIndia()): ArrivalSlide {
+  const { details: _details, care: _care, subcategories: _subs, views, image: _image, description: _description, ...rest } = toSlide(p, today);
+  const first = views?.[0];
+  return {
+    ...rest,
+    image: null,
+    description: "",
+    // The cover alone, small: the quick view shows it until the full photos arrive.
+    views: first ? [{ ...first, src: first.thumb ?? first.src }] : [],
+  };
+}
+
 /** All dresses, hidden ones too: for admin. */
 export const getAllProducts = () => listProducts();
 
@@ -111,6 +128,15 @@ export const getCards = async (where?: SQL) => {
   const today = todayInIndia();
   return (await listProducts(listed(where))).map((p) => toCard(p, today));
 };
+/** The Catalogue section's cards. The layout and the home page both ask: one query per page view. */
+export const getCatalogueCards = cache(() => getCards(eq(products.inCatalogue, true)));
+
+/** One dress the shop shows, in full: for the quick view, which opens with only the short slide. */
+export async function getDressSlide(id: number): Promise<ArrivalSlide | null> {
+  const [p] = await listProducts(visible(eq(products.id, id)));
+  return p ? toSlide(p) : null;
+}
+
 /** For the bag and likes: a dress that ran out stays there, marked "Sold out", instead of vanishing. */
 export const getCardsByIds = async (ids: number[]) => {
   const today = todayInIndia();
@@ -158,7 +184,16 @@ export const getCollection = cache(async (slug: string) => {
   return (await db.select().from(collections).where(eq(collections.slug, slug)))[0];
 });
 
-export async function getReviews() {
+/** How many reviews the shop pages show (newest first): every page carries them, so they stay few. */
+export const REVIEWS_SHOWN = 12;
+
+/** The newest reviews, for the shop pages. One query per page view. Admin lists all with getAllReviews. */
+export const getReviews = cache(async () => {
+  const db = await getDb();
+  return db.select().from(reviews).orderBy(desc(reviews.createdAt), desc(reviews.id)).limit(REVIEWS_SHOWN);
+});
+
+export async function getAllReviews() {
   const db = await getDb();
   return db.select().from(reviews).orderBy(desc(reviews.createdAt));
 }

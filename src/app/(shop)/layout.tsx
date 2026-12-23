@@ -1,21 +1,21 @@
-import { eq } from "drizzle-orm";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ShopFrame, type NavLink } from "@/components/ShopFrame";
 import { whatsappUrl } from "@/lib/format";
-import { products } from "@/db/schema";
 import { todayInIndia } from "@/lib/pricing";
-import { getCards, getReviews, getSettings, getShopProducts, toSlide } from "@/lib/queries";
+import { getCatalogueCards, getReviews, getSettings, getShopProducts, toCatalogItem } from "@/lib/queries";
 
 export const dynamic = "force-dynamic"; // always today's prices and stock
 
 export default async function ShopLayout({ children }: { children: ReactNode }) {
+  // The page below asks for the same lists: each is read once per page view (React cache).
   const [shop, reviews, catalogue, all] = await Promise.all([
-    getSettings(), getReviews(), getCards(eq(products.inCatalogue, true)), getShopProducts(),
+    getSettings(), getReviews(), getCatalogueCards(), getShopProducts(),
   ]);
   const today = todayInIndia();
-  // Every shown dress, for the quick view's "More from" row and the bag's suggestions.
-  const catalog = all.map((p) => toSlide(p, today));
+  // Every shown dress, short (no description, care or gallery), for search, "More from" and the bag's
+  // suggestions. The quick view fetches the rest of a dress when it opens it.
+  const catalog = all.map((p) => toCatalogItem(p, today));
   const delivery = { deliveryFee: shop.deliveryFee, freeDeliveryFrom: shop.freeDeliveryFrom };
   const chatUrl = shop.whatsapp ? whatsappUrl(shop.whatsapp, "Hi Diya Closet!") : null;
   const links: NavLink[] = [

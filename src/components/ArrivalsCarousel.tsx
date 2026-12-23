@@ -44,7 +44,8 @@ export type ArrivalSlide = {
   offerEnds?: string;
   fabric?: string;
   details?: string;
-  /** Wash care set in admin, one line each. Empty: care advice from the fabric. */
+  /** Wash care set in admin, one line each. Empty: care advice from the fabric.
+      Missing on the short slides of lists, the bag and likes: see `hasFullDetails`. */
   care?: string[];
   soldOutSizes?: string[];
   sizes?: string[];

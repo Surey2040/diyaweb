@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { Catalogue } from "@/components/Catalogue";
 import { ArrivalsCarousel } from "@/components/ArrivalsCarousel";
 import { HeroSlider } from "@/components/HeroSlider";
@@ -6,9 +5,8 @@ import { HomeCollections } from "@/components/HomeCollections";
 import { HERO_SLIDES } from "@/lib/hero-slides";
 import { InstagramSection } from "@/components/InstagramSection";
 import { getInstagramFeed } from "@/lib/instagram";
-import { products } from "@/db/schema";
 import { photoUrl, whatsappUrl } from "@/lib/format";
-import { getArrivals, getCards, getCollections, getGallery, getReviews, getSettings } from "@/lib/queries";
+import { getArrivals, getCatalogueCards, getCollections, getGallery, getReviews, getSettings } from "@/lib/queries";
 
 /** The admin's landing model photo, baked by /img (src/lib/hero-art.ts). `v` changes if the baking ever does. */
 const heroArtUrls = (id: string) => ({
@@ -37,7 +35,7 @@ const COVERS_SPARE = ["/arrivals/02-peacock-blue.webp", "/arrivals/08-rust-lotus
 export default async function HomePage() {
   const [shop, instagram, catalogue, groups, reviews, arrivals] = await Promise.all([
     getSettings(), getGallery("instagram"),
-    getCards(eq(products.inCatalogue, true)),
+    getCatalogueCards(),
     getCollections(), getReviews(), getArrivals(),
   ]);
   const igFeed = await getInstagramFeed(instagram, shop.instagram);

@@ -62,10 +62,12 @@ export function QuickViewSheet({
   const [addedToast, setAddedToast] = useState<string | null>(null);
   const [infoTab, setInfoTab] = useState<"details" | "fabric" | "care">("details");
 
+  // Reset only when another dress opens: the full details arriving for the same dress keep the view as it is.
+  const openDress = slide ? (slide.productId ?? slide.key) : null;
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (slide) {
+    if (openDress !== null) {
       setViewAt(0);
       setChartOpen(false);
       setSizePrompt(false);
@@ -77,7 +79,7 @@ export function QuickViewSheet({
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [slide]);
+  }, [openDress]);
 
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
 

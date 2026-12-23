@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
-import { getReviews } from "@/lib/queries";
+import { getAllReviews } from "@/lib/queries";
 import { requireAdmin } from "@/lib/session";
 import { addReview, deleteReview } from "../../actions";
 
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Reviews" };
 
 export default async function ReviewsPage() {
   await requireAdmin();
-  const rows = await getReviews();
+  const rows = await getAllReviews();
   return (
     <div className="narrow">
       <h1 className="title">Reviews</h1>

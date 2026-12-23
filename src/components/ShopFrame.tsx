@@ -1,18 +1,30 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, startTransition, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { rupees } from "@/lib/format";
 import type { DeliveryRules } from "@/lib/pricing";
+import { hasFullDetails } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { refreshCards, useBag } from "./bag-store";
 import { BagNotice } from "./BagNotice";
-import { BagPanel } from "./BagPanel";
 import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, SearchIcon, UserIcon } from "./icons";
-import { LikesPanel } from "./LikesPanel";
 import { Panel } from "./Panel";
-import { QuickViewSheet } from "./QuickViewSheet";
-import { SearchPanel } from "./SearchPanel";
+
+// The panels and the quick view are not on screen when a page opens, so their code is left out of the
+// first download and fetched when first opened (or, for the quick view, once the page is idle).
+// Opening happens in a transition, so the page stays as it is until the code is there.
+const loadBag = () => import("./BagPanel");
+const loadLikes = () => import("./LikesPanel");
+const loadSearch = () => import("./SearchPanel");
+const loadQuickView = () => import("./QuickViewSheet");
+const BagPanel = dynamic(() => loadBag().then((m) => m.BagPanel));
+const LikesPanel = dynamic(() => loadLikes().then((m) => m.LikesPanel));
+const SearchPanel = dynamic(() => loadSearch().then((m) => m.SearchPanel));
+const QuickViewSheet = dynamic(() => loadQuickView().then((m) => m.QuickViewSheet));
+/** Start fetching a panel's code when the shopper points at or touches its button. */
+const warm = (load: () => Promise<unknown>) => ({ onPointerEnter: () => void load(), onTouchStart: () => void load(), onFocus: () => void load() });
 
 type PanelName = "menu" | "likes" | "bag" | "search" | null;
 const OpenPanel = createContext<(name: PanelName) => void>(() => {});
@@ -54,19 +66,45 @@ export function ShopFrame({
   delivery: DeliveryRules;
   children: ReactNode;
 }) {
-  const [panel, setPanel] = useState<PanelName>(null);
+  const [panel, setPanelNow] = useState<PanelName>(null);
   const [quickSlide, setQuickSlide] = useState<ArrivalSlide | null>(null);
+  const [quickOpened, setQuickOpened] = useState(false);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const { likes, bag } = useBag();
   const pieces = bag.reduce((sum, l) => sum + l.qty, 0);
+  const setPanel = (name: PanelName) => startTransition(() => setPanelNow(name));
   const close = () => setPanel(null);
 
-  const byId = useMemo(() => new Map(catalog.map((s) => [s.productId, s])), [catalog]);
+  // Most visitors open a dress, so the quick view's code is fetched once the page has settled.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1500));
+    idle(() => void loadQuickView());
+  }, []);
 
-  // Cards from the bag or likes carry little: show the dress's full details when the shop has them.
+  // Lists, the bag and likes carry a short slide per dress: show it at once (its small photo), then swap
+  // in the full dress (description, care, every photo, today's stock) when it arrives.
+  const asked = useRef(0);
+  const showQuickView = (slide: ArrivalSlide) => {
+    startTransition(() => {
+      setQuickOpened(true);
+      setQuickSlide(slide);
+    });
+    const id = slide.productId;
+    if (hasFullDetails(slide) || !id) return;
+    const ask = ++asked.current;
+    fetch(`/api/dress/${id}`)
+      .then((r) => (r.ok ? (r.json() as Promise<ArrivalSlide>) : null))
+      .then((full) => {
+        if (!full || ask !== asked.current) return;
+        // Keep the opened slide's key, so a size picked meanwhile stays picked. Also a transition, so it
+        // lands after the opening one even when it arrives before the quick view's code.
+        startTransition(() => setQuickSlide((now) => (now && now.productId === id ? { ...full, key: now.key } : now)));
+      })
+      .catch(() => {});
+  };
   const openQuickView = (slide: ArrivalSlide) => {
     setPanel(null);
-    setQuickSlide(byId.get(slide.productId) ?? slide);
+    showQuickView(slide);
   };
 
   useEffect(() => {
@@ -89,7 +127,7 @@ export function ShopFrame({
           <nav className={`nav${solid ? " is-solid" : ""}`} aria-label="Main">
             <div className="nav-left">
               <button type="button" className="icon-btn nav-menu" aria-label="Open menu" onClick={() => setPanel("menu")}><MenuIcon /></button>
-              <button type="button" className="icon-btn nav-search m-only" aria-label="Search dresses" onClick={() => setPanel("search")}><SearchIcon /></button>
+              <button type="button" className="icon-btn nav-search m-only" aria-label="Search dresses" onClick={() => setPanel("search")} {...warm(loadSearch)}><SearchIcon /></button>
             </div>
             <Link className="nav-logo" href="/" aria-label="Diya Closet home">
               <span className="logo-spark" aria-hidden="true" />
@@ -101,13 +139,13 @@ export function ShopFrame({
               <Link href="/#contact">Contact</Link>
             </div>
             <div className="nav-right">
-              <button type="button" className="icon-btn nav-search d-only" aria-label="Search dresses" onClick={() => setPanel("search")}><SearchIcon /></button>
+              <button type="button" className="icon-btn nav-search d-only" aria-label="Search dresses" onClick={() => setPanel("search")} {...warm(loadSearch)}><SearchIcon /></button>
               {/* The shop owner's way in: the admin asks for the username and password first. */}
               <Link className="icon-btn nav-login" href="/admin" aria-label="Shop owner login" prefetch={false}><UserIcon /></Link>
-              <button type="button" className="icon-btn nav-like" aria-label={`Open likes, ${likes.length} saved`} onClick={() => setPanel("likes")}>
+              <button type="button" className="icon-btn nav-like" aria-label={`Open likes, ${likes.length} saved`} onClick={() => setPanel("likes")} {...warm(loadLikes)}>
                 <HeartIcon /><span className="count">{likes.length}</span>
               </button>
-              <button type="button" className="icon-btn bag-btn" aria-label={`Open bag, ${pieces} items`} onClick={() => setPanel("bag")}>
+              <button type="button" className="icon-btn bag-btn" aria-label={`Open bag, ${pieces} items`} onClick={() => setPanel("bag")} {...warm(loadBag)}>
                 <BagIcon /><span className="count">{pieces}</span>
               </button>
             </div>
@@ -124,14 +162,14 @@ export function ShopFrame({
               <GridIcon />
               <span>Shop</span>
             </Link>
-            <button type="button" className="m-dock-item" onClick={() => setPanel("likes")} aria-label={`Open likes, ${likes.length} saved`}>
+            <button type="button" className="m-dock-item" onClick={() => setPanel("likes")} aria-label={`Open likes, ${likes.length} saved`} {...warm(loadLikes)}>
               <span className="m-dock-ico">
                 <HeartIcon />
                 {likes.length > 0 && <b className="m-dock-badge">{likes.length}</b>}
               </span>
               <span>Likes</span>
             </button>
-            <button type="button" className="m-dock-item" onClick={() => setPanel("bag")} aria-label={`Open bag, ${pieces} items`}>
+            <button type="button" className="m-dock-item" onClick={() => setPanel("bag")} aria-label={`Open bag, ${pieces} items`} {...warm(loadBag)}>
               <span className="m-dock-ico">
                 <BagIcon />
                 {pieces > 0 && <b className="m-dock-badge">{pieces}</b>}
@@ -150,17 +188,19 @@ export function ShopFrame({
           <Panel title="Your likes" open={panel === "likes"} onClose={close}><LikesPanel /></Panel>
           <Panel title="Your bag" edgeBag open={panel === "bag"} onClose={close}><BagPanel onClose={close} /></Panel>
 
-          <QuickViewSheet
-            slide={quickSlide}
-            selectedSize={quickSlide ? (selectedSizes[quickSlide.key] ?? "") : ""}
-            onPickSize={(sz) => {
-              if (!quickSlide) return;
-              setSelectedSizes((old) => ({ ...old, [quickSlide.key]: sz }));
-            }}
-            onSelectSlide={(nextSlide) => setQuickSlide(nextSlide)}
-            reviews={reviews}
-            onClose={() => setQuickSlide(null)}
-          />
+          {quickOpened && (
+            <QuickViewSheet
+              slide={quickSlide}
+              selectedSize={quickSlide ? (selectedSizes[quickSlide.key] ?? "") : ""}
+              onPickSize={(sz) => {
+                if (!quickSlide) return;
+                setSelectedSizes((old) => ({ ...old, [quickSlide.key]: sz }));
+              }}
+              onSelectSlide={showQuickView}
+              reviews={reviews}
+              onClose={() => { asked.current++; setQuickSlide(null); }}
+            />
+          )}
           <BagNotice />
         </OpenQuickView>
       </OpenPanel>
