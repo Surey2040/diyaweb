@@ -64,6 +64,13 @@
       "when": 1798001905972,
       "tag": "0008_stock_not_negative",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798002053128,
+      "tag": "0009_legacy_merge_flag",
+      "breakpoints": true
     }
   ]
 }

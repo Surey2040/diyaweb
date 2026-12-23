@@ -199,6 +199,8 @@ export const settings = pgTable(
     showcaseImported: boolean("showcase_imported").notNull().default(false),
     /** True once the varieties that used to be built into the code were copied into the database. */
     subcategoriesImported: boolean("subcategories_imported").notNull().default(false),
+    /** True once the first six collection slugs were merged into the current ones (src/db/seed.ts). Never again after. */
+    legacyCollectionsMerged: boolean("legacy_collections_merged").notNull().default(false),
   },
   (t) => [check("one_row", sql`${t.id} = 1`)],
 );

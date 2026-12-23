@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "legacy_collections_merged" boolean DEFAULT false NOT NULL;

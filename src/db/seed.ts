@@ -1,8 +1,8 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Db } from "./client";
-import { collections, gallery, productPhotos, products, settings } from "./schema";
+import { collections, gallery, productPhotos, products, settings, subcategories } from "./schema";
 import { storePhoto } from "@/lib/photos";
 
 const ALL = ["S", "M", "L", "XL"];
@@ -42,46 +42,100 @@ const LEGACY_TO_CANONICAL: Record<string, string> = {
   "cotton": "cotton",
 };
 
-/** One-time safe migration for existing databases that still carry the initial 6 legacy slugs. */
-export async function syncLegacyCollections(db: Db): Promise<void> {
-  const existing = await db.select().from(collections);
-  const hasLegacy = existing.some((c) => c.slug in LEGACY_TO_CANONICAL && c.slug !== "cotton");
-  if (!hasLegacy) return;
+/** What the legacy merge did, line by line: `moved` and `removed` happened; `kept` lists what could not merge. */
+export type LegacyMergeSummary = { moved: string[]; kept: string[]; removed: string[] };
 
+/**
+ * Merges the first six collection slugs (from before the current five) into the current ones, ONCE per database:
+ * a flag in settings stops it from ever running again, so a collection the owner names "Short Kurthi" later is safe.
+ *
+ * Nothing is dropped silently. For each old collection, into its new one:
+ * - dresses move;
+ * - varieties move (a variety with the same slug already there keeps its own photo and banner, and takes the old
+ *   one's only where its own are empty); the dresses' variety tags stay the same, so they still match;
+ * - photo, banner, banner line and offer are taken only where the new collection has none; where both have one,
+ *   the new collection's stays and the log says so;
+ * - existing collections keep their name and place; a new one made here goes to the end.
+ * Then the old collection is deleted, and the log lists what moved, what was kept and what was deleted.
+ */
+export async function syncLegacyCollections(
+  db: Db,
+  log: (line: string) => void = (line) => console.info(`[legacy collections] ${line}`),
+): Promise<LegacyMergeSummary | null> {
+  const [shop] = await db.select({ done: settings.legacyCollectionsMerged }).from(settings);
+  if (!shop || shop.done) return null;
+
+  const summary: LegacyMergeSummary = { moved: [], kept: [], removed: [] };
   await db.transaction(async (tx) => {
+    const existing = await tx.select().from(collections);
+    const legacy = existing.filter((c) => LEGACY_TO_CANONICAL[c.slug] && LEGACY_TO_CANONICAL[c.slug] !== c.slug);
     const bySlug = new Map(existing.map((c) => [c.slug, c]));
-    const targetIds: Record<string, number> = {};
+    let endPosition = Math.max(-1, ...existing.map((c) => c.position)) + 1;
 
-    for (let pos = 0; pos < COLLECTIONS.length; pos++) {
-      const target = COLLECTIONS[pos]!;
-      const cur = bySlug.get(target.slug);
-      if (cur) {
-        targetIds[target.slug] = cur.id;
-        await tx.update(collections).set({ name: target.name, position: pos }).where(eq(collections.id, cur.id));
-      } else {
-        const [inserted] = await tx
-          .insert(collections)
-          .values({ slug: target.slug, name: target.name, position: pos })
-          .returning({ id: collections.id });
-        targetIds[target.slug] = inserted!.id;
+    for (const old of legacy) {
+      const targetSlug = LEGACY_TO_CANONICAL[old.slug]!;
+      let target = bySlug.get(targetSlug);
+      if (!target) {
+        const name = COLLECTIONS.find((c) => c.slug === targetSlug)?.name ?? targetSlug;
+        [target] = await tx.insert(collections).values({ slug: targetSlug, name, position: endPosition++ }).returning();
+        bySlug.set(targetSlug, target!);
+        summary.moved.push(`Made the collection ${name}, for ${old.name}.`);
       }
-    }
+      const into = target!;
 
-    const removeIds: number[] = [];
-    for (const c of existing) {
-      const mapped = LEGACY_TO_CANONICAL[c.slug];
-      if (!mapped || c.slug === mapped) continue;
-      const newId = targetIds[mapped];
-      if (newId) {
-        await tx.update(products).set({ collectionId: newId }).where(eq(products.collectionId, c.id));
+      const dresses = await tx.update(products).set({ collectionId: into.id }).where(eq(products.collectionId, old.id)).returning({ id: products.id });
+      if (dresses.length) summary.moved.push(`${dresses.length} dress(es) from ${old.name} to ${into.name}.`);
+
+      const theirs = await tx.select().from(subcategories).where(eq(subcategories.collectionId, into.id));
+      let nextVariety = Math.max(-1, ...theirs.map((s) => s.position)) + 1;
+      for (const v of await tx.select().from(subcategories).where(eq(subcategories.collectionId, old.id))) {
+        const same = theirs.find((s) => s.slug === v.slug);
+        if (!same) {
+          await tx.update(subcategories).set({ collectionId: into.id, position: nextVariety++ }).where(eq(subcategories.id, v.id));
+          theirs.push({ ...v, collectionId: into.id });
+          summary.moved.push(`Variety ${v.name} from ${old.name} to ${into.name}.`);
+          continue;
+        }
+        const fill: Partial<typeof subcategories.$inferInsert> = {};
+        if (!same.photo && v.photo) fill.photo = v.photo;
+        if (!same.banner && v.banner) fill.banner = v.banner;
+        if (!same.bannerLine && v.bannerLine) fill.bannerLine = v.bannerLine;
+        if (Object.keys(fill).length) await tx.update(subcategories).set(fill).where(eq(subcategories.id, same.id));
+        const clash = (["photo", "banner", "bannerLine"] as const).filter((k) => v[k] && same[k] && v[k] !== same[k]);
+        summary.moved.push(`Variety ${v.name} of ${old.name} joined ${into.name}'s own ${same.name}${Object.keys(fill).length ? ` (took its ${Object.keys(fill).join(", ")})` : ""}.`);
+        if (clash.length) summary.kept.push(`${into.name} › ${same.name} kept its own ${clash.join(", ")}; ${old.name}'s was not used.`);
       }
-      removeIds.push(c.id);
-    }
 
-    if (removeIds.length) {
-      await tx.delete(collections).where(inArray(collections.id, removeIds));
+      const fill: Partial<typeof collections.$inferInsert> = {};
+      const clash: string[] = [];
+      for (const k of ["imageId", "banner", "bannerLine"] as const) {
+        if (!old[k]) continue;
+        if (!into[k]) fill[k] = old[k];
+        else if (into[k] !== old[k]) clash.push(k === "imageId" ? "photo" : k === "bannerLine" ? "banner line" : k);
+      }
+      if (old.discountPercent > 0) {
+        if (into.discountPercent === 0) Object.assign(fill, { discountPercent: old.discountPercent, discountStarts: old.discountStarts, discountEnds: old.discountEnds });
+        else if (into.discountPercent !== old.discountPercent || into.discountStarts !== old.discountStarts || into.discountEnds !== old.discountEnds) {
+          clash.push(`offer (${old.name} had ${old.discountPercent}% off)`);
+        }
+      }
+      if (Object.keys(fill).length) {
+        await tx.update(collections).set(fill).where(eq(collections.id, into.id));
+        Object.assign(into, fill);
+        summary.moved.push(`${old.name}'s ${Object.keys(fill).map((k) => (k === "imageId" ? "photo" : k)).join(", ")} to ${into.name}.`);
+      }
+      if (clash.length) summary.kept.push(`${into.name} kept its own ${clash.join(", ")}; ${old.name}'s was not used.`);
+
+      await tx.delete(collections).where(eq(collections.id, old.id));
+      summary.removed.push(`Deleted the old collection ${old.name} (${old.slug}); everything in it is listed above.`);
     }
+    await tx.update(settings).set({ legacyCollectionsMerged: true });
   });
+
+  for (const line of summary.moved) log(`Moved: ${line}`);
+  for (const line of summary.kept) log(`Not merged: ${line}`);
+  for (const line of summary.removed) log(line);
+  return summary;
 }
 
 export async function seedIfEmpty(db: Db): Promise<boolean> {
