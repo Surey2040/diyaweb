@@ -216,7 +216,8 @@ html:has(.diya-hero) .nav:not(.is-solid) .icon-btn { filter: drop-shadow(0 1px 3
 html:has(.diya-hero) .nav.is-solid { background: rgb(75 49 92 / .98); border-bottom-color: rgb(126 96 139 / .38); box-shadow: 0 6px 20px -12px rgb(26 12 36 / .55); }
 
 @media (max-width: 759px) {
-  .vibe.diya-hero { height: 100svh; min-height: 540px; max-height: 820px; }
+  /* One shape on every phone: 9:16 from the width (375 wide -> 667 tall), never taller than the screen. */
+  .vibe.diya-hero { height: auto; aspect-ratio: 9 / 16; max-height: 100svh; min-height: 0; }
   html:has(.diya-hero) .m-dock { background: rgb(56 35 70 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .diya-stage.is-wide { display: none; }
   /* The wall runs up behind the see-through nav; the wordmark and model start below it, so nothing is cut. */
