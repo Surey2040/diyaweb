@@ -701,6 +701,7 @@ main:has(> .arrivals) { overflow-x: clip; }
   border: 0;
   background: none;
   text-align: center;
+  text-decoration: none;
   color: var(--ink);
 }
 .mv-caption strong {
@@ -1912,6 +1913,8 @@ textarea { resize: vertical; }
   box-shadow: 0 10px 24px -18px rgb(54 32 68 / .24);
   cursor: pointer;
 }
+/* The photo's link fills the card; the badge, heart and "+" sit above it. */
+.col-card-link { position: absolute; inset: 0; display: block; }
 .col-card-stage img {
   width: 100%;
   height: 100%;
@@ -1969,6 +1972,7 @@ textarea { resize: vertical; }
   border: 0;
   background: none;
   text-align: center;
+  text-decoration: none;
 }
 .col-card-title {
   font-family: var(--display);

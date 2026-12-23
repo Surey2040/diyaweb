@@ -33,6 +33,15 @@ export function fewLeftFor(card: Pick<ProductCard, "sizes" | "fewLeft">, size: s
 }
 
 /**
+ * Dress cards are real links to /dress/{id}, so Google finds every dress and a shopper can long-press,
+ * share or open one in a new tab. Only a plain left click (or tap) is taken over to open the quick view;
+ * ctrl/cmd/shift/alt-click, middle-click and right-click stay normal link clicks.
+ */
+export function isPlainClick(e: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
+/**
  * Whether a slide has everything the quick view shows. Shop lists, the bag and likes carry short slides
  * (no `care`); the quick view fetches the full one for a shop dress when it opens it.
  */

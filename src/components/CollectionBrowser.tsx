@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useState, type MouseEvent } from "react";
 import { photoUrl, rupees } from "@/lib/format";
-import { cardFromSlide, coverOf, discountPercent } from "@/lib/quick-view";
+import { cardFromSlide, coverOf, discountPercent, isPlainClick } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { toggleLike, useBag } from "./bag-store";
 import { HeartIcon } from "./icons";
@@ -131,33 +132,39 @@ export function ColCard({ item }: { item: ArrivalSlide }) {
   const pCard = cardFromSlide(item);
   const liked = likes.includes(pCard.id);
 
+  // Photo and caption are real links to the dress page; a plain tap opens the quick view instead.
+  const open = (e: MouseEvent) => {
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    openQuickView(item);
+  };
+
   return (
     <article className="col-card">
-      <div
-        className={`col-card-stage${item.fit === "cover" ? " is-full" : ""}`}
-        style={{ background: item.bg ?? "#ffffff" }}
-        onClick={() => openQuickView(item)}
-      >
-        {cover && <img src={cover} alt={item.title} loading="lazy" decoding="async" />}
+      <div className={`col-card-stage${item.fit === "cover" ? " is-full" : ""}`} style={{ background: item.bg ?? "#ffffff" }}>
+        {/* The caption below is the same link with words, so keyboards and screen readers get one stop, not two. */}
+        <Link href={item.href} className="col-card-link" tabIndex={-1} aria-hidden="true" draggable={false} onClick={open}>
+          {cover && <img src={cover} alt={item.title} loading="lazy" decoding="async" />}
+        </Link>
         {pillText && <span className="col-badge">{pillText}</span>}
         <button
           type="button"
           className={`card-heart col-heart${liked ? " on" : ""}`}
           aria-pressed={liked}
           aria-label={liked ? `Remove ${item.title} from likes` : `Save ${item.title} to likes`}
-          onClick={(e) => { e.stopPropagation(); toggleLike(pCard); }}
+          onClick={() => toggleLike(pCard)}
         >
           <HeartIcon />
         </button>
         <QuickPick card={pCard} className="col-plus" onOpen={() => openQuickView(item)} />
       </div>
-      <button type="button" className="col-card-foot" onClick={() => openQuickView(item)}>
+      <Link href={item.href} className="col-card-foot" onClick={open}>
         <strong className="col-card-title">{item.title}</strong>
         <span className="col-card-prices">
           {item.price ? <b>{rupees(item.price)}</b> : <b>Ask price</b>}
           {item.mrp && item.price && item.mrp > item.price ? <s>{rupees(item.mrp)}</s> : null}
         </span>
-      </button>
+      </Link>
     </article>
   );
 }

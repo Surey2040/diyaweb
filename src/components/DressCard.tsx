@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { MouseEvent } from "react";
 import { priceText } from "@/lib/format";
-import { slideFromCard } from "@/lib/quick-view";
+import { isPlainClick, slideFromCard } from "@/lib/quick-view";
 import type { ProductCard } from "@/lib/queries";
 import { toggleLike, useBag } from "./bag-store";
 import { HeartIcon } from "./icons";
@@ -26,7 +26,7 @@ export function DressCard({ card, copy = false }: { card: ProductCard & { descri
   const openQuickView = useQuickView();
   // A plain tap opens the quick view popup; ctrl/cmd-click still opens the full page in a new tab.
   const quickView = (e: MouseEvent) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (!isPlainClick(e)) return;
     e.preventDefault();
     openQuickView(slideFromCard(card));
   };

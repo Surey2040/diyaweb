@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { rupees } from "@/lib/format";
-import { cardFromSlide, discountPercent } from "@/lib/quick-view";
+import { cardFromSlide, discountPercent, isPlainClick } from "@/lib/quick-view";
 import { toggleLike, useBag } from "./bag-store";
 import { ChevronLeftIcon, ChevronRightIcon, HeartIcon } from "./icons";
 import { QuickPick } from "./QuickPick";
@@ -102,11 +102,24 @@ function MobileArrivalCard({
   const hasMulti = views.length > 1;
   const backIdx = Math.max(0, views.findIndex((v) => v.label.toLowerCase() === "back"));
   const [viewAt, setViewAt] = useState(0);
-  const trackRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLAnchorElement>(null);
   const scrollFrame = useRef(0);
   const programmatic = useRef(false);
 
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
+
+  // The photos and the caption are real links to the dress page (long-press, share, new tab, Google);
+  // a plain tap still flips the photo or opens the quick view.
+  const onPhotoClick = (e: MouseEvent) => {
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    onPhotoTap();
+  };
+  const onCaptionClick = (e: MouseEvent) => {
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    onOpenQuickView();
+  };
 
   const goView = (idx: number) => {
     const track = trackRef.current;
@@ -147,18 +160,17 @@ function MobileArrivalCard({
     <article className="arrival-mobile-card">
       <div className="mv-media">
         {views.length ? (
-          <div
+          <Link
+            href={s.href}
             className="mv-track"
             ref={trackRef}
+            draggable={false}
             onScroll={onTrackScroll}
-            onClick={onPhotoTap}
-            role="button"
-            tabIndex={0}
+            onClick={onPhotoClick}
             aria-label={hasMulti ? `${s.title}, showing ${currentView?.label ?? "Front"} view. Tap to toggle back view or swipe for more views.` : s.title}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPhotoTap(); }
-              if (hasMulti && e.key === "ArrowRight") goView(viewAt + 1);
-              if (hasMulti && e.key === "ArrowLeft") goView(viewAt - 1);
+              if (hasMulti && e.key === "ArrowRight") { e.preventDefault(); goView(viewAt + 1); }
+              if (hasMulti && e.key === "ArrowLeft") { e.preventDefault(); goView(viewAt - 1); }
             }}
           >
             {views.map((v, i) => (
@@ -175,7 +187,7 @@ function MobileArrivalCard({
                 />
               </div>
             ))}
-          </div>
+          </Link>
         ) : (
           <span className="photo-blank" />
         )}
@@ -187,7 +199,7 @@ function MobileArrivalCard({
           className={`card-heart mv-heart${liked ? " on" : ""}`}
           aria-pressed={liked}
           aria-label={liked ? `Remove ${s.title} from likes` : `Save ${s.title} to likes`}
-          onClick={(e) => { e.stopPropagation(); toggleLike(card); }}
+          onClick={() => toggleLike(card)}
         >
           <HeartIcon />
         </button>
@@ -195,7 +207,7 @@ function MobileArrivalCard({
         <QuickPick card={card} className="mv-plus-pill" onOpen={onOpenQuickView} />
       </div>
 
-      <button type="button" className="mv-caption" onClick={onOpenQuickView}>
+      <Link href={s.href} className="mv-caption" onClick={onCaptionClick}>
         <strong>{s.title}</strong>
         {price > 0 && (
           <span className="mv-prices">
@@ -203,7 +215,7 @@ function MobileArrivalCard({
             {mrp > price && <s>{rupees(mrp)}</s>}
           </span>
         )}
-      </button>
+      </Link>
     </article>
   );
 }
@@ -365,6 +377,8 @@ export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; wh
                     onClick={(e) => {
                       if (drag.current?.moved) { e.preventDefault(); return; }
                       if (!front) { e.preventDefault(); settle(Math.round(live.current) + Math.round(o)); return; }
+                      // Ctrl/cmd-click, middle-click: the dress page, like any link.
+                      if (!isPlainClick(e)) return;
                       if (s.views?.length) {
                         e.preventDefault();
                         const cur = frontView[baseKey] ?? 0;
@@ -372,8 +386,7 @@ export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; wh
                         setFrontView((old) => ({ ...old, [baseKey]: cur === 0 ? back : 0 }));
                         return;
                       }
-                      // A plain tap opens the quick view popup; ctrl/cmd-click still opens the full page.
-                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                      // A plain tap opens the quick view popup.
                       const match = given.find((g) => g.key === baseKey);
                       if (match) { e.preventDefault(); openQuickView(match); }
                     }}
