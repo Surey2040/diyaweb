@@ -148,6 +148,8 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null)
           .select({ id: products.id, name: products.name, sizes: products.sizes, stock: products.stock })
           .from(products)
           .where(inArray(products.id, counted))
+          // Always in id order, like changeOrderStatus, so two saves never wait on each other in a circle.
+          .orderBy(asc(products.id))
           .for("update");
         for (const p of fresh) {
           if (!p.stock) continue;

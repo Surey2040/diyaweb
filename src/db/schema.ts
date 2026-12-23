@@ -94,6 +94,8 @@ export const products = pgTable(
     check("price_not_negative", sql`${t.price} >= 0`),
     check("mrp_not_negative", sql`${t.mrp} >= 0`),
     check("offer_price_not_negative", sql`${t.offerPrice} >= 0`),
+    // No size may count below 0 pieces.
+    check("stock_not_negative", sql`${t.stock} IS NULL OR NOT jsonb_path_exists(${t.stock}, '$.* ? (@ < 0)')`),
     index("products_collection").on(t.collectionId),
   ],
 );

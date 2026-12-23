@@ -16,7 +16,7 @@ export function stockState(sizes: string[], stock: SizeStock): { soldOutSizes: s
 
 /**
  * Takes an order's pieces out of the count (`sign` -1) or puts them back (`sign` +1).
- * Counts may dip below 0 when more was confirmed than was left, so putting back stays exact.
+ * Callers check there are enough pieces before taking: the database refuses a count below 0.
  */
 export function moveStock(stock: SizeStock, sizes: string[], items: { size: string; qty: number }[], sign: 1 | -1): SizeStock {
   const next = { ...stock };

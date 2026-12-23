@@ -5,10 +5,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { collections, gallery, images, orderItems, orders, orderStatus, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
+import { collections, gallery, images, orderStatus, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
 import { cleanPhone, slugify } from "@/lib/format";
+import { changeOrderStatus } from "@/lib/order-status";
 import { storePhoto } from "@/lib/photos";
-import { moveStock, type SizeStock, stockState, TAKES_STOCK } from "@/lib/stock";
+import { type SizeStock, stockState } from "@/lib/stock";
 import { endSession, requireAdmin, tryLogin } from "@/lib/session";
 
 /** `at` changes on every save, so the form can show the message again. */
@@ -82,27 +83,12 @@ async function dropUnusedPhotos(ids: string[]) {
  * An order's pieces are out of the counted stock while it is new, confirmed, sent or done (placeOrder takes them
  * when the order is saved); cancelling puts them back. Each order is counted once either way (`stockTaken`).
  */
-export async function setOrderStatus(form: FormData): Promise<void> {
+export async function setOrderStatus(form: FormData): Promise<{ error?: string }> {
   await requireAdmin();
   const input = z.object({ id, status: z.enum(orderStatus.enumValues) }).parse(Object.fromEntries(form));
-  const db = await getDb();
-  await db.transaction(async (tx) => {
-    const [order] = await tx.select({ stockTaken: orders.stockTaken }).from(orders).where(eq(orders.id, input.id));
-    if (!order) return;
-    const take = TAKES_STOCK.has(input.status);
-    if (take !== order.stockTaken) {
-      const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, input.id));
-      const byProduct = Map.groupBy(items.filter((i) => i.productId !== null), (i) => i.productId!);
-      for (const [productId, lines] of byProduct) {
-        const [p] = await tx.select({ sizes: products.sizes, stock: products.stock }).from(products).where(eq(products.id, productId));
-        if (!p?.stock) continue; // This dress does not count stock.
-        const stock = moveStock(p.stock, p.sizes, lines, take ? -1 : 1);
-        await tx.update(products).set({ stock, ...stockState(p.sizes, stock) }).where(eq(products.id, productId));
-      }
-    }
-    await tx.update(orders).set({ status: input.status, stockTaken: take }).where(eq(orders.id, input.id));
-  });
+  const result = await changeOrderStatus(await getDb(), input.id, input.status);
   revalidatePath("/", "layout");
+  return result.ok ? {} : { error: result.error };
 }
 
 /* ---------- Dresses ---------- */

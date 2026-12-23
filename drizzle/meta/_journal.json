@@ -57,6 +57,13 @@
       "when": 1798001637401,
       "tag": "0007_order_request_key",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798001905972,
+      "tag": "0008_stock_not_negative",
+      "breakpoints": true
     }
   ]
 }
