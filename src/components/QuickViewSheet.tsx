@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
-import { shortDate } from "@/lib/pricing";
+import { freeDeliveryText, shortDate } from "@/lib/pricing";
 import { cardFromSlide, careTiles, coverOf, DEFAULT_SIZES, discountPercent, fabricCareDetails, fewLeftFor, isFreeSize, relatedItems, sizeChartFor } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { addToBag, startBuyNow, toggleLike, useBag } from "./bag-store";
@@ -19,7 +19,7 @@ import {
   TruckIcon,
   VideoIcon,
 } from "./icons";
-import { freeDeliveryText, useDeliveryRules, useOpenPanel, useShopCatalog, useShopWhatsapp, type ShopReviewItem } from "./ShopFrame";
+import { useDeliveryRules, useOpenPanel, useShopCatalog, useShopWhatsapp, type ShopReviewItem } from "./ShopFrame";
 
 /** The outfit guide's tabs, in order. */
 const INFO_TABS = [
@@ -420,6 +420,7 @@ export function QuickViewSheet({
                   </div>
                 ))}
               </div>
+              <a className="qv-help-link" href="/help">Delivery, payment and ordering help</a>
 
               {/* Boutique Atelier Dossier Switcher: Story, Fabric, Wash Care */}
               <div className="qv-dossier">

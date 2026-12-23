@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { createContext, startTransition, use, useEffect, useRef, useState, type ReactNode } from "react";
-import { rupees } from "@/lib/format";
 import type { DeliveryRules } from "@/lib/pricing";
 import { hasFullDetails } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
@@ -43,12 +42,6 @@ export const useQuickView = () => use(OpenQuickView);
 export const useShopCatalog = () => use(ShopCatalog);
 export const useDeliveryRules = () => use(ShopDelivery);
 
-/** "Free delivery above ₹999", or null when delivery is never free. */
-export function freeDeliveryText({ deliveryFee, freeDeliveryFrom }: DeliveryRules): string | null {
-  if (deliveryFee <= 0) return "Free delivery";
-  return freeDeliveryFrom > 0 ? `Free delivery above ${rupees(freeDeliveryFrom)}` : null;
-}
-
 export type NavLink = { href: string; label: string };
 export type ShopReviewItem = { id: number; text: string; name: string };
 
@@ -81,7 +74,7 @@ export function ShopFrame({
     ...(links.some((l) => l.href === "/#arrivals") ? [{ href: "/#arrivals", label: "New" }] : []),
     { href: "/shop", label: "Shop" },
     { href: "/#collections", label: "Collections" },
-    { href: "/#contact", label: "Contact" },
+    { href: "/help", label: "Help" },
   ];
   const setPanel = (name: PanelName) => {
     // A Buy now checkout lasts while the bag panel is open.

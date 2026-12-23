@@ -1,4 +1,5 @@
 /** Prices and offers. Pure functions, so the shop, the bag and the saved order all agree. */
+import { rupees } from "./format";
 
 /** Today's date in India as YYYY-MM-DD: offers start and end on India days. */
 export const todayInIndia = (now = new Date()) =>
@@ -54,6 +55,19 @@ export function deliveryFor(subtotal: number, fullyPriced: boolean, rules: Deliv
   if (rules.deliveryFee <= 0 || !fullyPriced || subtotal <= 0) return 0;
   if (rules.freeDeliveryFrom > 0 && subtotal >= rules.freeDeliveryFrom) return 0;
   return rules.deliveryFee;
+}
+
+/** "Free delivery" / "Free delivery above ₹999", or null when delivery is never free. */
+export function freeDeliveryText({ deliveryFee, freeDeliveryFrom }: DeliveryRules): string | null {
+  if (deliveryFee <= 0) return "Free delivery";
+  return freeDeliveryFrom > 0 ? `Free delivery above ${rupees(freeDeliveryFrom)}` : null;
+}
+
+/** The delivery rule in one sentence, for the help page. */
+export function deliveryRuleText({ deliveryFee, freeDeliveryFrom }: DeliveryRules): string {
+  if (deliveryFee <= 0) return "Delivery is free on every order.";
+  if (freeDeliveryFrom > 0) return `Delivery is ${rupees(deliveryFee)}, and free when your order is ${rupees(freeDeliveryFrom)} or more.`;
+  return `Delivery is ${rupees(deliveryFee)} on every order.`;
 }
 
 /** "25 Dec" for an India date like 2026-12-25. */

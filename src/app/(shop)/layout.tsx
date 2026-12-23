@@ -30,6 +30,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
     ...(catalogue.length ? [{ href: "/#catalogue", label: "Catalogue" }] : []),
     ...(reviews.length ? [{ href: "/#reviews", label: "Reviews" }] : []),
     { href: "/#instagram", label: "Instagram" },
+    { href: "/help", label: "Help & delivery" },
   ];
 
   const reviewList = reviews.map((r) => ({ id: r.id, text: r.text, name: r.name }));
