@@ -7,7 +7,7 @@ import { priceText, rupees } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
 import { cardFromSlide, availableSizesOf, coverOf, fewLeftFor, isFreeSize } from "@/lib/quick-view";
 import { BAG_FULL, MAX_PIECES } from "@/lib/order-rules";
-import { addToBag, changeLine, emptyBag, freeSizeCard, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
+import { addToBag, changeLine, freeSizeCard, removeOrdered, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
 import { Photo } from "./Photo";
 import { useDeliveryRules, useQuickView, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
@@ -41,12 +41,15 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   const { bag: savedBag, likes, cards: savedCards } = useBag();
   // "Buy now" checks out one dress on its own; the bag stays as it is.
   const buyNow = useBuyNow();
-  const bag = buyNow ? [buyNow.line] : savedBag;
+  const [step, setStep] = useState<"bag" | "details">("bag");
+  // The lines as they were when the shopper pressed "Order these": the form shows, totals and sends exactly these,
+  // even if another tab changes the bag meanwhile (what it adds stays in the bag for later).
+  const [checkout, setCheckout] = useState<BagLine[] | null>(null);
+  const bag = buyNow ? [buyNow.line] : step === "details" && checkout ? checkout : savedBag;
   const cards = buyNow ? { ...savedCards, [buyNow.card.id]: buyNow.card } : savedCards;
   const catalog = useShopCatalog();
   const rules = useDeliveryRules();
   const openQuickView = useQuickView();
-  const [step, setStep] = useState<"bag" | "details">("bag");
   const [error, setError] = useState("");
   const [unsizedId, setUnsizedId] = useState<number | null>(null);
   const [pickingUpsell, setPickingUpsell] = useState<string | null>(null);
@@ -161,6 +164,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
     }
     setError("");
     setUnsizedId(null);
+    setCheckout(lines.map(({ line }) => line));
     setStep("details");
   }
 
@@ -176,8 +180,8 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
         if (!result.ok) return setError(result.error);
         setPlaced(result);
         forgetCheckoutKey();
-        // A Buy now leaves the bag alone.
-        if (!buyNow) emptyBag();
+        // Only what was ordered leaves the bag (a Buy now leaves it alone); a dress added in another tab stays.
+        if (!buyNow) removeOrdered(items);
       } catch {
         setError("No connection. Check your internet and try again.");
       }

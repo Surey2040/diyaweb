@@ -117,13 +117,28 @@ export function changeLine(line: BagLine, change: Partial<BagLine> | null) {
   update({ ...s, bag });
 }
 
-export const emptyBag = () => update({ ...current(), bag: [] });
+/**
+ * After an order is saved: takes out only what was ordered (those sizes, that many pieces). Whatever was added
+ * meanwhile, say in another tab, stays in the bag.
+ */
+export function removeOrdered(ordered: BagLine[]) {
+  const s = current();
+  const bag = s.bag.flatMap((l) => {
+    const sent = ordered.filter((o) => same(o, l)).reduce((sum, o) => sum + o.qty, 0);
+    return l.qty - sent > 0 ? [{ ...l, qty: l.qty - sent }] : [];
+  });
+  update({ ...s, bag });
+}
+
+/** Numbers each refresh: an answer that comes back after a newer refresh started is old and is left out. */
+let refreshRun = 0;
 
 /**
  * Gets today's prices and stock, in chunks (see src/lib/card-refresh.ts). Only dresses the server says are
  * deleted leave the bag and likes; ids it was not asked about, or a chunk that failed (offline), stay.
  */
 export async function refreshCards() {
+  const run = ++refreshRun;
   const before = current();
   const all = [...new Set([...before.likes, ...before.bag.map((l) => l.id)])];
   if (!all.length) return;
@@ -133,6 +148,8 @@ export async function refreshCards() {
     const response = await fetch(`/api/products?ids=${chunk.join(",")}`);
     return response.ok ? ((await response.json()) as ProductCard[]) : null;
   });
+  // Two refreshes at once (the bag opened twice quickly): only the newest one's prices and stock are kept.
+  if (run !== refreshRun) return;
   const s = current();
   const next = dropGone(s, checked, cards);
   // Say which dresses left the bag, so a shorter bag is never a mystery.
