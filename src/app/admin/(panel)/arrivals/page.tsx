@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PickMenu } from "@/components/PickMenu";
 import Link from "next/link";
 import { Photo } from "@/components/Photo";
 import { priceText } from "@/lib/format";
@@ -57,10 +58,12 @@ export default async function ArrivalsPage() {
           <h2 className="sub">Add a dress</h2>
           <form action={setArrival} className="row add-arrival">
             <input type="hidden" name="on" value="yes" />
-            <select name="id" aria-label="Dress to add" required defaultValue="">
-              <option value="" disabled>Choose a dress</option>
-              {others.map((p) => <option key={p.id} value={p.id}>{p.name}{p.hidden ? " (hidden)" : ""}</option>)}
-            </select>
+            <PickMenu
+              label="Dress to add"
+              name="id"
+              defaultValue=""
+              options={[{ value: "", label: "Choose a dress" }, ...others.map((p) => ({ value: String(p.id), label: `${p.name}${p.hidden ? " (hidden)" : ""}` }))]}
+            />
             <button className="btn">Add to the top</button>
           </form>
         </>

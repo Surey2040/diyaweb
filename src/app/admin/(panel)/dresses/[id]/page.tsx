@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PickMenu } from "@/components/PickMenu";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { CollectionFields } from "@/components/admin/CollectionFields";
@@ -37,12 +38,18 @@ export default async function DressFormPage({ params, searchParams }: {
       <ActionForm action={saveProduct} button={p ? "Save" : "Add dress"}>
         <input type="hidden" name="id" value={p?.id ?? ""} />
         <PhotoSlots initial={slots} />
-        <label>Photo style
-          <select name="photoStyle" defaultValue={p?.fullPhotos ? "full" : "studio"}>
-            <option value="studio">Studio photos on a plain white background</option>
-            <option value="full">Full photos that fill the card</option>
-          </select>
-        </label>
+        <div className="pick-field">
+          <span aria-hidden="true">Photo style</span>
+          <PickMenu
+            label="Photo style"
+            name="photoStyle"
+            defaultValue={p?.fullPhotos ? "full" : "studio"}
+            options={[
+              { value: "studio", label: "Studio photos on a plain white background" },
+              { value: "full", label: "Full photos that fill the card" },
+            ]}
+          />
+        </div>
 
         <h2 className="sub">The dress</h2>
         <label>Name<input name="name" required maxLength={100} defaultValue={p?.name} placeholder="Indigo Geometric" /></label>

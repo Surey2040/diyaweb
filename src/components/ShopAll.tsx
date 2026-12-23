@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { rupees } from "@/lib/format";
 import { filterShop, NO_FILTER, priceSteps, shopQueryString, sizeOptions, SORTS, type ShopQuery, type ShopSort } from "@/lib/shop-filter";
 import { ColCard } from "./CollectionBrowser";
+import { PickMenu } from "./PickMenu";
 import { useShopCatalog } from "./ShopFrame";
 
 /**
@@ -49,22 +50,20 @@ export function ShopAll({ ranked, collections, initial }: {
         ))}
       </div>
 
-      {/* The options name themselves ("Any size", "Size M"), so the labels are for screen readers only: the list starts higher on a phone. */}
+      {/* The options name themselves ("Any size", "Size M"), so the labels are for screen readers only. */}
       <div className="shop-tools">
-        <label className="shop-pick">
-          <span className="sr-only">Size</span>
-          <select value={q.size} onChange={(e) => change({ size: e.target.value })}>
-            <option value="">Any size</option>
-            {sizes.map((s) => <option key={s} value={s}>Size {s}</option>)}
-          </select>
-        </label>
-        <label className="shop-pick">
-          <span className="sr-only">Price</span>
-          <select value={q.max || ""} onChange={(e) => change({ max: Number(e.target.value) || 0 })}>
-            <option value="">Any price</option>
-            {steps.map((s) => <option key={s} value={s}>Up to {rupees(s)}</option>)}
-          </select>
-        </label>
+        <PickMenu
+          label="Size"
+          value={q.size}
+          options={[{ value: "", label: "Any size" }, ...sizes.map((s) => ({ value: s, label: `Size ${s}` }))]}
+          onChange={(v) => change({ size: v })}
+        />
+        <PickMenu
+          label="Price"
+          value={q.max ? String(q.max) : ""}
+          options={[{ value: "", label: "Any price" }, ...steps.map((s) => ({ value: String(s), label: `Up to ${rupees(s)}` }))]}
+          onChange={(v) => change({ max: Number(v) || 0 })}
+        />
       </div>
 
       <div className="col-meta shop-meta">
@@ -72,14 +71,15 @@ export function ShopAll({ ranked, collections, initial }: {
           {shown.length} {shown.length === 1 ? "piece" : "pieces"}
           {filtered ? <> · <button type="button" className="shop-clear" onClick={() => change({ ...NO_FILTER, sort: q.sort })}>Clear filters</button></> : null}
         </span>
-        <label className="shop-sort">
-          <span className="sr-only">Sort by</span>
-          <select value={q.sort} onChange={(e) => change({ sort: e.target.value as ShopSort })}>
-            {Object.entries(SORTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
+        <PickMenu
+          label="Sort by"
+          variant="plain"
+          align="end"
+          value={q.sort}
+          options={Object.entries(SORTS).map(([value, label]) => ({ value, label }))}
+          onChange={(v) => change({ sort: v as ShopSort })}
+        />
       </div>
-
       {shown.length > 0 ? (
         <div className="grid wide">{shown.map((item) => <ColCard key={item.key} item={item} />)}</div>
       ) : (

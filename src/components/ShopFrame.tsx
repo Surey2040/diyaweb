@@ -2,13 +2,16 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { createContext, startTransition, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, startTransition, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { DeliveryRules } from "@/lib/pricing";
 import { hasFullDetails } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { endBuyNow, refreshCards, useBag, useBuyNow } from "./bag-store";
 import { BagNotice } from "./BagNotice";
-import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, MessageIcon, SearchIcon } from "./icons";
+import {
+  BagIcon, ChevronRightIcon, GridIcon, HeartIcon, HomeIcon, InstagramIcon, LayersIcon, MenuIcon, MessageIcon, SearchIcon,
+  SparkleIcon, StarIcon, TruckIcon,
+} from "./icons";
 import { Panel } from "./Panel";
 
 // The panels and the quick view are not on screen when a page opens, so their code is left out of the
@@ -26,6 +29,15 @@ const QuickViewSheet = dynamic(() => loadQuickView().then((m) => m.QuickViewShee
 const warm = (load: () => Promise<unknown>) => ({ onPointerEnter: () => void load(), onTouchStart: () => void load(), onFocus: () => void load() });
 
 type PanelName = "menu" | "likes" | "bag" | "search" | null;
+/** The menu's icon for each link. */
+const MENU_ICONS: Record<string, ReactNode> = {
+  "/shop": <GridIcon />,
+  "/#arrivals": <SparkleIcon />,
+  "/collections": <LayersIcon />,
+  "/#reviews": <StarIcon />,
+  "/#instagram": <InstagramIcon />,
+  "/help": <TruckIcon />,
+};
 const OpenPanel = createContext<(name: PanelName) => void>(() => {});
 const ShopWhatsapp = createContext<string>("");
 const OpenQuickView = createContext<(slide: ArrivalSlide) => void>(() => {});
@@ -194,10 +206,25 @@ export function ShopFrame({
           </nav>
 
           <Panel title="Menu" left open={panel === "menu"} onClose={close}>
+            {/* Each link slides in a beat after the one above (--i), every time the menu opens. */}
             <div className="menu-links">
-              {links.map((l) => <Link key={l.href} href={l.href} onClick={close}>{l.label}</Link>)}
+              {links.map((l, i) => (
+                <Link key={l.href} href={l.href} onClick={close} style={{ "--i": i } as CSSProperties}>
+                  <span className="menu-ico" aria-hidden="true">{MENU_ICONS[l.href] ?? <SparkleIcon />}</span>
+                  <span className="menu-label">{l.label}</span>
+                  <span className="menu-go" aria-hidden="true"><ChevronRightIcon /></span>
+                </Link>
+              ))}
             </div>
-            {chatUrl && <a className="btn full" href={chatUrl} target="_blank" rel="noopener">Chat on WhatsApp</a>}
+            {chatUrl && (
+              <a className="btn full menu-chat" href={chatUrl} target="_blank" rel="noopener" style={{ "--i": links.length } as CSSProperties}>
+                <MessageIcon /> Chat on WhatsApp
+              </a>
+            )}
+            <p className="menu-note" style={{ "--i": links.length + 1 } as CSSProperties}>
+              <span className="menu-note-lotus" aria-hidden="true" />
+              Order in a few taps. You pay only after we confirm.
+            </p>
           </Panel>
           <Panel title="Search" open={panel === "search"} onClose={close}>{panel === "search" && <SearchPanel />}</Panel>
           <Panel title="Your likes" open={panel === "likes"} onClose={close}><LikesPanel /></Panel>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PickMenu } from "../PickMenu";
 
 type Group = { id: number; name: string; subs: { slug: string; name: string }[] };
 
@@ -11,12 +12,16 @@ export function CollectionFields({ groups, collectionId, subcategories }: { grou
 
   return (
     <>
-      <label>Collection
-        <select name="collectionId" value={picked} onChange={(e) => setPicked(e.target.value)}>
-          <option value="">None</option>
-          {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-        </select>
-      </label>
+      <div className="pick-field">
+        <span aria-hidden="true">Collection</span>
+        <PickMenu
+          label="Collection"
+          name="collectionId"
+          value={picked}
+          options={[{ value: "", label: "None" }, ...groups.map((g) => ({ value: String(g.id), label: g.name }))]}
+          onChange={setPicked}
+        />
+      </div>
       {group && group.subs.length > 0 && (
         <fieldset key={group.id}>
           <legend>Type inside {group.name}</legend>

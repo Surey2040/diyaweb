@@ -7,8 +7,8 @@ import { HomeShopGrid } from "@/components/HomeShopGrid";
 import { HERO_SLIDES } from "@/lib/hero-slides";
 import { InstagramSection } from "@/components/InstagramSection";
 import { getInstagramFeed } from "@/lib/instagram";
-import { photoUrl, whatsappUrl } from "@/lib/format";
-import { helpFaq, orderSteps } from "@/lib/help-content";
+import { photoUrl } from "@/lib/format";
+import { orderSteps } from "@/lib/help-content";
 import { deliveryRuleText } from "@/lib/pricing";
 import { getArrivals, getCollections, getGallery, getHomeGrid, getReviews, getSettings } from "@/lib/queries";
 
@@ -45,10 +45,9 @@ export default async function HomePage() {
     getCollections(), getReviews(), getArrivals(), getHomeGrid(),
   ]);
   const igFeed = await getInstagramFeed(instagram, shop.instagram);
-  const chat = shop.whatsapp ? whatsappUrl(shop.whatsapp, "Hi Diya Closet! I have a question.") : null;
 
   // After the hero: what can be bought first (new arrivals, collections, the shop grid), then how ordering
-  // works, real reviews, Instagram, and the questions just above the footer's contact.
+  // works, real reviews and Instagram; the footer holds the contact.
   return (
     <>
       <HeroSlider
@@ -131,24 +130,6 @@ export default async function HomePage() {
 
         <InstagramSection handle={shop.instagram} posts={igFeed.posts} isLive={igFeed.isLive} profile={igFeed.profile} />
 
-        <section className="home-faq wrap" id="faq">
-          <header className="sec-head">
-            <p className="eyebrow">Questions</p>
-            <h2 className="title">Good to <em>know.</em></h2>
-          </header>
-          <div className="help-faq">
-            {helpFaq(shop).map((f) => (
-              <details key={f.q}>
-                <summary>{f.q}</summary>
-                <p>{f.a}</p>
-              </details>
-            ))}
-          </div>
-          <div className="home-faq-more">
-            <Link className="text-link" href="/help">All help</Link>
-            {chat && <a className="text-link" href={chat} target="_blank" rel="noopener">Ask us on WhatsApp</a>}
-          </div>
-        </section>
       </main>
     </>
   );
