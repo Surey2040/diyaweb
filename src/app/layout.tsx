@@ -5,10 +5,6 @@ import "@fontsource-variable/fraunces/opsz.css";
 import "@fontsource-variable/fraunces/opsz-italic.css";
 import "@fontsource-variable/plus-jakarta-sans/wght.css";
 import "@fontsource-variable/plus-jakarta-sans/wght-italic.css";
-// Bodoni Moda and Caveat: the poster serif and hand-written script on the phone landing's ad cards.
-import "@fontsource-variable/bodoni-moda/opsz.css";
-import "@fontsource-variable/bodoni-moda/opsz-italic.css";
-import "@fontsource-variable/caveat/wght.css";
 import "./globals.css";
 import { DEFAULT_OG_IMAGE, ogBase, SITE } from "@/lib/site";
 

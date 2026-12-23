@@ -4,26 +4,15 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { DIYA_WORDMARK_HEIGHT, DIYA_WORDMARK_PATH, DIYA_WORDMARK_WIDTH } from "@/lib/diya-wordmark";
 import { HERO_ART_PAD } from "@/lib/hero-art-pad";
 
+/** One hero picture: only what the hero draws (a call-to-action line can be added when the home page is redone). */
 export type HeroSlide = {
-  /** Big words: `title` upright, `accent` in italic. */
-  title: string;
-  accent: string;
-  /** Dress name and one line about it. */
+  /** The dress's name, for the picture's alt text. */
   name: string;
-  line: string;
   /** Cut-out of the model (transparent background). */
   model: string;
   /** `model` baked with the wall's light and her fade (src/lib/hero-art.ts), and her shadow on the wall. */
   lit: string;
   shadow: string;
-  /** Close-up of the fabric. */
-  fabric: string;
-  /** Collection link. */
-  href: string;
-  /** Soft glow colour. */
-  glow: string;
-  /** Optional base colour. */
-  tone?: string;
   /** Horizontal optical nudge in the 1440px hero stage. */
   offsetX?: number;
 };
