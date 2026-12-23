@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { DIYA_WORDMARK_HEIGHT, DIYA_WORDMARK_PATH, DIYA_WORDMARK_WIDTH } from "@/lib/diya-wordmark";
+import { HERO_ART_PAD } from "@/lib/hero-art-pad";
 
 export type HeroSlide = {
   /** Big words: `title` upright, `accent` in italic. */
@@ -12,6 +13,9 @@ export type HeroSlide = {
   line: string;
   /** Cut-out of the model (transparent background). */
   model: string;
+  /** `model` baked with the wall's light and her fade (src/lib/hero-art.ts), and her shadow on the wall. */
+  lit: string;
+  shadow: string;
   /** Close-up of the fabric. */
   fabric: string;
   /** Collection link. */
@@ -133,7 +137,13 @@ export function HeroSlider({ slides, background }: { slides: HeroSlide[]; backgr
       </picture>
       <span className="diya-bg-wash" aria-hidden="true" />
 
-      {/* Wide stage for laptops, tall one for phones; CSS shows one. Both use the same images. */}
+      {/* The wordmark's outline (~29 KB) is written once here; every layer below points at it with <use>. */}
+      <svg className="diya-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs><path id={WORDMARK_ID} fillRule="evenodd" d={DIYA_WORDMARK_PATH} /></defs>
+      </svg>
+
+      {/* Wide stage for laptops, tall one for phones; CSS shows one (the hidden one is never painted).
+          The shape of each is in its viewBox, which CSS cannot change, so each keeps a small shell. */}
       <Stage layout={WIDE} slides={slides} at={at} />
       <Stage layout={TALL} slides={slides} at={at} />
 
@@ -203,10 +213,13 @@ const TALL: Layout = {
   outline: { halo: 30, line: 17, text: 11 },
 };
 
+const WORDMARK_ID = "diya-wordmark";
+
 /**
  * One stage, 3 layers, each its own <svg> so the moving ones animate as whole elements:
  * solid plum "Diya CLOSET" behind (flies up on scroll), the model, then a dark outline of the
  * wordmark that shows only over the model (masked by her silhouette, fades on scroll).
+ * Her light, shadow and fade are baked into her pictures, so no SVG filter runs on the phone.
  */
 function Stage({ layout: L, slides, at }: { layout: Layout; slides: HeroSlide[]; at: number }) {
   const scale = L.logo.width / DIYA_WORDMARK_WIDTH;
@@ -214,8 +227,17 @@ function Stage({ layout: L, slides, at }: { layout: Layout; slides: HeroSlide[];
   const modelX = (s: HeroSlide) => L.model.x + (L.name === "wide" ? s.offsetX ?? 0 : 0);
   const id = (part: string) => `diya-${L.name}-${part}`;
   const box = { viewBox: `0 0 ${L.width} ${L.height}`, preserveAspectRatio: L.fit, "aria-hidden": true as const };
-  const model = (s: HeroSlide, extra: Record<string, string>) => (
-    <image href={s.model} x={modelX(s)} y={L.model.y} width={L.model.width} height={L.model.height} preserveAspectRatio="xMidYMin meet" {...extra} />
+  // The baked pictures carry extra room round the photo, so their box grows by the same share: she lands
+  // exactly where the plain photo did.
+  const art = (s: HeroSlide, href: string) => (
+    <image
+      href={href}
+      x={+(modelX(s) - L.model.width * HERO_ART_PAD.x).toFixed(2)}
+      y={+(L.model.y - L.model.height * HERO_ART_PAD.y).toFixed(2)}
+      width={+(L.model.width * (1 + 2 * HERO_ART_PAD.x)).toFixed(2)}
+      height={+(L.model.height * (1 + 2 * HERO_ART_PAD.y)).toFixed(2)}
+      preserveAspectRatio="xMidYMin meet"
+    />
   );
   // How far the wordmark rises when fully docked (share of the stage height), and the point it shrinks to.
   const shift = L.name === "wide" ? 215 / 620 : 240 / 640;
@@ -227,7 +249,7 @@ function Stage({ layout: L, slides, at }: { layout: Layout; slides: HeroSlide[];
       <svg {...box} className="diya-fly" data-shift={shift.toFixed(3)} style={{ transformOrigin: origin }}>
         <g className="diya-intro-logo">
         <g transform={logoTransform}>
-          <path fill="#4b315c" fillRule="evenodd" d={DIYA_WORDMARK_PATH} />
+          <use href={`#${WORDMARK_ID}`} fill="#4b315c" />
           <text x="3670" y="1555" textAnchor="end" fill="#4b315c" fontFamily="var(--sans)" fontWeight={700} fontSize={144} letterSpacing={46}>
             CLOSET
           </text>
@@ -235,50 +257,12 @@ function Stage({ layout: L, slides, at }: { layout: Layout; slides: HeroSlide[];
         </g>
       </svg>
 
-      {/* Layer 2: the model, fading out at her feet */}
+      {/* Layer 2: her shadow on the wall, then her (both baked, already fading out at her feet) */}
       <svg {...box} className="diya-models diya-intro-model">
-        <defs>
-          <linearGradient id={id("bottom-fade")} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="72%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="96%" stopColor="#ffffff" stopOpacity="0" />
-          </linearGradient>
-          {/* Wider than her photo, so her shadow on the wall is never cut off at the sides. */}
-          <mask id={id("model-fade")} maskUnits="objectBoundingBox" x="-0.5" y="-0.1" width="2" height="1.2" maskContentUnits="objectBoundingBox">
-            <rect x="-0.5" y="0" width="2" height="1" fill={`url(#${id("bottom-fade")})`} />
-          </mask>
-          {/* Her shadow on the wall: light comes from the upper left, like the flowers' shadows. */}
-          <filter id={id("wall-shadow")} filterUnits="userSpaceOnUse" x={-100} y={-50} width={L.width + 200} height={L.height + 150} colorInterpolationFilters="sRGB">
-            <feColorMatrix type="matrix" values="0 0 0 0 0.24  0 0 0 0 0.12  0 0 0 0 0.32  0 0 0 0.42 0" />
-            <feGaussianBlur stdDeviation={L.name === "wide" ? 9 : 5} />
-            <feOffset dx={L.name === "wide" ? 26 : 12} dy={L.name === "wide" ? 12 : 6} />
-          </filter>
-          {/* Shot in the same light: a touch of the wall's lilac in her shadows, softer contrast, and a
-              faint glow of the wall around her edges. */}
-          <filter id={id("in-light")} filterUnits="userSpaceOnUse" x={-100} y={-50} width={L.width + 200} height={L.height + 150} colorInterpolationFilters="sRGB">
-            <feColorMatrix in="SourceGraphic" type="saturate" values="0.9" result="calm" />
-            <feComponentTransfer in="calm" result="graded">
-              <feFuncR type="linear" slope="0.9" intercept="0.06" />
-              <feFuncG type="linear" slope="0.88" intercept="0.05" />
-              <feFuncB type="linear" slope="0.88" intercept="0.09" />
-            </feComponentTransfer>
-            <feMorphology in="SourceAlpha" operator="erode" radius="2" result="inner" />
-            <feComposite in="SourceAlpha" in2="inner" operator="out" result="rim" />
-            <feGaussianBlur in="rim" stdDeviation="1.5" result="rimSoft" />
-            <feFlood floodColor="#f3e8f7" floodOpacity="0.55" />
-            <feComposite in2="rimSoft" operator="in" result="wrap" />
-            <feComposite in="wrap" in2="SourceAlpha" operator="in" result="wrapIn" />
-            <feMerge>
-              <feMergeNode in="graded" />
-              <feMergeNode in="wrapIn" />
-            </feMerge>
-          </filter>
-        </defs>
         {slides.map((s, i) => (
           <g key={s.model} className={`diya-layer${i === at ? " is-active" : ""}`}>
-            {/* Filters sit on groups, not on the <image>: Safari cuts a filtered image off at its own box. */}
-            <g mask={`url(#${id("model-fade")})`}><g filter={`url(#${id("wall-shadow")})`}>{model(s, {})}</g></g>
-            <g mask={`url(#${id("model-fade")})`}><g filter={`url(#${id("in-light")})`}>{model(s, {})}</g></g>
+            {art(s, s.shadow)}
+            {art(s, s.lit)}
           </g>
         ))}
       </svg>
@@ -288,7 +272,7 @@ function Stage({ layout: L, slides, at }: { layout: Layout; slides: HeroSlide[];
         <defs>
           {slides.map((s, i) => (
             <mask key={`m-${s.model}`} id={id(`portrait-mask-${i}`)} maskUnits="userSpaceOnUse" x={-200} y={0} width={L.width + 400} height={L.height + 200} style={{ maskType: "alpha" }}>
-              {model(s, {})}
+              {art(s, s.lit)}
             </mask>
           ))}
         </defs>
@@ -296,8 +280,8 @@ function Stage({ layout: L, slides, at }: { layout: Layout; slides: HeroSlide[];
         {slides.map((s, i) => (
           <g key={s.model} className={`diya-layer${i === at ? " is-active" : ""}`} mask={`url(#${id(`portrait-mask-${i}`)})`}>
             <g transform={logoTransform}>
-              <path fill="none" stroke="rgba(247,244,241,0.44)" strokeWidth={L.outline.halo} strokeLinejoin="round" strokeLinecap="round" d={DIYA_WORDMARK_PATH} />
-              <path fill="none" fillRule="evenodd" stroke="#180723" strokeWidth={L.outline.line} strokeLinejoin="round" strokeLinecap="round" d={DIYA_WORDMARK_PATH} />
+              <use href={`#${WORDMARK_ID}`} fill="none" stroke="rgba(247,244,241,0.44)" strokeWidth={L.outline.halo} strokeLinejoin="round" strokeLinecap="round" />
+              <use href={`#${WORDMARK_ID}`} fill="none" stroke="#180723" strokeWidth={L.outline.line} strokeLinejoin="round" strokeLinecap="round" />
               <text x="3670" y="1555" textAnchor="end" fill="none" stroke="#180723" strokeWidth={L.outline.text} strokeLinejoin="round" fontFamily="var(--sans)" fontWeight={700} fontSize={144} letterSpacing={46}>
                 CLOSET
               </text>

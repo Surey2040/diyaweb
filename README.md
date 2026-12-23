@@ -92,3 +92,5 @@ npm run build        online-ku ready-aa
 ```
 
 `src/db/schema.ts` maathina, `npm run db:generate` odunga. Online database-kum `npm run db:setup` marubadi odunga.
+
+`public/hero/`-la built-in model photo maathina, `npm run hero:art` odunga. Adhu photo-oda light and shadow-a `-lit.webp`, `-shadow.webp`-aa ready pannum. Admin-la upload panna model photo-ku idhu thevai illa, server thaane pannidum.

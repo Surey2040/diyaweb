@@ -10,6 +10,13 @@ import { products } from "@/db/schema";
 import { photoUrl, whatsappUrl } from "@/lib/format";
 import { getArrivals, getCards, getCollections, getGallery, getReviews, getSettings } from "@/lib/queries";
 
+/** The admin's landing model photo, baked by /img (src/lib/hero-art.ts). `v` changes if the baking ever does. */
+const heroArtUrls = (id: string) => ({
+  model: photoUrl(id, "full")!,
+  lit: `/img/${id}?s=lit&v=1`,
+  shadow: `/img/${id}?s=shadow&v=1`,
+});
+
 /** Collection covers until a photo is set for the collection in admin. */
 const COVERS: Record<string, string> = {
   "kurtis": "/arrivals/01-maroon-paisley.webp",
@@ -38,7 +45,7 @@ export default async function HomePage() {
   return (
     <>
       <HeroSlider
-        slides={shop.heroModel ? HERO_SLIDES.map((s) => ({ ...s, model: photoUrl(shop.heroModel, "full")!, offsetX: 0 })) : HERO_SLIDES}
+        slides={shop.heroModel ? HERO_SLIDES.map((s) => ({ ...s, ...heroArtUrls(shop.heroModel!), offsetX: 0 })) : HERO_SLIDES}
         background={photoUrl(shop.heroBackground, "full")}
       />
 

@@ -11,6 +11,9 @@ export const HERO_SLIDES: HeroSlide[] = [
     name: "Purple Woven Saree",
     line: "Handpicked lilac weave draped with a crisp ivory border.",
     model: "/hero/diya-purple-saree.webp?v=3",
+    // Baked from `model` by `npm run hero:art`: run it again after changing the photo.
+    lit: "/hero/diya-purple-saree-lit.webp",
+    shadow: "/hero/diya-purple-saree-shadow.webp",
     fabric: "/hero/diya-purple-saree.webp?v=3",
     href: "/#arrivals",
     glow: "#c9a3d6",
