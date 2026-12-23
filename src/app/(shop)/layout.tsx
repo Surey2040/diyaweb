@@ -48,6 +48,8 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
           <nav className="footer-links" aria-label="Footer">
             {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
           </nav>
+          {/* The shop owner's way in (asks for the username and password); kept out of the shoppers' nav bar. */}
+          <Link className="footer-owner" href="/admin" prefetch={false}>Shop owner login</Link>
         </div>
       </footer>
     </ShopFrame>

@@ -81,10 +81,11 @@ h1, h2 { font-weight: 400; }
 .nav .count { top: 5px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ffffff; color: var(--plum); font-size: 10px; line-height: 16px; box-shadow: 0 2px 6px -2px rgb(22 10 30 / .45); }
 .nav .bag-btn { transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
 .nav .bag-btn:active { transform: scale(.9); }
-.nav-login { color: #f4eef7; }
+.nav-wa { gap: 7px; text-decoration: none; }
+.nav-wa-label { display: none; font-size: 13.5px; font-weight: 600; letter-spacing: .01em; }
 .nav .d-only { display: none; }
 @media (min-width: 760px) { .nav .d-only { display: inline-flex; } .nav .m-only { display: none; } }
-/* Phones: Likes is in the bottom dock, so the login takes the heart's place beside the bag. */
+/* Phones: Likes is in the bottom dock, so WhatsApp takes the heart's place beside the bag. */
 @media (max-width: 759px) { .nav .nav-like { display: none; } }
 
 @media (max-width: 759px) {
@@ -1208,6 +1209,8 @@ main:has(> .arrivals) { overflow-x: clip; }
 .footer h2 { font-size: clamp(30px, 4.5vw, 52px); line-height: 1.05; letter-spacing: -0.02em; color: #f4eef7; }
 .contact-lines { font-size: 14px; line-height: 1.7; white-space: pre-line; color: #d8c9e0; }
 .footer-links { width: 100%; display: grid; grid-template-columns: 1fr 1fr; padding-top: 16px; border-top: 1px solid rgb(126 96 139 / .52); }
+/* The shop owner's login: quiet, at the very end, so shoppers do not take it for an account. */
+.footer-owner { display: inline-flex; align-items: center; min-height: 44px; color: rgb(244 238 247 / .6); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .footer-links a { display: flex; align-items: center; min-height: 44px; text-decoration: none; color: #ede4f2; }
 
 /* ========== SIDE PANELS (menu, likes, bag) ========== */
@@ -2142,7 +2145,14 @@ legend { padding: 0; font-weight: 500; }
   .nav { grid-template-columns: 1fr auto 1fr; grid-template-areas: "left logo right"; padding: 0 40px; }
   .nav-left { display: flex; }
   .nav-menu { display: inline-flex; }
-  .nav-links { display: none; }
+  /* The main links beside the menu button; the menu keeps the full list. */
+  .nav-links { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
+  .nav-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; color: #f4eef7; font-size: 14px; font-weight: 600; letter-spacing: .01em; text-decoration: none; }
+  .nav-links a:hover { background: rgb(255 255 255 / .1); }
+  .nav-links a:focus-visible { outline: 2px solid #f4eef7; outline-offset: -2px; }
+  /* WhatsApp says its name on wide screens. */
+  .nav .nav-wa { width: auto; padding: 0 14px; border-radius: 999px; background: rgb(255 255 255 / .1); }
+  .nav-wa-label { display: inline; }
   .nav-logo { justify-self: center; gap: 10px; }
   .nav-logo img { width: 108px; }
   .nav-logo .logo-spark { display: block; width: 8px; height: 8px; }
@@ -3043,9 +3053,9 @@ legend { padding: 0; font-weight: 500; }
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     z-index: 18;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     align-items: center;
-    width: min(calc(100vw - 28px), 344px);
+    width: min(calc(100vw - 24px), 380px);
     padding: 6px;
     border-radius: 999px;
     border: 1px solid rgb(221 209 228 / .24);

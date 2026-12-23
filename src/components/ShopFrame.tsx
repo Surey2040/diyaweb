@@ -9,7 +9,7 @@ import { hasFullDetails } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { endBuyNow, refreshCards, useBag, useBuyNow } from "./bag-store";
 import { BagNotice } from "./BagNotice";
-import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, SearchIcon, UserIcon } from "./icons";
+import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, MessageIcon, SearchIcon } from "./icons";
 import { Panel } from "./Panel";
 
 // The panels and the quick view are not on screen when a page opens, so their code is left out of the
@@ -76,6 +76,13 @@ export function ShopFrame({
   const { likes, bag } = useBag();
   const buyNow = useBuyNow();
   const pieces = bag.reduce((sum, l) => sum + l.qty, 0);
+  // The nav bar's short list, in the order a shopper looks: what's new, everything, by collection, then help.
+  const mainLinks = [
+    ...(links.some((l) => l.href === "/#arrivals") ? [{ href: "/#arrivals", label: "New" }] : []),
+    { href: "/shop", label: "Shop" },
+    { href: "/#collections", label: "Collections" },
+    { href: "/#contact", label: "Contact" },
+  ];
   const setPanel = (name: PanelName) => {
     // A Buy now checkout lasts while the bag panel is open.
     if (name !== "bag") endBuyNow();
@@ -134,22 +141,25 @@ export function ShopFrame({
         <OpenQuickView value={openQuickView}>
           <nav className={`nav${solid ? " is-solid" : ""}`} aria-label="Main">
             <div className="nav-left">
+              {/* The menu holds every link (reviews, Instagram…); wide screens also show the main ones beside it. */}
               <button type="button" className="icon-btn nav-menu" aria-label="Open menu" onClick={() => setPanel("menu")}><MenuIcon /></button>
               <button type="button" className="icon-btn nav-search m-only" aria-label="Search dresses" onClick={() => setPanel("search")} {...warm(loadSearch)}><SearchIcon /></button>
+              <div className="nav-links">
+                {mainLinks.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+              </div>
             </div>
             <Link className="nav-logo" href="/" aria-label="Diya Closet home">
               <span className="logo-spark" aria-hidden="true" />
               <img className="logo-img" src="/logo-lilac-sm.webp" alt="Diya Closet" width={108} height={48} />
               <span className="logo-spark" aria-hidden="true" />
             </Link>
-            <div className="nav-links">
-              {links.slice(0, 4).map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
-              <Link href="/#contact">Contact</Link>
-            </div>
             <div className="nav-right">
               <button type="button" className="icon-btn nav-search d-only" aria-label="Search dresses" onClick={() => setPanel("search")} {...warm(loadSearch)}><SearchIcon /></button>
-              {/* The shop owner's way in: the admin asks for the username and password first. */}
-              <Link className="icon-btn nav-login" href="/admin" aria-label="Shop owner login" prefetch={false}><UserIcon /></Link>
+              {chatUrl && (
+                <a className="icon-btn nav-wa" href={chatUrl} target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+                  <MessageIcon /><span className="nav-wa-label" aria-hidden="true">WhatsApp</span>
+                </a>
+              )}
               <button type="button" className="icon-btn nav-like" aria-label={`Open likes, ${likes.length} saved`} onClick={() => setPanel("likes")} {...warm(loadLikes)}>
                 <HeartIcon /><span className="count">{likes.length}</span>
               </button>
@@ -166,10 +176,14 @@ export function ShopFrame({
               <HomeIcon />
               <span>Home</span>
             </Link>
-            <Link className="m-dock-item" href="/#collections">
+            <Link className="m-dock-item" href="/shop">
               <GridIcon />
               <span>Shop</span>
             </Link>
+            <button type="button" className="m-dock-item" onClick={() => setPanel("search")} {...warm(loadSearch)}>
+              <SearchIcon />
+              <span>Search</span>
+            </button>
             <button type="button" className="m-dock-item" onClick={() => setPanel("likes")} aria-label={`Open likes, ${likes.length} saved`} {...warm(loadLikes)}>
               <span className="m-dock-ico">
                 <HeartIcon />
