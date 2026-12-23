@@ -33,6 +33,12 @@ export type OrderResult =
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1: easy to read out on the phone
 const newCode = () => `DC-${Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join("")}`;
 const GONE = "One dress in your bag is no longer sold. Remove it and try again.";
+/** Tries at a free order code before giving up (see placeOrder). */
+const CODE_TRIES = 5;
+/** The biggest whole number the database keeps in an integer column. */
+const INT_MAX = 2_147_483_647;
+const TOO_BIG = "This order is too big to place here. Message us on WhatsApp and we will take it there.";
+const NOT_SAVED = "We could not save your order just now. Try again in a moment, or message us on WhatsApp.";
 
 /** A stock check that failed while the order was being saved; its message goes to the shopper. */
 class Refused extends Error {}
@@ -61,7 +67,7 @@ export const ORDER_LIMITS = { perPhone: 5, perIp: 8, shop: 30 } as const;
  * Saves an order. Names and prices always come from the database, never from the browser.
  * `ip` is the shopper's address from a trusted source (src/lib/client-ip.ts), or null when unknown.
  */
-export async function placeOrder(db: Db, raw: unknown, ip: string | null = null): Promise<OrderResult> {
+export async function placeOrder(db: Db, raw: unknown, ip: string | null = null, makeCode: () => string = newCode): Promise<OrderResult> {
   const parsed = orderInput.safeParse(raw);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   const input = parsed.data;
@@ -134,9 +140,38 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null)
   // Same delivery rule as the bag, so the saved total and the WhatsApp message match what the shopper saw.
   const delivery = shop ? deliveryFor(subtotal, fullyPriced, shop) : 0;
   const total = subtotal + delivery;
-  const code = newCode();
+  // The database keeps totals as whole numbers up to INT_MAX. The pieces cap keeps real orders far below it;
+  // this is the last guard, with a shopper's message instead of a database error.
+  if (!Number.isSafeInteger(total) || total > INT_MAX || lines.some((l) => l.price * l.qty > INT_MAX)) {
+    return { ok: false, error: TOO_BIG };
+  }
 
-  try {
+  // Order codes are random. Two orders drawing the same code is rare, but then the database refuses the second:
+  // it simply tries again with a new code, a few times.
+  let code = "";
+  for (let attempt = 1; ; attempt++) {
+    code = makeCode();
+    try {
+      await saveOrder(code);
+      break;
+    } catch (e) {
+      if (e instanceof Refused) return { ok: false, error: e.message };
+      if (!isUniqueViolation(e)) throw e;
+      // The same checkout sent twice at once: the other request saved it first. Reply with that order.
+      if (input.requestKey) {
+        const saved = await savedForKey(db, input.requestKey, input.phone);
+        if (saved) return saved;
+      }
+      // Otherwise the code was taken.
+      if (attempt >= CODE_TRIES) return { ok: false, error: NOT_SAVED };
+    }
+  }
+
+  const message = orderMessage({ code, name: input.name, address: input.address, note: input.note, total, fullyPriced }, lines);
+  return { ok: true, code, whatsapp: shop?.whatsapp ? whatsappUrl(shop.whatsapp, message) : null };
+
+  /** Saves the order under this code in one transaction, keeping its pieces. Throws Refused when stock ran out. */
+  async function saveOrder(code: string) {
     await db.transaction(async (tx) => {
       // Keep the pieces now: lock the counted dresses' rows, check again what is left (another order may have
       // just taken some), and take this order's pieces off. Cancelling the order in admin puts them back.
@@ -166,18 +201,7 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null)
         .returning({ id: orders.id });
       await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
     });
-  } catch (e) {
-    if (e instanceof Refused) return { ok: false, error: e.message };
-    // The same checkout sent twice at once: the other request saved it first. Reply with that order.
-    if (input.requestKey && isUniqueViolation(e)) {
-      const saved = await savedForKey(db, input.requestKey, input.phone);
-      if (saved) return saved;
-    }
-    throw e;
   }
-
-  const message = orderMessage({ code, name: input.name, address: input.address, note: input.note, total, fullyPriced }, lines);
-  return { ok: true, code, whatsapp: shop?.whatsapp ? whatsappUrl(shop.whatsapp, message) : null };
 }
 
 type SavedOrder = { code: string; name: string; address: string; note: string; total: number; fullyPriced: boolean };

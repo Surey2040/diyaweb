@@ -72,6 +72,27 @@ describe("orders", () => {
     expect((await placeOrder(db, order({ phone: "9000000004", ...change }))).ok).toBe(false);
   });
 
+  it("tries a new order code when the drawn one is taken, and still saves the order", async () => {
+    await db.insert(orders).values({ code: "DC-TAKEN1", name: "Earlier", phone: "919000000030", total: 100, fullyPriced: true });
+    const codes = ["DC-TAKEN1", "DC-TAKEN1", "DC-FRESH1"];
+    const result = await placeOrder(db, order({ phone: "9000000031" }), null, () => codes.shift()!);
+    expect(result).toMatchObject({ ok: true, code: "DC-FRESH1" });
+    expect(await db.select().from(orders).where(eq(orders.phone, "919000000031"))).toHaveLength(1);
+  });
+
+  it("gives up kindly when every code it draws is taken: no order, no technical error", async () => {
+    const result = await placeOrder(db, order({ phone: "9000000032" }), null, () => "DC-TAKEN1");
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/could not save your order/) });
+    expect(await db.select().from(orders).where(eq(orders.phone, "919000000032"))).toHaveLength(0);
+  });
+
+  it("refuses a total too big for the database with a message, not a database error", async () => {
+    const [dress] = await db.insert(products).values({ name: "Gold thread lehenga", price: 2_000_000_000 }).returning();
+    expect(await placeOrder(db, order({ phone: "9000000033", items: [{ id: dress!.id, size: "", qty: 2 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/too big/) });
+    expect(await db.select().from(orders).where(eq(orders.phone, "919000000033"))).toHaveLength(0);
+  });
+
   it("refuses an order with a wrong phone number, saying how to write it", async () => {
     expect(await placeOrder(db, order({ phone: "91 987654321" }))).toEqual({ ok: false, error: PHONE_HELP });
     expect(await placeOrder(db, order({ phone: "1234567890" }))).toEqual({ ok: false, error: PHONE_HELP });
