@@ -31,6 +31,41 @@ function parse<T extends z.ZodType>(schema: T, form: FormData, extra: object = {
   return result.success ? { data: result.data } : { error: result.error.issues[0]?.message ?? "Check the form." };
 }
 
+/** Form values for an action with no message to show (buttons): null when they are not right, and nothing happens. */
+function input<T extends z.ZodType>(schema: T, form: FormData): z.output<T> | null {
+  const result = schema.safeParse(Object.fromEntries(form));
+  return result.success ? result.data : null;
+}
+
+/* What the owner reads when a form names something that is gone (deleted in another tab, or an old page). */
+const PHOTO_GONE = "A photo you picked is no longer there. Pick it again and save.";
+const COLLECTION_GONE = "This collection was deleted. Refresh the page and try again.";
+
+type Tx = Parameters<Parameters<Awaited<ReturnType<typeof getDb>>["transaction"]>[0]>[0];
+type Reader = Awaited<ReturnType<typeof getDb>> | Tx;
+
+/** True when every photo id is a stored photo. */
+async function photosExist(db: Reader, ids: (string | null | undefined)[]): Promise<boolean> {
+  const wanted = [...new Set(ids.filter((i): i is string => !!i && z.uuid().safeParse(i).success))];
+  if (!wanted.length) return true;
+  const found = await db.select({ id: images.id }).from(images).where(inArray(images.id, wanted));
+  return found.length === wanted.length;
+}
+
+/** True when the collection is there (no collection, null, is fine). */
+async function collectionExists(db: Reader, collectionId: number | null | "") {
+  if (!collectionId) return true;
+  return (await db.select({ id: collections.id }).from(collections).where(eq(collections.id, collectionId))).length > 0;
+}
+
+/** PostgreSQL's "the thing this points at is not there" error (a photo or collection deleted at that very moment). */
+function isMissingReference(e: unknown): boolean {
+  for (let err = e as { code?: string; cause?: unknown } | undefined, depth = 0; err && depth < 4; err = err.cause as typeof err, depth++) {
+    if (err.code === "23503") return true;
+  }
+  return false;
+}
+
 /* ---------- Login ---------- */
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
@@ -85,8 +120,9 @@ async function dropUnusedPhotos(ids: string[]) {
  */
 export async function setOrderStatus(form: FormData): Promise<{ error?: string }> {
   await requireAdmin();
-  const input = z.object({ id, status: z.enum(orderStatus.enumValues) }).parse(Object.fromEntries(form));
-  const result = await changeOrderStatus(await getDb(), input.id, input.status);
+  const asked = input(z.object({ id, status: z.enum(orderStatus.enumValues) }), form);
+  if (!asked) return { error: "Refresh the page and try again." };
+  const result = await changeOrderStatus(await getDb(), asked.id, asked.status);
   revalidatePath("/", "layout");
   return result.ok ? {} : { error: result.error };
 }
@@ -169,23 +205,35 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
     fullPhotos: form.get("photoStyle") === "full",
   };
 
-  const removed = await db.transaction(async (tx) => {
-    const [before] = productId ? await tx.select({ isNew: products.isNew }).from(products).where(eq(products.id, productId)) : [];
-    if (productId && !before) return null;
-    // A dress that just became a new arrival goes to the front of the carousel.
-    const front = isNew && !before?.isNew
-      ? { newPosition: ((await tx.select({ n: min(products.newPosition) }).from(products).where(eq(products.isNew, true)))[0]?.n ?? 1) - 1 }
-      : {};
-    const old = productId ? await tx.select().from(productPhotos).where(eq(productPhotos.productId, productId)) : [];
-    const [row] = productId
-      ? await tx.update(products).set({ ...values, ...front }).where(eq(products.id, productId)).returning({ id: products.id })
-      : await tx.insert(products).values({ ...values, ...front }).returning({ id: products.id });
-    if (!row) return null;
-    await tx.delete(productPhotos).where(eq(productPhotos.productId, row.id));
-    await tx.insert(productPhotos).values(slots.map((s) => ({ productId: row.id, imageId: s.imageId, position: s.position })));
-    return old.map((p) => p.imageId).filter((i) => !slots.some((s) => s.imageId === i));
-  });
-  if (!removed) return failed("This dress was deleted already.");
+  let removed: string[] | "dress gone" | "collection gone" | "photo gone";
+  try {
+    removed = await db.transaction(async (tx) => {
+      // The collection and photos picked may have been deleted since the form opened (another tab, an old page).
+      if (!(await collectionExists(tx, collectionId))) return "collection gone" as const;
+      if (!(await photosExist(tx, slots.map((s) => s.imageId)))) return "photo gone" as const;
+      const [before] = productId ? await tx.select({ isNew: products.isNew }).from(products).where(eq(products.id, productId)) : [];
+      if (productId && !before) return "dress gone" as const;
+      // A dress that just became a new arrival goes to the front of the carousel.
+      const front = isNew && !before?.isNew
+        ? { newPosition: ((await tx.select({ n: min(products.newPosition) }).from(products).where(eq(products.isNew, true)))[0]?.n ?? 1) - 1 }
+        : {};
+      const old = productId ? await tx.select().from(productPhotos).where(eq(productPhotos.productId, productId)) : [];
+      const [row] = productId
+        ? await tx.update(products).set({ ...values, ...front }).where(eq(products.id, productId)).returning({ id: products.id })
+        : await tx.insert(products).values({ ...values, ...front }).returning({ id: products.id });
+      if (!row) return "dress gone" as const;
+      await tx.delete(productPhotos).where(eq(productPhotos.productId, row.id));
+      await tx.insert(productPhotos).values(slots.map((s) => ({ productId: row.id, imageId: s.imageId, position: s.position })));
+      return old.map((p) => p.imageId).filter((i) => !slots.some((s) => s.imageId === i));
+    });
+  } catch (e) {
+    // Deleted in the very moment between the check and the save.
+    if (isMissingReference(e)) return failed("A collection or photo on this form was just deleted. Refresh the page and try again.");
+    throw e;
+  }
+  if (removed === "dress gone") return failed("This dress was deleted already.");
+  if (removed === "collection gone") return failed(COLLECTION_GONE);
+  if (removed === "photo gone") return failed(PHOTO_GONE);
   await dropUnusedPhotos(removed);
   revalidatePath("/", "layout");
   redirect("/admin/dresses");
@@ -203,7 +251,9 @@ function readStock(raw: FormDataEntryValue | null, sizes: string[]): SizeStock |
 
 export async function deleteProduct(form: FormData): Promise<void> {
   await requireAdmin();
-  const productId = id.parse(form.get("id"));
+  const asked = input(z.object({ id }), form);
+  if (!asked) return;
+  const productId = asked.id;
   const db = await getDb();
   const photos = await db.select().from(productPhotos).where(eq(productPhotos.productId, productId));
   await db.delete(products).where(eq(products.id, productId));
@@ -214,8 +264,9 @@ export async function deleteProduct(form: FormData): Promise<void> {
 
 export async function toggleStock(form: FormData): Promise<void> {
   await requireAdmin();
-  const input = z.object({ id, inStock: z.enum(["yes", "no"]) }).parse(Object.fromEntries(form));
-  await (await getDb()).update(products).set({ inStock: input.inStock === "yes" }).where(eq(products.id, input.id));
+  const asked = input(z.object({ id, inStock: z.enum(["yes", "no"]) }), form);
+  if (!asked) return;
+  await (await getDb()).update(products).set({ inStock: asked.inStock === "yes" }).where(eq(products.id, asked.id));
   revalidatePath("/", "layout");
 }
 
@@ -224,13 +275,14 @@ export async function toggleStock(form: FormData): Promise<void> {
 /** Up or down one place in the carousel. Positions are rewritten as 0, 1, 2… each time. */
 export async function moveArrival(form: FormData): Promise<void> {
   await requireAdmin();
-  const input = z.object({ id, dir: z.enum(["up", "down"]) }).parse(Object.fromEntries(form));
+  const asked = input(z.object({ id, dir: z.enum(["up", "down"]) }), form);
+  if (!asked) return;
   const db = await getDb();
   await db.transaction(async (tx) => {
     const list = await tx.select({ id: products.id }).from(products).where(eq(products.isNew, true))
       .orderBy(asc(products.newPosition), desc(products.createdAt), desc(products.id));
-    const at = list.findIndex((p) => p.id === input.id);
-    const to = input.dir === "up" ? at - 1 : at + 1;
+    const at = list.findIndex((p) => p.id === asked.id);
+    const to = asked.dir === "up" ? at - 1 : at + 1;
     if (at < 0 || to < 0 || to >= list.length) return;
     [list[at], list[to]] = [list[to]!, list[at]!];
     for (const [position, p] of list.entries()) await tx.update(products).set({ newPosition: position }).where(eq(products.id, p.id));
@@ -241,13 +293,14 @@ export async function moveArrival(form: FormData): Promise<void> {
 /** Puts a dress into the carousel (at the front) or takes it out. */
 export async function setArrival(form: FormData): Promise<void> {
   await requireAdmin();
-  const input = z.object({ id, on: z.enum(["yes", "no"]) }).parse(Object.fromEntries(form));
+  const asked = input(z.object({ id, on: z.enum(["yes", "no"]) }), form);
+  if (!asked) return;
   const db = await getDb();
-  if (input.on === "yes") {
+  if (asked.on === "yes") {
     const [first] = await db.select({ n: min(products.newPosition) }).from(products).where(eq(products.isNew, true));
-    await db.update(products).set({ isNew: true, newPosition: (first?.n ?? 1) - 1 }).where(eq(products.id, input.id));
+    await db.update(products).set({ isNew: true, newPosition: (first?.n ?? 1) - 1 }).where(eq(products.id, asked.id));
   } else {
-    await db.update(products).set({ isNew: false }).where(eq(products.id, input.id));
+    await db.update(products).set({ isNew: false }).where(eq(products.id, asked.id));
   }
   revalidatePath("/", "layout");
 }
@@ -288,17 +341,26 @@ export async function saveCollection(_: FormState, form: FormData): Promise<Form
   let slug = base;
   for (let n = 2; others.has(slug); n++) slug = `${base}-${n}`;
 
+  if (collectionId && !old) return failed(COLLECTION_GONE);
   const values = { name, slug, position, imageId: photo.data[0] ?? null, banner, bannerLine, ...offer };
-  if (collectionId) await db.update(collections).set(values).where(eq(collections.id, collectionId));
-  else await db.insert(collections).values(values);
+  if (!(await photosExist(db, [values.imageId, banner]))) return failed(PHOTO_GONE);
+  try {
+    if (collectionId) await db.update(collections).set(values).where(eq(collections.id, collectionId));
+    else await db.insert(collections).values(values);
+  } catch (e) {
+    if (isMissingReference(e)) return failed(PHOTO_GONE);
+    throw e;
+  }
   await dropUnusedPhotos([old?.imageId, old?.banner].filter((p): p is string => !!p && p !== values.imageId && p !== banner));
   return saved(collectionId ? "Saved." : `${name} added.`);
 }
 
 export async function deleteCollection(form: FormData): Promise<void> {
   await requireAdmin();
+  const asked = input(z.object({ id }), form);
+  if (!asked) return;
   const db = await getDb();
-  const collectionId = id.parse(form.get("id"));
+  const collectionId = asked.id;
   // Its varieties go with it, so their uploaded photos may be free to delete too.
   const varietyPhotos = (await db.select({ photo: subcategories.photo, banner: subcategories.banner }).from(subcategories).where(eq(subcategories.collectionId, collectionId)))
     .flatMap((v) => [v.photo, v.banner ?? ""]).filter(isPhotoId);
@@ -326,6 +388,7 @@ export async function saveVariety(_: FormState, form: FormData): Promise<FormSta
   const { id: varietyId, collectionId, name, position, banner, bannerLine } = result.data;
 
   const db = await getDb();
+  if (!(await collectionExists(db, collectionId))) return failed(COLLECTION_GONE);
   const siblings = await db.select().from(subcategories).where(eq(subcategories.collectionId, collectionId));
   const old = siblings.find((s) => s.id === varietyId);
   if (varietyId && !old) return failed("This variety was deleted already.");
@@ -334,26 +397,35 @@ export async function saveVariety(_: FormState, form: FormData): Promise<FormSta
   // One photo: a new upload, or the photo it already had (which may be a built-in file path).
   const [photo = ""] = form.getAll("photos").map(String);
   if (photo && !isPhotoId(photo) && photo !== old?.photo) return failed("Pick the photo again.");
+  if (!(await photosExist(db, [photo, banner]))) return failed(PHOTO_GONE);
 
-  if (old) {
-    // The slug stays, so dresses keep this variety after a rename.
-    await db.update(subcategories).set({ name, position, photo, banner, bannerLine }).where(eq(subcategories.id, old.id));
-    await dropUnusedPhotos([old.photo, old.banner ?? ""].filter((p) => isPhotoId(p) && p !== photo && p !== banner));
-  } else {
-    if (siblings.length >= 20) return failed("20 varieties is the most for one collection.");
-    const taken = new Set(siblings.map((s) => s.slug));
-    const base = slugify(name);
-    let slug = base;
-    for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
-    await db.insert(subcategories).values({ collectionId, name, slug, photo, position, banner, bannerLine });
+  try {
+    if (old) {
+      // The slug stays, so dresses keep this variety after a rename.
+      await db.update(subcategories).set({ name, position, photo, banner, bannerLine }).where(eq(subcategories.id, old.id));
+      await dropUnusedPhotos([old.photo, old.banner ?? ""].filter((p) => isPhotoId(p) && p !== photo && p !== banner));
+    } else {
+      if (siblings.length >= 20) return failed("20 varieties is the most for one collection.");
+      const taken = new Set(siblings.map((s) => s.slug));
+      const base = slugify(name);
+      let slug = base;
+      for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+      await db.insert(subcategories).values({ collectionId, name, slug, photo, position, banner, bannerLine });
+    }
+  } catch (e) {
+    // The collection was deleted in the very moment between the check and the save.
+    if (isMissingReference(e)) return failed(COLLECTION_GONE);
+    throw e;
   }
   return saved(old ? "Saved." : `${name} added.`);
 }
 
 export async function deleteVariety(form: FormData): Promise<void> {
   await requireAdmin();
+  const asked = input(z.object({ id }), form);
+  if (!asked) return;
   const db = await getDb();
-  const [old] = await db.delete(subcategories).where(eq(subcategories.id, id.parse(form.get("id")))).returning();
+  const [old] = await db.delete(subcategories).where(eq(subcategories.id, asked.id)).returning();
   if (!old) return;
   // Dresses in this collection forget the variety.
   await db.update(products).set({ subcategories: sql`array_remove(${products.subcategories}, ${old.slug})` })
@@ -366,16 +438,26 @@ export async function deleteVariety(form: FormData): Promise<void> {
 
 export async function saveGallery(_: FormState, form: FormData): Promise<FormState> {
   await requireAdmin();
-  const place = z.literal("instagram").parse(form.get("place"));
+  const where = z.literal("instagram").safeParse(form.get("place"));
+  if (!where.success) return failed("Refresh the page and try again.");
+  const place = where.data;
   const photos = photoIds.safeParse(form.getAll("photos"));
   if (!photos.success) return failed("12 photos is the most.");
 
   const db = await getDb();
   const old = await db.select().from(gallery).where(eq(gallery.place, place));
-  await db.transaction(async (tx) => {
-    await tx.delete(gallery).where(eq(gallery.place, place));
-    if (photos.data.length) await tx.insert(gallery).values(photos.data.map((imageId, position) => ({ place, imageId, position })));
-  });
+  try {
+    const ok = await db.transaction(async (tx) => {
+      if (!(await photosExist(tx, photos.data))) return false;
+      await tx.delete(gallery).where(eq(gallery.place, place));
+      if (photos.data.length) await tx.insert(gallery).values(photos.data.map((imageId, position) => ({ place, imageId, position })));
+      return true;
+    });
+    if (!ok) return failed(PHOTO_GONE);
+  } catch (e) {
+    if (isMissingReference(e)) return failed(PHOTO_GONE);
+    throw e;
+  }
   await dropUnusedPhotos(old.map((g) => g.imageId).filter((i) => !photos.data.includes(i)));
   return saved();
 }
@@ -395,7 +477,9 @@ export async function addReview(_: FormState, form: FormData): Promise<FormState
 
 export async function deleteReview(form: FormData): Promise<void> {
   await requireAdmin();
-  await (await getDb()).delete(reviews).where(eq(reviews.id, id.parse(form.get("id"))));
+  const asked = input(z.object({ id }), form);
+  if (!asked) return;
+  await (await getDb()).delete(reviews).where(eq(reviews.id, asked.id));
   revalidatePath("/", "layout");
 }
 
@@ -430,6 +514,8 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
   if ("error" in result) return failed(result.error);
   const db = await getDb();
   const [old] = await db.select({ heroBackground: settings.heroBackground, heroModel: settings.heroModel }).from(settings);
+  if (!old) return failed("The shop details are missing from the database. Run: npm run db:setup");
+  if (!(await photosExist(db, [result.data.heroBackground, result.data.heroModel]))) return failed(PHOTO_GONE);
   await db.update(settings).set(result.data).where(eq(settings.id, 1));
   await dropUnusedPhotos([old?.heroBackground, old?.heroModel].filter((p): p is string => !!p && p !== result.data.heroBackground && p !== result.data.heroModel));
   return saved();
