@@ -8,7 +8,7 @@ import { getDb } from "@/db/client";
 import { collections, gallery, images, orderStatus, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
 import { cleanPhone, slugify } from "@/lib/format";
 import { changeOrderStatus } from "@/lib/order-status";
-import { storePhoto } from "@/lib/photos";
+import { cleanUpNowAndThen, NotAPhoto, oneAtATime, storePhoto, takeUploadSlot } from "@/lib/photos";
 import { type SizeStock, stockState } from "@/lib/stock";
 import { endSession, requireAdmin, tryLogin } from "@/lib/session";
 
@@ -85,10 +85,16 @@ export async function uploadPhoto(form: FormData): Promise<{ id: string } | { er
   await requireAdmin();
   const file = form.get("photo");
   if (!(file instanceof File) || file.size === 0) return { error: "Pick a photo." };
+  if (!takeUploadSlot()) return { error: "That is a lot of photos at once. Wait a few minutes and try again." };
+  const db = await getDb();
   try {
-    return { id: await storePhoto(await getDb(), new Uint8Array(await file.arrayBuffer())) };
-  } catch {
-    return { error: "This file could not be read as a photo. Use JPG, PNG or WebP." };
+    // One at a time: a big photo takes real work, and a burst of them must not slow the shop.
+    const id = await oneAtATime(async () => storePhoto(db, new Uint8Array(await file.arrayBuffer())));
+    // Now and then, photos uploaded on forms that were never saved are cleared away (after a day).
+    void cleanUpNowAndThen(db);
+    return { id };
+  } catch (e) {
+    return { error: e instanceof NotAPhoto ? e.message : "This file could not be read as a photo. Use JPG, PNG or WebP." };
   }
 }
 

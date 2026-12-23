@@ -90,7 +90,7 @@ export function PhotoPicker({ label, initial, max = 1, hint, name = "photos", ke
           ))}
         </ol>
       )}
-      <input ref={input} type="file" accept="image/*" multiple={max > 1} disabled={busy} aria-label={`Choose ${label.toLowerCase()}`}
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple={max > 1} disabled={busy} aria-label={`Choose ${label.toLowerCase()}`}
         onChange={(e) => { const files = [...(e.target.files ?? [])]; if (files.length) void add(files); }} />
       {busy && <p role="status">Uploading…</p>}
       {error && <p className="error" role="alert">{error}</p>}

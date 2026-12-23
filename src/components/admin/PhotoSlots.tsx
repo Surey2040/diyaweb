@@ -60,7 +60,7 @@ function Slot({ name, label, hint, initial }: { name: string; label: string; hin
       </div>
       <small className="slot-hint">{hint}</small>
       {error && <p className="error" role="alert">{error}</p>}
-      <input ref={input} type="file" accept="image/*" hidden disabled={busy}
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy}
         onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); }} />
     </div>
   );
