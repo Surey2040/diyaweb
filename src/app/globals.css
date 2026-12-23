@@ -3099,3 +3099,37 @@ legend { padding: 0; font-weight: 500; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .rail { overflow-x: auto; }
 }
+
+/* ========== TAP AREAS: small buttons keep their look, but a finger gets at least 44×44 ========== */
+/* An invisible ::after round each small button takes the tap, so a slightly-off tap on a heart or "+"
+   likes or adds the dress instead of opening the card under it. :where() keeps this at zero
+   specificity: a button already placed absolutely keeps its place. */
+:where(.qv-close, .qv-heart, .bag-save, .bag-remove, .bag-stepper button, .bag-sizes button, .bag-upsell-sizes button,
+  .diya-dot, .ig-follow-btn, .qv-dtab, .qv-guide-btn, .col-back) { position: relative; }
+/* Buttons that stand alone: a 44×44 square centred on the button. */
+.card-heart::after, .qp-btn::after, .qv-more-plus::after, .icon-btn::after, .qv-close::after, .qv-heart::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+/* Buttons in a tight row (size chips, dots, tabs): taller only, so neighbours' tap areas never overlap. */
+.diya-dot::after, .bag-upsell-sizes button::after, .ig-follow-btn::after,
+.qv-dtab::after, .qv-guide-btn::after, .col-back::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: max(100%, 44px);
+  transform: translateY(-50%);
+}
+/* A bag line has two rows 10px apart (sizes, then − 1 + ♡ Remove): too close for 44px each way. The size
+   chips reach up (the name is above), the row under them reaches down (empty space), so both get ~44px
+   and never take each other's taps. */
+.bag-sizes button::after { content: ""; position: absolute; left: 0; right: 0; top: -16px; bottom: -5px; }
+.bag-stepper button::after, .bag-save::after, .bag-remove::after { content: ""; position: absolute; left: -9px; right: -9px; top: -4px; bottom: -14px; }
+.bag-remove::after { left: 0; right: 0; }
