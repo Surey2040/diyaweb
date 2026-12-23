@@ -15,7 +15,9 @@ export const images = pgTable("images", {
   createdAt: createdAt(),
 });
 
-export const collections = pgTable("collections", {
+export const collections = pgTable(
+  "collections",
+  {
   id: serial().primaryKey(),
   slug: text().notNull().unique(),
   name: text().notNull(),
@@ -28,7 +30,9 @@ export const collections = pgTable("collections", {
   /** The wide landing card at the top of the collection page: an uploaded photo id (null: its photo or first dress) and a short line. */
   banner: text(),
   bannerLine: text("banner_line").notNull().default(""),
-});
+  },
+  (t) => [check("discount_percent_range", sql`${t.discountPercent} BETWEEN 0 AND 100`)],
+);
 
 /** Varieties inside a collection, like Short Kurthi in Kurtis: the round chips on the collection page. */
 export const subcategories = pgTable(
@@ -109,7 +113,11 @@ export const productPhotos = pgTable(
     imageId: uuid("image_id").notNull().references(() => images.id, { onDelete: "cascade" }),
     position: integer().notNull().default(0),
   },
-  (t) => [index("product_photos_product").on(t.productId, t.position)],
+  (t) => [
+    // One photo per slot: the dress's photos always come back in the same order.
+    uniqueIndex("product_photos_slot").on(t.productId, t.position),
+    check("product_photo_position", sql`${t.position} >= 0`),
+  ],
 );
 
 export const orderStatus = pgEnum("order_status", ["new", "confirmed", "sent", "done", "cancelled"]);
@@ -137,6 +145,7 @@ export const orders = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    check("order_total_not_negative", sql`${t.total} >= 0`),
     uniqueIndex("orders_code").on(t.code),
     uniqueIndex("orders_request_key").on(t.requestKey),
     index("orders_phone").on(t.phone, t.createdAt),
@@ -157,7 +166,7 @@ export const orderItems = pgTable(
     qty: integer().notNull(),
     price: integer().notNull(),
   },
-  (t) => [check("qty_positive", sql`${t.qty} > 0`), index("order_items_order").on(t.orderId)],
+  (t) => [check("qty_positive", sql`${t.qty} > 0`), check("item_price_not_negative", sql`${t.price} >= 0`), index("order_items_order").on(t.orderId)],
 );
 
 export const reviews = pgTable("reviews", {
@@ -169,12 +178,17 @@ export const reviews = pgTable("reviews", {
 
 export const galleryPlace = pgEnum("gallery_place", ["landing", "instagram"]);
 
-export const gallery = pgTable("gallery", {
-  id: serial().primaryKey(),
-  place: galleryPlace().notNull(),
-  imageId: uuid("image_id").notNull().references(() => images.id, { onDelete: "cascade" }),
-  position: integer().notNull(),
-});
+export const gallery = pgTable(
+  "gallery",
+  {
+    id: serial().primaryKey(),
+    place: galleryPlace().notNull(),
+    imageId: uuid("image_id").notNull().references(() => images.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+  },
+  // One photo per place in each spot: the photos always show in the same order.
+  (t) => [uniqueIndex("gallery_place_position").on(t.place, t.position)],
+);
 
 /** One row only, id 1. */
 export const settings = pgTable(
@@ -210,7 +224,11 @@ export const settings = pgTable(
     /** True once the first six collection slugs were merged into the current ones (src/db/seed.ts). Never again after. */
     legacyCollectionsMerged: boolean("legacy_collections_merged").notNull().default(false),
   },
-  (t) => [check("one_row", sql`${t.id} = 1`)],
+  (t) => [
+    check("one_row", sql`${t.id} = 1`),
+    check("delivery_fee_not_negative", sql`${t.deliveryFee} >= 0`),
+    check("free_delivery_not_negative", sql`${t.freeDeliveryFrom} >= 0`),
+  ],
 );
 
 /** Failed admin logins, to slow down password guessing. */

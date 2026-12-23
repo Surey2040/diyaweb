@@ -78,6 +78,13 @@
       "when": 1798033166467,
       "tag": "0010_shop_promises",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798045557541,
+      "tag": "0011_db_invariants",
+      "breakpoints": true
     }
   ]
 }
