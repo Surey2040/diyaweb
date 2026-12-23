@@ -342,7 +342,8 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
                       className="bag-save"
                       aria-label={`Move ${card.name} to likes`}
                       onClick={() => {
-                        if (!isLiked) toggleLike(card);
+                        // Likes full: the dress stays in the bag (a message says why).
+                        if (!isLiked && !toggleLike(card)) return;
                         changeLine(line, null);
                       }}
                     >

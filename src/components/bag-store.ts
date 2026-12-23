@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { dropGone, fetchCards } from "@/lib/card-refresh";
 import type { ProductCard } from "@/lib/queries";
 
 export type BagLine = { id: number; size: string; qty: number };
@@ -9,6 +10,8 @@ type State = { likes: number[]; bag: BagLine[]; cards: Record<number, ProductCar
 const KEY = "diya-closet";
 const EMPTY: State = { likes: [], bag: [], cards: {} };
 export const MAX_QTY = 20;
+/** Most dresses the likes keep. Adding more shows a message instead (nothing already liked is dropped). */
+export const MAX_LIKES = 200;
 
 let state: State | undefined;
 const listeners = new Set<() => void>();
@@ -67,10 +70,17 @@ function tidy(bag: BagLine[]): BagLine[] {
   return out;
 }
 
-export function toggleLike(card: ProductCard) {
+/** Likes or unlikes a dress. Returns false when the likes are full (MAX_LIKES) and nothing changed. */
+export function toggleLike(card: ProductCard): boolean {
   const s = current();
-  const likes = s.likes.includes(card.id) ? s.likes.filter((id) => id !== card.id) : [...s.likes, card.id];
+  const liked = s.likes.includes(card.id);
+  if (!liked && s.likes.length >= MAX_LIKES) {
+    say(`You can keep up to ${MAX_LIKES} likes. Remove some to add more.`);
+    return false;
+  }
+  const likes = liked ? s.likes.filter((id) => id !== card.id) : [...s.likes, card.id];
   update({ ...s, likes, cards: { ...s.cards, [card.id]: card } });
+  return true;
 }
 
 export function addToBag(card: ProductCard, size = "") {
@@ -86,25 +96,31 @@ export function changeLine(line: BagLine, change: Partial<BagLine> | null) {
 
 export const emptyBag = () => update({ ...current(), bag: [] });
 
-/** Gets today's prices and stock. Dresses that were deleted leave the bag. */
+/**
+ * Gets today's prices and stock, in chunks (see src/lib/card-refresh.ts). Only dresses the server says are
+ * deleted leave the bag and likes; ids it was not asked about, or a chunk that failed (offline), stay.
+ */
 export async function refreshCards() {
   const before = current();
   const all = [...new Set([...before.likes, ...before.bag.map((l) => l.id)])];
   if (!all.length) return;
   // Ids below 1 belonged to dresses that were built into the old shop code. They live in the database now, under new ids.
   const ids = all.filter((id) => id > 0);
-  try {
-    let fresh: ProductCard[] = [];
-    if (ids.length) {
-      const response = await fetch(`/api/products?ids=${ids.join(",")}`);
-      if (!response.ok) return;
-      fresh = (await response.json()) as ProductCard[];
-    }
-    const s = current();
-    const cards = Object.fromEntries(fresh.map((c) => [c.id, c]));
-    const gone = (id: number) => id < 1 || (ids.includes(id) && !cards[id]);
-    update({ likes: s.likes.filter((id) => !gone(id)), bag: s.bag.filter((l) => !gone(l.id)), cards: { ...s.cards, ...cards } });
-  } catch {
-    // Offline: keep showing what we have. The server checks prices again when ordering.
-  }
+  const { cards, checked } = await fetchCards(ids, async (chunk) => {
+    const response = await fetch(`/api/products?ids=${chunk.join(",")}`);
+    return response.ok ? ((await response.json()) as ProductCard[]) : null;
+  });
+  const s = current();
+  update({ ...dropGone(s, checked, cards), cards: { ...s.cards, ...cards } });
 }
+
+/* A short message for the shopper (like "likes are full"), shown by <BagNotice /> in the shop frame. */
+let notice = { text: "", at: 0 };
+const noticeListeners = new Set<() => void>();
+function say(text: string) {
+  notice = { text, at: Date.now() };
+  noticeListeners.forEach((l) => l());
+}
+const subscribeNotice = (listener: () => void) => { noticeListeners.add(listener); return () => noticeListeners.delete(listener); };
+const NO_NOTICE = { text: "", at: 0 };
+export const useBagNotice = () => useSyncExternalStore(subscribeNotice, () => notice, () => NO_NOTICE);

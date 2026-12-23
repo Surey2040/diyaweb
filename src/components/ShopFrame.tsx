@@ -6,6 +6,7 @@ import { rupees } from "@/lib/format";
 import type { DeliveryRules } from "@/lib/pricing";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { refreshCards, useBag } from "./bag-store";
+import { BagNotice } from "./BagNotice";
 import { BagPanel } from "./BagPanel";
 import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, SearchIcon, UserIcon } from "./icons";
 import { LikesPanel } from "./LikesPanel";
@@ -160,6 +161,7 @@ export function ShopFrame({
             reviews={reviews}
             onClose={() => setQuickSlide(null)}
           />
+          <BagNotice />
         </OpenQuickView>
       </OpenPanel>
     </ShopWhatsapp></ShopDelivery></ShopCatalog>
