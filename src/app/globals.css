@@ -111,12 +111,15 @@ h1, h2 { font-weight: 400; }
   border: 0;
 }
 
-/* ========== 1. LANDING: 5:2 PICTURE SLIDER (src/components/HeroBanner.tsx) ========== */
-/* Each picture is 5:2 (2400x960), and so is the banner: nothing of her is cut on a laptop or a phone. */
+/* ========== 1. LANDING: PICTURE SLIDER (src/components/HeroBanner.tsx) ========== */
+/* The shape of the first picture (2688x1310, ~2.05:1), under the plum nav and never taller than the screen
+   left below it (a picture then loses some of its bottom; --focus says which part stays). The 5:2 ones lose
+   only plain chiffon at their sides. */
 .hero-banner {
   position: relative;
   width: 100%;
-  aspect-ratio: 5 / 2;
+  aspect-ratio: 2688 / 1310;
+  max-height: calc(100svh - var(--nav));
   overflow: hidden;
   background: #d9cfe0;
   isolation: isolate;
@@ -211,39 +214,13 @@ h1, h2 { font-weight: 400; }
   .hb-slide.on img, .hb-dot.on b { animation: none; }
 }
 
-/* The nav floats over the picture, see-through at the top, plum as soon as the page moves: on laptops, and on
-   phones when there is a 9:16 phone picture (without one the phone banner is short, so the nav stays solid above it). */
-@media (min-width: 760px) {
-  html:has(.hero-banner) .nav {
-    margin-bottom: calc(-1 * var(--nav));
-    background: linear-gradient(to bottom, rgb(36 18 48 / .38), rgb(36 18 48 / 0));
-    border-bottom-color: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    transition: background .3s ease, border-color .3s ease, box-shadow .3s ease;
-  }
-  html:has(.hero-banner) .nav:not(.is-solid) .icon-btn { filter: drop-shadow(0 1px 3px rgb(30 12 40 / .45)); }
-  html:has(.hero-banner) .nav.is-solid { background: rgb(75 49 92 / .98); border-bottom-color: rgb(126 96 139 / .38); box-shadow: 0 6px 20px -12px rgb(26 12 36 / .55); }
-}
 @media (max-width: 759px) {
   /* Without a phone picture: 16:9 (375 wide -> 211 tall); the 5:2 ones lose only plain chiffon at their sides. */
   .hero-banner { aspect-ratio: 16 / 9; }
-  /* With one: the 9:16 phone picture, one screen tall at most (375 wide -> 667 tall), and only the slides that have one. */
-  .hero-banner.phone-art { aspect-ratio: 9 / 16; max-height: 100svh; }
+  /* With one: the 9:16 phone picture under the nav (cut at the bottom if the screen is shorter), and only the slides that have one. */
+  .hero-banner.phone-art { aspect-ratio: 9 / 16; }
   .hb-slide.desk-only, .hb-dots.solo-phone { display: none; }
   .hb-slide.has-phone img { object-position: center top; }
-  html:has(.hero-banner.phone-art) .nav {
-    margin-bottom: calc(-1 * var(--nav));
-    background: linear-gradient(to bottom, rgb(36 18 48 / .42), rgb(36 18 48 / 0));
-    border-bottom-color: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    transition: background .3s ease, border-color .3s ease, box-shadow .3s ease;
-  }
-  html:has(.hero-banner.phone-art) .nav:not(.is-solid) .icon-btn { filter: drop-shadow(0 1px 3px rgb(30 12 40 / .45)); }
-  html:has(.hero-banner.phone-art) .nav.is-solid { background: rgb(75 49 92 / .98); border-bottom-color: rgb(126 96 139 / .38); box-shadow: 0 6px 20px -12px rgb(26 12 36 / .55); }
   html:has(.hero-banner.phone-art) .m-dock { background: rgb(56 35 70 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .hb-arrow { display: none; }
   .hb-dots { bottom: 6px; gap: 2px; padding: 0 4px; }
