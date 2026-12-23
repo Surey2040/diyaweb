@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Db } from "./client";
@@ -127,36 +127,61 @@ export const SHOWCASE: ShowcaseDress[] = [
  * Dresses that were ticked "New arrivals" before stop being new arrivals: until now that tick showed
  * nowhere, and the carousel showed only the 6 built-in dresses.
  */
-export async function importShowcase(db: Db): Promise<boolean> {
+export async function importShowcase(
+  db: Db,
+  {
+    read = (src: string) => readFile(path.join(process.cwd(), "public", src)).catch(() => null),
+    log = (line: string) => console.warn(`[built-in dresses] ${line}`),
+  }: { read?: (src: string) => Promise<Uint8Array | null>; log?: (line: string) => void } = {},
+): Promise<boolean> {
   const [row] = await db.select({ done: settings.showcaseImported }).from(settings);
   if (!row || row.done) return false;
 
   // Read the photo files first, outside the transaction.
-  const files = await Promise.all(
-    SHOWCASE.map((dress) => Promise.all(dress.photos.map(async (src) =>
-      src ? readFile(path.join(process.cwd(), "public", src)).catch(() => null) : null))),
+  const files = await Promise.all(SHOWCASE.map((dress) => Promise.all(dress.photos.map((src) => (src ? read(src) : null)))));
+  const groups = await db.select({ id: collections.id, slug: collections.slug }).from(collections);
+  // Copied on an earlier run (the rest were missing something then): never copied twice.
+  const already = new Set(
+    (await db.select({ name: products.name }).from(products).where(inArray(products.name, SHOWCASE.map((d) => d.name)))).map((p) => p.name),
   );
 
+  // A dress goes in only with every photo and its collection; otherwise it waits, and the reason is logged.
+  const problems: string[] = [];
+  const ready = SHOWCASE.flatMap((dress, i) => {
+    if (already.has(dress.name)) return [];
+    const missing = [
+      ...dress.photos.filter((src, slot) => src && !files[i]?.[slot]).map((src) => `photo ${src} is missing`),
+      ...(groups.some((g) => g.slug === dress.collection) ? [] : [`collection "${dress.collection}" does not exist`]),
+    ];
+    if (missing.length) { problems.push(`${dress.name}: ${missing.join(", ")}.`); return []; }
+    return [{ dress, files: files[i] ?? [] }];
+  });
+  // New-arrival places follow the list, so a dress copied on a later run still lands in its own place.
+  const arrivalPlace = new Map(SHOWCASE.filter((d) => d.isNew).map((d, place) => [d.name, place]));
+
   await db.transaction(async (tx) => {
-    const groups = await tx.select({ id: collections.id, slug: collections.slug }).from(collections);
-    await tx.update(products).set({ isNew: false }).where(eq(products.isNew, true));
-    let arrival = 0;
-    for (const [i, dress] of SHOWCASE.entries()) {
+    // The first copy replaces the old "New arrivals" ticks (they showed nowhere); a later retry leaves the owner's ticks alone.
+    if (already.size === 0 && ready.length) await tx.update(products).set({ isNew: false }).where(eq(products.isNew, true));
+    for (const { dress, files: photos } of ready) {
       const { photos: _photos, collection, isNew = false, soldOutSizes = [], fullPhotos = false, ...rest } = dress;
       const [made] = await tx.insert(products).values({
         ...rest,
         soldOutSizes,
         fullPhotos,
-        collectionId: groups.find((g) => g.slug === collection)?.id ?? null,
+        collectionId: groups.find((g) => g.slug === collection)!.id,
         isNew,
-        newPosition: isNew ? arrival++ : 0,
+        newPosition: isNew ? arrivalPlace.get(dress.name) ?? 0 : 0,
         inCatalogue: false,
       }).returning({ id: products.id });
-      for (const [slot, file] of (files[i] ?? []).entries()) {
+      for (const [slot, file] of photos.entries()) {
         if (file) await tx.insert(productPhotos).values({ productId: made!.id, imageId: await storePhoto(tx, file), position: slot });
       }
     }
-    await tx.update(settings).set({ showcaseImported: true }).where(eq(settings.id, 1));
+    // Done only when every dress is in; otherwise the next start tries the missing ones again.
+    if (!problems.length) await tx.update(settings).set({ showcaseImported: true }).where(eq(settings.id, 1));
   });
-  return true;
+
+  for (const line of problems) log(line);
+  if (problems.length) log(`${problems.length} dress(es) not copied yet. Put back the missing photo or collection; they are tried again on the next start.`);
+  return ready.length > 0;
 }

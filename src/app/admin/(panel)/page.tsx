@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import Link from "next/link";
 import { StatusPicker } from "@/components/admin/StatusPicker";
 import { getDb } from "@/db/client";
-import { orderItems, orders, orderStatus } from "@/db/schema";
+import { orderItems, orders, orderStatus, settings } from "@/db/schema";
 import { priceText, rupees, STATUS_LABELS, whatsappUrl } from "@/lib/format";
 import { todayInIndia } from "@/lib/pricing";
 import { requireAdmin } from "@/lib/session";
@@ -43,7 +43,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00+05:30`);
 
   const db = await getDb();
-  const [rows, byStatus, [month]] = await Promise.all([
+  const [[shop], rows, byStatus, [month]] = await Promise.all([
+    db.select({ showcaseImported: settings.showcaseImported }).from(settings),
     db.query.orders.findMany({
       where: status ? eq(orders.status, status) : undefined,
       orderBy: desc(orders.id),
@@ -66,6 +67,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1 className="title">Orders</h1>
+      {shop && !shop.showcaseImported && (
+        <p className="stale-alert" role="status">
+          Some built-in dresses could not be copied into the shop yet: a photo file or their collection is missing.
+          The server log lists them ([built-in dresses]). They are tried again each time the site starts,
+          or run <code>npm run db:setup</code> on your computer for the online database.
+        </p>
+      )}
       <p className="note">
         A new order keeps its pieces off the stock (for dresses that count pieces) from the moment it is placed. Cancelled puts them back.
         The last {FEW_LEFT} pieces of a size cannot be ordered from the bag: customers ask for them on WhatsApp.

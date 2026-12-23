@@ -260,6 +260,43 @@ describe("built-in dresses", () => {
     expect(indigo).toMatchObject({ price: 799, mrp: 1299, soldOutSizes: ["XXL"] });
   }, 60_000);
 
+  it("waits with a dress whose photo or collection is missing, warns, and finishes on a later run without copying twice", async () => {
+    const fresh = await openLocal();
+    await seedIfEmpty(fresh);
+    const lines: string[] = [];
+    const lost = "/hero/lavender-floral.webp";
+    const { readFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const read = (src: string) => readFile(path.join(process.cwd(), "public", src)).catch(() => null);
+    // One photo file gone, and the Rayon collection deleted.
+    await fresh.delete(collections).where(eq(collections.slug, "rayon"));
+    expect(await importShowcase(fresh, { read: (src) => (src === lost ? Promise.resolve(null) : read(src)), log: (l) => lines.push(l) })).toBe(true);
+
+    const names = async () => (await fresh.select({ name: products.name }).from(products)).map((p) => p.name);
+    const rayonDresses = SHOWCASE.filter((s) => s.collection === "rayon").map((s) => s.name);
+    expect(rayonDresses.length).toBeGreaterThan(0);
+    for (const name of rayonDresses) expect(await names()).not.toContain(name);
+    expect(lines.join("\n")).toContain(`photo ${lost} is missing`);
+    expect(lines.join("\n")).toContain(`collection "rayon" does not exist`);
+    expect((await fresh.select().from(settings))[0]!.showcaseImported).toBe(false);
+    // No dress went in without its photos or collection.
+    const copied = await fresh.query.products.findMany({ with: { photos: true }, where: (p, { inArray }) => inArray(p.name, SHOWCASE.map((s) => s.name)) });
+    for (const p of copied) {
+      expect(p.collectionId).not.toBeNull();
+      // Every listed photo is there (a null slot is on purpose: that dress has no photo for that view).
+      expect(p.photos.length).toBe(SHOWCASE.find((s) => s.name === p.name)!.photos.filter(Boolean).length);
+    }
+
+    // Put things back: the next run copies only the missing ones and marks it done.
+    await fresh.insert(collections).values({ slug: "rayon", name: "Rayon" });
+    lines.length = 0;
+    expect(await importShowcase(fresh, { log: (l) => lines.push(l) })).toBe(true);
+    expect(lines).toEqual([]);
+    expect((await fresh.select().from(settings))[0]!.showcaseImported).toBe(true);
+    const all = (await names()).filter((n) => SHOWCASE.some((s) => s.name === n));
+    expect(all.sort()).toEqual(SHOWCASE.map((s) => s.name).sort());
+  }, 60_000);
+
   it("copies the built-in varieties into their collections once", async () => {
     const fresh = await openLocal();
     await seedIfEmpty(fresh);
