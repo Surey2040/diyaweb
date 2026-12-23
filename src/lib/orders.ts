@@ -5,6 +5,7 @@ import type { Db } from "@/db/client";
 import { orderItems, orders, products, settings } from "@/db/schema";
 import { cleanPhone, rupees, whatsappUrl } from "./format";
 import { deliveryFor, priceToday, todayInIndia } from "./pricing";
+import { stockKey } from "./stock";
 
 export const orderInput = z.object({
   name: z.string().trim().min(2, "Enter your name.").max(80),
@@ -28,6 +29,8 @@ export type OrderResult =
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1: easy to read out on the phone
 const newCode = () => `DC-${Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join("")}`;
 const GONE = "One dress in your bag is no longer sold. Remove it and try again.";
+/** Most pieces one order may hold, all lines together. A bigger order is arranged on WhatsApp. */
+export const MAX_PIECES = 20;
 
 /** Saves an order. Names and prices always come from the database, never from the browser. */
 export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
@@ -48,8 +51,9 @@ export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
     where: inArray(products.id, input.items.map((i) => i.id)),
     with: { collection: true },
   });
-  const today = todayInIndia();
-  const lines: { productId: number | null; name: string; size: string; qty: number; price: number }[] = [];
+  // The same dress in the same size on several lines counts as one line: M x 10 + M x 10 is M x 20.
+  // Every check below (pieces cap, stock, price) runs on these joined lines.
+  const merged = new Map<string, { product: (typeof rows)[number]; size: string; qty: number }>();
   for (const item of input.items) {
     const product = rows.find((p) => p.id === item.id);
     if (!product || product.hidden) return { ok: false, error: GONE };
@@ -58,8 +62,31 @@ export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
       if (!product.sizes.includes(item.size)) return { ok: false, error: `Pick a size for ${product.name}.` };
       if (product.soldOutSizes.includes(item.size)) return { ok: false, error: `Size ${item.size} of ${product.name} is sold out. Pick another size.` };
     }
+    const size = stockKey(product.sizes, item.size);
+    const key = `${product.id}|${size}`;
+    const line = merged.get(key);
+    if (line) line.qty += item.qty;
+    else merged.set(key, { product, size, qty: item.qty });
+  }
+
+  const pieces = [...merged.values()].reduce((sum, l) => sum + l.qty, 0);
+  if (pieces > MAX_PIECES) {
+    return { ok: false, error: `One order can hold up to ${MAX_PIECES} pieces. For more, message us on WhatsApp.` };
+  }
+
+  const today = todayInIndia();
+  const lines: { productId: number | null; name: string; size: string; qty: number; price: number }[] = [];
+  for (const { product, size, qty } of merged.values()) {
+    // Counted stock: never take an order for more pieces than are left. Null stock means the dress is not counted.
+    if (product.stock) {
+      const left = Math.max(0, product.stock[size] ?? 0);
+      if (qty > left) {
+        const what = `${product.name}${size ? `, size ${size}` : ""}`;
+        return { ok: false, error: `Only ${left} ${left === 1 ? "piece" : "pieces"} of ${what} ${left === 1 ? "is" : "are"} left. Lower the quantity and try again.` };
+      }
+    }
     const { price } = priceToday(product, product.collection, today);
-    lines.push({ productId: product.id, name: product.name, size: product.sizes.length ? item.size : "", qty: item.qty, price });
+    lines.push({ productId: product.id, name: product.name, size, qty, price });
   }
 
   const [shop] = await db.select().from(settings);

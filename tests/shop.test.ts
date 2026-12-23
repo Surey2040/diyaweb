@@ -94,6 +94,43 @@ describe("orders", () => {
       .toMatchObject({ ok: false, error: expect.stringMatching(/no longer sold/) });
   });
 
+  it("joins the same dress and size on several lines before checking and pricing", async () => {
+    const [dress] = await db.insert(products).values({ name: "Twin kurti", price: 500, sizes: ["M", "L"] }).returning();
+    const result = await placeOrder(db, order({ phone: "9000000010", items: [
+      { id: dress!.id, size: "M", qty: 2 }, { id: dress!.id, size: "M", qty: 1 }, { id: dress!.id, size: "L", qty: 1 },
+    ] }));
+    expect(result.ok).toBe(true);
+    const [saved] = await db.select().from(orders).where(eq(orders.phone, "919000000010"));
+    expect(saved).toMatchObject({ total: 2000 });
+    const lines = await db.select().from(orderItems).where(eq(orderItems.orderId, saved!.id));
+    expect(lines.map((l) => [l.size, l.qty]).sort()).toEqual([["L", 1], ["M", 3]]);
+  });
+
+  it("refuses more than the pieces cap, even split over duplicate lines", async () => {
+    const [dress] = await db.insert(products).values({ name: "Bulk kurti", price: 500, sizes: ["M"] }).returning();
+    const twenty = { id: dress!.id, size: "M", qty: 20 };
+    expect(await placeOrder(db, order({ phone: "9000000011", items: [twenty, twenty] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/up to 20 pieces/) });
+    const thirtyLines = Array.from({ length: 30 }, () => twenty);
+    expect((await placeOrder(db, order({ phone: "9000000011", items: thirtyLines }))).ok).toBe(false);
+    expect((await placeOrder(db, order({ phone: "9000000011", items: [twenty] }))).ok).toBe(true);
+  });
+
+  it("refuses more pieces than the counted stock has left", async () => {
+    const [dress] = await db.insert(products).values({ name: "Counted kurti", price: 900, sizes: ["M", "L"], stock: { M: 2, L: 0 }, soldOutSizes: ["L"] }).returning();
+    const id = dress!.id;
+    expect(await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 3 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/Only 2 pieces of Counted kurti, size M are left/) });
+    // Split over two lines it is still 3.
+    expect((await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 2 }, { id, size: "M", qty: 1 }] }))).ok).toBe(false);
+    expect((await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 1 }] }))).ok).toBe(true);
+    expect((await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 2 }] }))).ok).toBe(true);
+    // A free-size dress counts under "".
+    const [saree] = await db.insert(products).values({ name: "Counted saree", price: 2000, stock: { "": 1 } }).returning();
+    expect(await placeOrder(db, order({ phone: "9000000013", items: [{ id: saree!.id, size: "", qty: 2 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/Only 1 piece of Counted saree is left/) });
+  });
+
   it("adds the delivery charge from Shop details below the free-delivery total", async () => {
     const [dress] = await db.insert(products).values({ name: "Small kurti", price: 700 }).returning();
     await db.update(settings).set({ deliveryFee: 50, freeDeliveryFrom: 1000 });
