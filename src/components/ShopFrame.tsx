@@ -9,8 +9,7 @@ import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { endBuyNow, refreshCards, useBag, useBuyNow } from "./bag-store";
 import { BagNotice } from "./BagNotice";
 import {
-  BagIcon, ChevronRightIcon, GridIcon, HeartIcon, HomeIcon, InstagramIcon, LayersIcon, MenuIcon, MessageIcon, SearchIcon,
-  SparkleIcon, StarIcon, TruckIcon,
+  BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, MessageIcon, SearchIcon,
 } from "./icons";
 import { Panel } from "./Panel";
 
@@ -29,15 +28,14 @@ const QuickViewSheet = dynamic(() => loadQuickView().then((m) => m.QuickViewShee
 const warm = (load: () => Promise<unknown>) => ({ onPointerEnter: () => void load(), onTouchStart: () => void load(), onFocus: () => void load() });
 
 type PanelName = "menu" | "likes" | "bag" | "search" | null;
-/** The menu's icon for each link. */
-const MENU_ICONS: Record<string, ReactNode> = {
-  "/shop": <GridIcon />,
-  "/#arrivals": <SparkleIcon />,
-  "/collections": <LayersIcon />,
-  "/#reviews": <StarIcon />,
-  "/#instagram": <InstagramIcon />,
-  "/help": <TruckIcon />,
-};
+/** The menu's feature card: the season's look, opening the new arrivals. */
+const MENU_FEATURE = { photo: "/hero/slides/anarkali-phone.webp", eyebrow: "New arrivals", title: "Anarkali", line: "The festive collection", href: "/#arrivals" };
+/** A thin arrow, drawn by the menu's rows on hover. */
+const MenuArrow = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);
 const OpenPanel = createContext<(name: PanelName) => void>(() => {});
 const ShopWhatsapp = createContext<string>("");
 const OpenQuickView = createContext<(slide: ArrivalSlide) => void>(() => {});
@@ -205,25 +203,32 @@ export function ShopFrame({
             </button>
           </nav>
 
-          <Panel title="Menu" left open={panel === "menu"} onClose={close}>
-            {/* Each link slides in a beat after the one above (--i), every time the menu opens. */}
-            <div className="menu-links">
+          <Panel title="Menu" left tone="dark" open={panel === "menu"} onClose={close}>
+            {/* Each part rises a beat after the one above (--i), every time the menu opens. */}
+            <Link className="menu-feature" href={MENU_FEATURE.href} onClick={close} style={{ "--i": 0 } as CSSProperties}>
+              <img src={MENU_FEATURE.photo} alt="" width={756} height={1344} loading="lazy" decoding="async" />
+              <span className="menu-feature-text">
+                <span className="menu-feature-eyebrow">{MENU_FEATURE.eyebrow}</span>
+                <span className="menu-feature-title">{MENU_FEATURE.title}</span>
+                <span className="menu-feature-line">{MENU_FEATURE.line} <MenuArrow /></span>
+              </span>
+            </Link>
+            <nav className="menu-links" aria-label="Shop">
               {links.map((l, i) => (
-                <Link key={l.href} href={l.href} onClick={close} style={{ "--i": i } as CSSProperties}>
-                  <span className="menu-ico" aria-hidden="true">{MENU_ICONS[l.href] ?? <SparkleIcon />}</span>
+                <Link key={l.href} href={l.href} onClick={close} style={{ "--i": i + 1 } as CSSProperties}>
+                  <span className="menu-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                   <span className="menu-label">{l.label}</span>
-                  <span className="menu-go" aria-hidden="true"><ChevronRightIcon /></span>
+                  <span className="menu-go"><MenuArrow /></span>
                 </Link>
               ))}
-            </div>
+            </nav>
             {chatUrl && (
-              <a className="btn full menu-chat" href={chatUrl} target="_blank" rel="noopener" style={{ "--i": links.length } as CSSProperties}>
-                <MessageIcon /> Chat on WhatsApp
+              <a className="menu-chat" href={chatUrl} target="_blank" rel="noopener" style={{ "--i": links.length + 1 } as CSSProperties}>
+                <MessageIcon /> Chat with us on WhatsApp
               </a>
             )}
-            <p className="menu-note" style={{ "--i": links.length + 1 } as CSSProperties}>
-              <span className="menu-note-lotus" aria-hidden="true" />
-              Order in a few taps. You pay only after we confirm.
+            <p className="menu-note" style={{ "--i": links.length + 2 } as CSSProperties}>
+              Order in a few taps · You pay only after we confirm
             </p>
           </Panel>
           <Panel title="Search" open={panel === "search"} onClose={close}>{panel === "search" && <SearchPanel />}</Panel>

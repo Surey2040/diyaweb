@@ -4,8 +4,11 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CrossIcon } from "./icons";
 
 /** A side panel. The browser's own dialog keeps the keyboard inside it and closes it on Escape. */
-export function Panel({ title, open, left, edgeBag, onClose, children }: {
-  title: string; open: boolean; left?: boolean; edgeBag?: boolean; onClose: () => void; children: ReactNode;
+export function Panel({ title, open, left, edgeBag, tone, onClose, children }: {
+  title: string; open: boolean; left?: boolean; edgeBag?: boolean;
+  /** "dark": the plum panel (the menu). */
+  tone?: "dark";
+  onClose: () => void; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -19,7 +22,7 @@ export function Panel({ title, open, left, edgeBag, onClose, children }: {
   return (
     <dialog
       ref={ref}
-      className={`panel${left ? " left" : ""}${edgeBag ? " has-edge-bag" : ""}`}
+      className={`panel${left ? " left" : ""}${edgeBag ? " has-edge-bag" : ""}${tone === "dark" ? " dark" : ""}`}
       aria-labelledby={titleId}
       // Moving from one panel to another also fires this, after the new one is open.
       onClose={() => { if (open) onClose(); }}
