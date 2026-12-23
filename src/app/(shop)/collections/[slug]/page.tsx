@@ -13,7 +13,20 @@ type Props = {
   searchParams: Promise<{ sub?: string }>;
 };
 
-const load = async (params: Props["params"]) => (await getCollection(decodeURIComponent((await params).slug))) ?? notFound();
+/**
+ * The collection named in the address. Next hands the slug over still percent-encoded (a Tamil slug arrives as
+ * %E0%AE%95…), so it is decoded here, once; a broken encoding like %E0%A4 is simply no collection (404, not 500).
+ */
+async function load(params: Props["params"]) {
+  const raw = (await params).slug;
+  let slug: string;
+  try {
+    slug = decodeURIComponent(raw);
+  } catch {
+    notFound();
+  }
+  return (await getCollection(slug)) ?? notFound();
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await load(params);
@@ -39,7 +52,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CollectionPage({ params, searchParams }: Props) {
-  const [c, sp] = await Promise.all([load(params), searchParams]);
+  // The ?sub= variety is read in the browser from the address itself (CollectionBrowser), so Back and Forward move it.
+  await searchParams;
+  const c = await load(params);
   const [entries, varieties] = await Promise.all([getCollectionSlides(c.id), getSubcategories(c.id)]);
   const allPhoto = photoUrl(c.imageId, "thumb") ?? BUILT_IN_SUBCATEGORIES[c.slug]?.allPhoto ?? null;
   // The landing card: the photo set for it in admin, else the collection's own photo, else its first dress.
@@ -55,13 +70,13 @@ export default async function CollectionPage({ params, searchParams }: Props) {
         <h1 className="sr-only">{c.name}</h1>
       </div>
       <CollectionBrowser
+        key={c.slug}
         collectionSlug={c.slug}
         entries={entries}
         varieties={varieties.map((v) => ({ slug: v.slug, name: v.name, photo: v.photo, banner: photoUrl(v.banner, "full"), bannerLine: v.bannerLine }))}
         allPhoto={allPhoto}
         collectionName={c.name}
         card={card}
-        initialSub={sp.sub}
       />
     </main>
   );

@@ -1,7 +1,35 @@
 import type { Metadata } from "next";
 
-/** The shop's public address, for link previews, the sitemap and links sent on WhatsApp. Set SITE_URL where it is hosted. */
-export const SITE = process.env.SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+const LOCAL = "http://localhost:3000";
+
+/**
+ * A site address as an origin ("https://diyacloset.in"), or null when it is not a full http(s) address.
+ * "diyacloset.in" alone (no https://) or a typo would make every `new URL(path, SITE)` throw and break pages.
+ */
+export function siteOrigin(value: string | undefined): string | null {
+  if (!value?.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+function pickSite(): string {
+  const set = process.env.SITE_URL;
+  const site = siteOrigin(set);
+  if (site) return site;
+  if (set?.trim()) console.error(`SITE_URL "${set}" is not a full address like https://diyacloset.in. Links use a fallback until it is fixed.`);
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return siteOrigin(vercel ? `https://${vercel}` : undefined) ?? LOCAL;
+}
+
+/**
+ * The shop's public address, for link previews, the sitemap and links sent on WhatsApp. Set SITE_URL where it is
+ * hosted. Always a valid origin: a wrong SITE_URL is reported in the server log and a fallback is used instead.
+ */
+export const SITE = pickSite();
 
 export const SHOP_NAME = "Diya Closet";
 

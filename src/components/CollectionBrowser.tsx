@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type MouseEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import type { MouseEvent } from "react";
 import { photoUrl, rupees } from "@/lib/format";
 import { cardFromSlide, coverOf, discountPercent, isPlainClick } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
@@ -18,7 +19,6 @@ export function CollectionBrowser({
   entries,
   varieties,
   allPhoto,
-  initialSub,
   collectionName,
   card,
 }: {
@@ -28,7 +28,6 @@ export function CollectionBrowser({
   varieties: Variety[];
   /** Photo for the round "All" chip. */
   allPhoto: string | null;
-  initialSub?: string;
   collectionName: string;
   /** The collection's landing card; a picked variety shows its own. */
   card: Card;
@@ -41,14 +40,16 @@ export function CollectionBrowser({
       return { ...s, photo: photoUrl(s.photo || null) ?? (first ? coverOf(first) : null) ?? "" };
     });
   const config = subs.length ? { allPhoto: allPhoto ?? (entries[0] ? coverOf(entries[0]) : null) ?? "", items: subs } : undefined;
-  const validInitial = config?.items.some((s) => s.slug === initialSub) ? initialSub! : "all";
-  const [activeSub, setActiveSub] = useState(validInitial);
+  // The address is the one record of the picked variety: a pick adds a history step (pushState, which Next keeps in
+  // step with useSearchParams), so Back and Forward go through the varieties like pages. An unknown ?sub= shows all.
+  const asked = useSearchParams().get("sub") ?? "";
+  const activeSub = config?.items.some((s) => s.slug === asked) ? asked : "all";
   const activeObj = config?.items.find((s) => s.slug === activeSub);
 
   const selectSub = (slug: string) => {
-    setActiveSub(slug);
+    if (slug === activeSub) return;
     const url = slug === "all" ? `/collections/${encodeURIComponent(collectionSlug)}` : `/collections/${encodeURIComponent(collectionSlug)}?sub=${encodeURIComponent(slug)}`;
-    window.history.replaceState(null, "", url);
+    window.history.pushState(null, "", url);
   };
 
   const shown = activeObj ? entries.filter((e) => e.subcategories?.includes(activeObj.slug)) : entries;

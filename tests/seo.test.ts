@@ -4,7 +4,21 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { makeOgImage, OG_HEIGHT, OG_WIDTH } from "@/lib/og-image";
-import { shortText } from "@/lib/site";
+import { shortText, siteOrigin } from "@/lib/site";
+
+describe("SITE_URL", () => {
+  it("takes a full http(s) address and keeps only its origin", () => {
+    expect(siteOrigin("https://diyacloset.in")).toBe("https://diyacloset.in");
+    expect(siteOrigin(" https://diyacloset.in/shop/ ")).toBe("https://diyacloset.in");
+    expect(siteOrigin("http://localhost:3000")).toBe("http://localhost:3000");
+  });
+
+  it("refuses an address that would break links, so a fallback is used", () => {
+    for (const bad of [undefined, "", "diyacloset.in", "https//diyacloset.in", "ftp://diyacloset.in", "not a url"]) {
+      expect(siteOrigin(bad), String(bad)).toBeNull();
+    }
+  });
+});
 import { dressJsonLd, jsonLdScript } from "@/lib/structured-data";
 
 const dress = {
