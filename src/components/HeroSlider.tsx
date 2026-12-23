@@ -93,6 +93,8 @@ export function HeroSlider({ slides, background }: { slides: HeroSlide[]; backgr
       if (logo) {
         const n = clamp((p - 0.18) / 0.82);
         logo.style.opacity = n.toFixed(3);
+        // While it can't be seen it can't be focused either (a keyboard user would land on nothing).
+        logo.style.visibility = n > 0 ? "visible" : "hidden";
         logo.style.transform = `translate3d(0, ${((1 - n) * 42).toFixed(2)}px, 0) scale(${(1 + (1 - n) * 0.82).toFixed(4)})`;
         const s = clamp((p - 0.72) / 0.28);
         for (const sp of sparks) { sp.style.opacity = s.toFixed(3); sp.style.transform = `scale(${(0.4 + s * 0.6).toFixed(3)})`; }
@@ -110,6 +112,7 @@ export function HeroSlider({ slides, background }: { slides: HeroSlide[]; backgr
       window.removeEventListener("resize", onResize);
       nav?.classList.remove("is-docking");
       for (const el of [logo, ...sparks]) el?.style.removeProperty("opacity"), el?.style.removeProperty("transform");
+      logo?.style.removeProperty("visibility");
     };
   }, []);
 
@@ -155,16 +158,16 @@ export function HeroSlider({ slides, background }: { slides: HeroSlide[]; backgr
 
       {count > 1 && (
         <div className="diya-hud">
-          <div className="diya-dots" role="tablist" aria-label="Choose featured look">
+          {/* Plain buttons, the shown one marked current (like AdRail): a picker, not tabs with panels. */}
+          <div className="diya-dots" role="group" aria-label="Choose featured look">
             {slides.map((s, i) => {
               const active = i === at;
               return (
                 <button
                   key={s.model}
                   type="button"
-                  role="tab"
                   className={`diya-dot${active ? " on" : ""}${active && paused ? " paused" : ""}`}
-                  aria-selected={active}
+                  aria-current={active ? "true" : undefined}
                   aria-label={`Show ${s.name}`}
                   onClick={() => go(i)}
                 >

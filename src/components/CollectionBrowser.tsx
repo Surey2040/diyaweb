@@ -69,12 +69,12 @@ export function CollectionBrowser({
         </div>
       </section>
       {config && (
-        <div className="ajio-strip" role="tablist" aria-label="Varieties in this collection">
+        // Filter buttons (the picked one pressed), not tabs: the grid below is the same list, filtered.
+        <div className="ajio-strip" role="group" aria-label="Varieties in this collection">
           <button
             type="button"
-            role="tab"
             className={`ajio-chip${activeSub === "all" ? " on" : ""}`}
-            aria-selected={activeSub === "all"}
+            aria-pressed={activeSub === "all"}
             onClick={() => selectSub("all")}
           >
             <span className="ajio-circle">
@@ -89,9 +89,8 @@ export function CollectionBrowser({
               <button
                 key={sub.slug}
                 type="button"
-                role="tab"
                 className={`ajio-chip${on ? " on" : ""}`}
-                aria-selected={on}
+                aria-pressed={on}
                 onClick={() => selectSub(sub.slug)}
               >
                 <span className="ajio-circle">

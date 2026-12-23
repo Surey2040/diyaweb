@@ -186,6 +186,8 @@ h1, h2 { font-weight: 400; }
 .nav.is-docking .nav-logo,
 html:has(.diya-hero) .nav-logo {
   opacity: 0;
+  /* Hidden, not just see-through, so Tab skips it until it shows (HeroSlider sets it visible). */
+  visibility: hidden;
   transform: translate3d(0, 42px, 0) scale(1.82);
   transform-origin: center center;
   transition: none;

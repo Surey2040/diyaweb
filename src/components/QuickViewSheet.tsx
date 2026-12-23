@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
 import { shortDate } from "@/lib/pricing";
 import { cardFromSlide, careTiles, coverOf, discountPercent, fabricCareDetails, fewLeftFor, relatedItems } from "@/lib/quick-view";
@@ -28,6 +28,14 @@ const SIZE_CHART: [size: string, bust: string, length: string][] = [
   ["XXL", '44"', '31"'],
 ];
 const BUST_BY_SIZE: Record<string, string> = Object.fromEntries(SIZE_CHART.map(([s, bust]) => [s, bust]));
+
+/** The outfit guide's tabs, in order. */
+const INFO_TABS = [
+  { id: "details", mark: "✦", label: "Details" },
+  { id: "fabric", mark: "🌿", label: "Fabric" },
+  { id: "care", mark: "🫧", label: "Care" },
+] as const;
+type InfoTab = (typeof INFO_TABS)[number]["id"];
 
 export function QuickViewSheet({
   slide,
@@ -60,7 +68,18 @@ export function QuickViewSheet({
   const [chartOpen, setChartOpen] = useState(false);
   const [sizePrompt, setSizePrompt] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
-  const [infoTab, setInfoTab] = useState<"details" | "fabric" | "care">("details");
+  const [infoTab, setInfoTab] = useState<InfoTab>("details");
+  const tabIds = useId();
+  // Arrow keys, Home and End move between the guide's tabs (and open the one reached), as tabs should.
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const at = INFO_TABS.findIndex((t) => t.id === infoTab);
+    const to = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? INFO_TABS.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = INFO_TABS[(to + INFO_TABS.length) % INFO_TABS.length]!;
+    setInfoTab(next.id);
+    document.getElementById(`${tabIds}-${next.id}`)?.focus();
+  };
 
   // Reset only when another dress opens: the full details arriving for the same dress keep the view as it is.
   const openDress = slide ? (slide.productId ?? slide.key) : null;
@@ -247,14 +266,13 @@ export function QuickViewSheet({
               {(views.length > 1 || off > 0) && (
                 <div className="qv-stage-foot">
                   {views.length > 1 ? (
-                    <div className="qv-filmstrip" role="tablist" aria-label="Choose photo view">
+                    <div className="qv-filmstrip" role="group" aria-label="Choose photo view">
                       {views.map((v, i) => (
                         <button
                           key={v.src}
                           type="button"
-                          role="tab"
                           className={`qv-chip-img${i === viewAt ? " on" : ""}${v.full ? " is-full" : ""}`}
-                          aria-selected={i === viewAt}
+                          aria-current={i === viewAt ? "true" : undefined}
                           aria-label={`Show ${v.label} view`}
                           onClick={() => goView(i)}
                         >
@@ -402,37 +420,26 @@ export function QuickViewSheet({
 
               {/* Boutique Atelier Dossier Switcher: Story, Fabric, Wash Care */}
               <div className="qv-dossier">
-                <div className="qv-dossier-tabs" role="tablist" aria-label="Outfit guide">
-                  <button
-                    type="button"
-                    role="tab"
-                    className={`qv-dtab${infoTab === "details" ? " on" : ""}`}
-                    aria-selected={infoTab === "details"}
-                    onClick={() => setInfoTab("details")}
-                  >
-                    ✦ Details
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    className={`qv-dtab${infoTab === "fabric" ? " on" : ""}`}
-                    aria-selected={infoTab === "fabric"}
-                    onClick={() => setInfoTab("fabric")}
-                  >
-                    🌿 Fabric
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    className={`qv-dtab${infoTab === "care" ? " on" : ""}`}
-                    aria-selected={infoTab === "care"}
-                    onClick={() => setInfoTab("care")}
-                  >
-                    🫧 Care
-                  </button>
+                {/* Real tabs: each controls the panel below; only the open one is in the Tab order, arrows move between them. */}
+                <div className="qv-dossier-tabs" role="tablist" aria-label="Outfit guide" onKeyDown={onTabKey}>
+                  {INFO_TABS.map((t) => (
+                    <button
+                      key={t.id}
+                      id={`${tabIds}-${t.id}`}
+                      type="button"
+                      role="tab"
+                      className={`qv-dtab${infoTab === t.id ? " on" : ""}`}
+                      aria-selected={infoTab === t.id}
+                      aria-controls={`${tabIds}-panel`}
+                      tabIndex={infoTab === t.id ? 0 : -1}
+                      onClick={() => setInfoTab(t.id)}
+                    >
+                      <span aria-hidden="true">{t.mark}</span> {t.label}
+                    </button>
+                  ))}
                 </div>
 
-                <div className="qv-dossier-body" role="tabpanel">
+                <div className="qv-dossier-body" role="tabpanel" id={`${tabIds}-panel`} aria-labelledby={`${tabIds}-${infoTab}`} tabIndex={0}>
                   {infoTab === "details" && (
                     <div className="qv-dossier-pane">
                       <p className="qv-dquote">“{slide.details ?? slide.description}”</p>
