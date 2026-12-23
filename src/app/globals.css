@@ -1623,8 +1623,13 @@ main:has(> .arrivals) { overflow-x: clip; }
   cursor: pointer;
 }
 .likes-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.bag-summary-mini { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--mist); font-size: 12.5px; color: var(--plum); }
-.bag-summary-mini strong { font-family: var(--display); font-size: 16px; font-weight: 700; }
+/* The order form's summary: each line, delivery and total, the same as the saved order. */
+.bag-summary { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--mist); font-size: 12.5px; color: var(--plum); }
+.bag-summary-row { display: flex; justify-content: space-between; gap: 12px; }
+.bag-summary-row span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.bag-summary-row.is-total { align-items: baseline; padding-top: 6px; border-top: 1px dashed rgb(126 96 139 / .28); }
+.bag-summary-row strong { font-family: var(--display); font-size: 16px; font-weight: 700; }
+.bag-card.is-gone { opacity: .75; border-style: dashed; }
 .bag-back { min-height: 40px; border: 0; background: none; color: var(--mauve); font-size: 13px; font-weight: 600; }
 
 .bag-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 36px 14px 16px; }

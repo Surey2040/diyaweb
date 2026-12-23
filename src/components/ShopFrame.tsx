@@ -7,7 +7,7 @@ import { rupees } from "@/lib/format";
 import type { DeliveryRules } from "@/lib/pricing";
 import { hasFullDetails } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
-import { refreshCards, useBag } from "./bag-store";
+import { endBuyNow, refreshCards, useBag, useBuyNow } from "./bag-store";
 import { BagNotice } from "./BagNotice";
 import { BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, SearchIcon, UserIcon } from "./icons";
 import { Panel } from "./Panel";
@@ -74,8 +74,13 @@ export function ShopFrame({
   const [quickOpened, setQuickOpened] = useState(false);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const { likes, bag } = useBag();
+  const buyNow = useBuyNow();
   const pieces = bag.reduce((sum, l) => sum + l.qty, 0);
-  const setPanel = (name: PanelName) => startTransition(() => setPanelNow(name));
+  const setPanel = (name: PanelName) => {
+    // A Buy now checkout lasts while the bag panel is open.
+    if (name !== "bag") endBuyNow();
+    startTransition(() => setPanelNow(name));
+  };
   const close = () => setPanel(null);
 
   // Most visitors open a dress, so the quick view's code is fetched once the page has settled.
@@ -189,7 +194,7 @@ export function ShopFrame({
           </Panel>
           <Panel title="Search" open={panel === "search"} onClose={close}>{panel === "search" && <SearchPanel />}</Panel>
           <Panel title="Your likes" open={panel === "likes"} onClose={close}><LikesPanel /></Panel>
-          <Panel title="Your bag" edgeBag open={panel === "bag"} onClose={close}><BagPanel onClose={close} /></Panel>
+          <Panel title={buyNow ? "Buy now" : "Your bag"} edgeBag open={panel === "bag"} onClose={close}><BagPanel onClose={close} /></Panel>
 
           {quickOpened && (
             <QuickViewSheet

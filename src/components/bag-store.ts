@@ -111,8 +111,26 @@ export async function refreshCards() {
     return response.ok ? ((await response.json()) as ProductCard[]) : null;
   });
   const s = current();
-  update({ ...dropGone(s, checked, cards), cards: { ...s.cards, ...cards } });
+  const next = dropGone(s, checked, cards);
+  // Say which dresses left the bag, so a shorter bag is never a mystery.
+  const left = [...new Set(s.bag.filter((l) => !next.bag.some((n) => n.id === l.id)).map((l) => s.cards[l.id]?.name ?? "A dress"))];
+  update({ ...next, cards: { ...s.cards, ...cards } });
+  if (left.length) say(`${left.join(", ")} ${left.length === 1 ? "is" : "are"} no longer in the shop, so we took ${left.length === 1 ? "it" : "them"} out of your bag.`);
 }
+
+/*
+ * "Buy now": one dress checked out on its own, through the same order form as the bag (saved, kept, then sent on
+ * WhatsApp), without touching what is in the bag. Lives until the bag panel closes; never stored.
+ */
+export type BuyNow = { line: BagLine; card: ProductCard };
+let buyNow: BuyNow | null = null;
+const buyNowListeners = new Set<() => void>();
+const setBuyNowState = (next: BuyNow | null) => { buyNow = next; buyNowListeners.forEach((l) => l()); };
+const subscribeBuyNow = (listener: () => void) => { buyNowListeners.add(listener); return () => buyNowListeners.delete(listener); };
+export const useBuyNow = () => useSyncExternalStore(subscribeBuyNow, () => buyNow, () => null);
+/** Starts a Buy now checkout of one piece; open the bag panel after. */
+export const startBuyNow = (card: ProductCard, size = "") => setBuyNowState({ line: { id: card.id, size, qty: 1 }, card });
+export const endBuyNow = () => { if (buyNow) setBuyNowState(null); };
 
 /* A short message for the shopper (like "likes are full"), shown by <BagNotice /> in the shop frame. */
 let notice = { text: "", at: 0 };

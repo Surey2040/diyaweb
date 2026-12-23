@@ -5,7 +5,7 @@ import { rupees, whatsappUrl } from "@/lib/format";
 import { shortDate } from "@/lib/pricing";
 import { cardFromSlide, careTiles, coverOf, discountPercent, fabricCareDetails, fewLeftFor, relatedItems } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
-import { addToBag, toggleLike, useBag } from "./bag-store";
+import { addToBag, startBuyNow, toggleLike, useBag } from "./bag-store";
 import { flyToBag } from "./QuickPick";
 import {
   CrossIcon,
@@ -181,13 +181,14 @@ export function QuickViewSheet({
     setAddedToast(selectedSize ? `Added Size ${selectedSize} to bag` : "Added to your bag");
   };
 
-  const onBuyFallback = () => {
+  // Buy now: this one dress goes through the order form (saved, pieces kept, then WhatsApp); the bag is left alone.
+  const onBuyNow = () => {
     if (!card || !slide || soldOutDress) return;
     if (needsSize) {
       guideToSize();
       return;
     }
-    addToBag(card, selectedSize);
+    startBuyNow(card, selectedSize);
     onClose();
     openPanel("bag");
   };
@@ -206,11 +207,6 @@ export function QuickViewSheet({
         ...(dressLink ? [`Link: ${dressLink}`] : []),
       ]
     : [];
-
-  const expressMessage = slide
-    ? [`Hi Diya Closet! I'd like to buy this dress:`, "", ...dressDetails, "", `Could you confirm availability?`].join("\n")
-    : "";
-  const buyNowWaUrl = whatsapp && slide && !needsSize && !soldOutDress ? whatsappUrl(whatsapp, expressMessage) : null;
 
   const dressInquiryMsg = slide
     ? [`Hi Diya Closet! I have a question about this dress:`, "", ...dressDetails, "", `Please share fit, stock & care details.`].join("\n")
@@ -580,24 +576,9 @@ export function QuickViewSheet({
                 {addedToast ? "Add +1 more" : "Add to bag"}
               </button>
 
-              {buyNowWaUrl ? (
-                <a
-                  className="qv-primary"
-                  href={buyNowWaUrl}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"} <span aria-hidden="true">↗</span>
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  className="qv-primary"
-                  onClick={onBuyFallback}
-                >
-                  {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"} <span aria-hidden="true">↗</span>
-                </button>
-              )}
+              <button type="button" className="qv-primary" onClick={onBuyNow}>
+                {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"}
+              </button>
               </>
             )}
           </div>

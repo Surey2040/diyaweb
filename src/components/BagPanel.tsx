@@ -6,7 +6,7 @@ import { submitOrder } from "@/app/actions";
 import { priceText, rupees } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
 import { cardFromSlide, availableSizesOf, coverOf, fewLeftFor } from "@/lib/quick-view";
-import { addToBag, changeLine, emptyBag, MAX_QTY, toggleLike, useBag, type BagLine } from "./bag-store";
+import { addToBag, changeLine, emptyBag, MAX_QTY, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
 import { Photo } from "./Photo";
 import { useDeliveryRules, useQuickView, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
@@ -37,7 +37,11 @@ function forgetCheckoutKey() {
 }
 
 export function BagPanel({ onClose }: { onClose: () => void }) {
-  const { bag, likes, cards } = useBag();
+  const { bag: savedBag, likes, cards: savedCards } = useBag();
+  // "Buy now" checks out one dress on its own; the bag stays as it is.
+  const buyNow = useBuyNow();
+  const bag = buyNow ? [buyNow.line] : savedBag;
+  const cards = buyNow ? { ...savedCards, [buyNow.card.id]: buyNow.card } : savedCards;
   const catalog = useShopCatalog();
   const rules = useDeliveryRules();
   const openQuickView = useQuickView();
@@ -48,6 +52,15 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   const [placed, setPlaced] = useState<{ code: string; whatsapp: string | null } | null>(null);
   const [sending, startSending] = useTransition();
   const whatsapp = useShopWhatsapp();
+
+  // A Buy now goes straight to the name and phone; when it ends, the bag shows again.
+  const [shownBuyNow, setShownBuyNow] = useState(buyNow);
+  if (shownBuyNow !== buyNow) {
+    setShownBuyNow(buyNow);
+    setStep(buyNow ? "details" : "bag");
+    setError("");
+    setPlaced(null);
+  }
 
   if (placed) {
     return (
@@ -84,10 +97,13 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
     );
   }
 
+  // One checked list for what is shown, totalled and sent. A line with no dress details (never expected, but
+  // possible with an old saved bag) is shown as unavailable, never charged and never sent.
   const lines = bag.flatMap((line) => {
     const card = cards[line.id];
     return card ? [{ line, card }] : [];
   });
+  const missing = bag.filter((line) => !cards[line.id]);
   const count = lines.reduce((sum, { line }) => sum + line.qty, 0);
   const fullyPriced = lines.every(({ card }) => card.price > 0);
   const subtotal = lines.reduce((sum, { line, card }) => sum + card.price * line.qty, 0);
@@ -122,6 +138,8 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
     : [];
 
   function goToDetails() {
+    if (missing.length) return setError("Remove the dress that is no longer available to go on.");
+    if (!lines.length) return;
     const sold = lines.find(({ card }) => !card.inStock);
     const unsized = lines.find(({ line, card }) => card.sizes.length > 0 && !card.sizes.includes(line.size));
     // The last few pieces of a size are asked for on WhatsApp, not ordered from the bag.
@@ -144,29 +162,48 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   function send(form: FormData) {
     startSending(async () => {
       try {
+        // Exactly the lines shown and totalled above.
+        const items = lines.map(({ line }) => line);
         const result = await submitOrder({
-          name: form.get("name"), phone: form.get("phone"), address: form.get("address"), note: form.get("note"), items: bag,
-          requestKey: checkoutKey(bag),
+          name: form.get("name"), phone: form.get("phone"), address: form.get("address"), note: form.get("note"), items,
+          requestKey: checkoutKey(items),
         });
         if (!result.ok) return setError(result.error);
         setPlaced(result);
         forgetCheckoutKey();
-        emptyBag();
+        // A Buy now leaves the bag alone.
+        if (!buyNow) emptyBag();
       } catch {
         setError("No connection. Check your internet and try again.");
       }
     });
   }
 
-  if (step === "details") {
+  // A Buy now is always the form: its one dress is never edited in the bag view (that would change the real bag).
+  if (step === "details" || buyNow) {
     return (
       <form className="bag-form" onSubmit={(e) => { e.preventDefault(); send(new FormData(e.currentTarget)); }}>
-        {fullyPriced && (
-          <div className="bag-summary-mini">
-            <span>{count} {count === 1 ? "item" : "items"} · Total payable</span>
-            <strong>{rupees(grandTotal)}</strong>
-          </div>
-        )}
+        {/* What is being ordered, with delivery and total: the same lines the order will hold. */}
+        <div className="bag-summary">
+          {lines.map(({ line, card }) => (
+            <div className="bag-summary-row" key={`${line.id}-${line.size}`}>
+              <span>{card.name}{line.size ? ` · ${line.size}` : ""}{line.qty > 1 ? ` × ${line.qty}` : ""}</span>
+              <span>{card.price > 0 ? rupees(card.price * line.qty) : priceText(card.price)}</span>
+            </div>
+          ))}
+          {fullyPriced && (
+            <>
+              <div className="bag-summary-row">
+                <span>Delivery</span>
+                <span className={deliveryFee === 0 ? "bag-free" : undefined}>{deliveryFee === 0 ? "FREE" : rupees(deliveryFee)}</span>
+              </div>
+              <div className="bag-summary-row is-total">
+                <span>Total payable</span>
+                <strong>{rupees(grandTotal)}</strong>
+              </div>
+            </>
+          )}
+        </div>
         <label>Your name<input name="name" autoComplete="name" required minLength={2} maxLength={80} placeholder="Priya S" /></label>
         <label>Phone number<input name="phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} placeholder="98765 43210" /></label>
         <details className="bag-more">
@@ -178,7 +215,15 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
         </details>
         {error && <p className="gentle-hint" role="status">{error}</p>}
         <button className="bag-cta" disabled={sending}>{sending ? "Saving your order…" : "Confirm & send on WhatsApp ↗"}</button>
-        <button type="button" className="bag-back" onClick={() => { setError(""); setStep("bag"); }}>← Back to bag</button>
+        <p className="bag-note">
+          No payment now · We save your order and confirm stock on WhatsApp
+          {rules.paymentMethods && <><br />Pay by {rules.paymentMethods} after we confirm</>}
+        </p>
+        {buyNow ? (
+          <button type="button" className="bag-back" onClick={onClose}>Cancel</button>
+        ) : (
+          <button type="button" className="bag-back" onClick={() => { setError(""); setStep("bag"); }}>← Back to bag</button>
+        )}
       </form>
     );
   }
@@ -363,9 +408,22 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
             </article>
           );
         })}
+        {missing.map((line) => (
+          <article className="bag-card is-gone" key={`gone-${line.id}-${line.size}`}>
+            <div className="bag-card-body">
+              <div className="bag-card-head">
+                <strong>A dress that is no longer available</strong>
+                <span className="bag-price">Not charged</span>
+              </div>
+              <div className="bag-controls">
+                <button type="button" className="bag-remove" onClick={() => changeLine(line, null)}>Remove</button>
+              </div>
+            </div>
+          </article>
+        ))}
       </div>
 
-      {fullyPriced && (
+      {lines.length > 0 && fullyPriced && (
         <div className="bag-bill">
           <div className="bag-bill-row">
             <span>Bag total ({count} {count === 1 ? "item" : "items"})</span>
@@ -385,9 +443,11 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
       {error && <p className="gentle-hint" role="status">{error}</p>}
 
       <div className="bag-foot">
-        <button type="button" className="bag-cta" onClick={goToDetails}>
-          {fullyPriced ? `Order these · ${rupees(grandTotal)}` : "Order these"} <span aria-hidden="true">↗</span>
-        </button>
+        {lines.length > 0 && (
+          <button type="button" className="bag-cta" onClick={goToDetails}>
+            {fullyPriced ? `Order these · ${rupees(grandTotal)}` : "Order these"} <span aria-hidden="true">↗</span>
+          </button>
+        )}
         <p className="bag-note">
           No payment now · We confirm stock on WhatsApp first
           {rules.paymentMethods && <><br />Pay by {rules.paymentMethods} after we confirm</>}

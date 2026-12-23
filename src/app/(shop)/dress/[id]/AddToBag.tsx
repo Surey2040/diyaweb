@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addToBag } from "@/components/bag-store";
+import { addToBag, startBuyNow } from "@/components/bag-store";
 import { LikeButton } from "@/components/DressCard";
 import { useOpenPanel, useShopWhatsapp } from "@/components/ShopFrame";
 import { SizePicker } from "@/components/SizePicker";
@@ -23,12 +23,12 @@ export function AddToBag({ card }: { card: ProductCard }) {
     openPanel("bag");
   }
 
-  const expressMsg = [
-    `Hi Diya Closet! I'd like to buy:`,
-    `- ${card.name}${size ? `, Size ${size}` : ""}${card.price > 0 ? ` (${rupees(card.price)})` : ""}`,
-    `Could you confirm availability?`,
-  ].join("\n");
-  const waHref = whatsapp && !needsPick ? whatsappUrl(whatsapp, expressMsg) : null;
+  // Buy now saves an order for this one dress (the bag is left alone), then sends it on WhatsApp.
+  function buyNow() {
+    if (needsPick) return setNeedSize(true);
+    startBuyNow(card, size);
+    openPanel("bag");
+  }
   // The last few pieces of a size are asked for on WhatsApp, so the shop decides who gets them.
   const few = whatsapp && !needsPick ? fewLeftFor(card, size) : 0;
   const keepMsg = [
@@ -50,17 +50,9 @@ export function AddToBag({ card }: { card: ProductCard }) {
         ) : card.inStock ? (
           <>
             <button type="button" className="btn" onClick={add}>Add to bag</button>
-            {waHref ? (
-              <a className="btn light" href={waHref} target="_blank" rel="noopener">
-                {card.price > 0 ? `Buy now · ${rupees(card.price)} ↗` : "Buy now ↗"}
-              </a>
-            ) : (
-              whatsapp && (
-                <button type="button" className="btn light" onClick={() => setNeedSize(true)}>
-                  {card.price > 0 ? `Buy now · ${rupees(card.price)} ↗` : "Buy now ↗"}
-                </button>
-              )
-            )}
+            <button type="button" className="btn light" onClick={buyNow}>
+              {card.price > 0 ? `Buy now · ${rupees(card.price)}` : "Buy now"}
+            </button>
           </>
         ) : (
           <p>Sold out</p>
