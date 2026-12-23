@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { openLocal, type Db } from "@/db/client";
-import { products, reviews } from "@/db/schema";
+import { collections, orderItems, orders, products, reviews } from "@/db/schema";
 import { seedIfEmpty } from "@/db/seed";
 import { hasFullDetails } from "@/lib/quick-view";
 
@@ -55,6 +55,28 @@ describe("what every shop page carries", () => {
 
     for (const id of [String(hidden!.id), "999999", "abc", "-1", "1.5"]) expect((await ask(id)).status).toBe(404);
     await db.update(products).set({ hidden: false }).where(eq(products.id, hidden!.id));
+  });
+
+  it("orders a collection page: selling well first, Ask price after priced, sold out last", async () => {
+    const { getCollectionSlides } = await queries();
+    const [group] = await db.insert(collections).values({ slug: "rank-test", name: "Rank test", position: 99 }).returning();
+    const add = (name: string, f: Partial<typeof products.$inferInsert>, day: number) =>
+      ({ name, price: 500, sizes: ["M"], collectionId: group!.id, createdAt: new Date(Date.UTC(2026, 0, day)), ...f });
+    const made = await db.insert(products).values([
+      add("Sold out", { inStock: false }, 9),
+      add("Ask price", { price: 0 }, 8),
+      add("Plain", {}, 2),
+      add("Best seller", {}, 1),
+    ]).returning({ id: products.id, name: products.name });
+    const best = made.find((p) => p.name === "Best seller")!;
+    const [order] = await db.insert(orders).values({ code: "RANK1", name: "A", phone: "9000000000", total: 1000, fullyPriced: true }).returning();
+    await db.insert(orderItems).values({ orderId: order!.id, productId: best.id, name: "Best seller", size: "M", qty: 2, price: 500 });
+    // A cancelled order counts for nothing.
+    const [gone] = await db.insert(orders).values({ code: "RANK2", name: "B", phone: "9000000001", total: 500, fullyPriced: true, status: "cancelled" }).returning();
+    const plain = made.find((p) => p.name === "Plain")!;
+    await db.insert(orderItems).values({ orderId: gone!.id, productId: plain.id, name: "Plain", size: "M", qty: 5, price: 500 });
+
+    expect((await getCollectionSlides(group!.id)).map((s) => s.title)).toEqual(["Best seller", "Plain", "Ask price", "Sold out"]);
   });
 
   it("shows only the newest reviews on shop pages; admin sees them all", async () => {

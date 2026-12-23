@@ -1,11 +1,12 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
 import type { ArrivalSlide } from "@/components/ArrivalsCarousel";
 import { getDb } from "@/db/client";
-import { collections, gallery, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
+import { collections, gallery, orderItems, orders, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
 import { photoUrl } from "./format";
 import { priceToday, todayInIndia } from "./pricing";
+import { rankDresses, SALES_DAYS, type RankFacts } from "./ranking";
 import { fewLeftOf } from "./stock";
 
 /** What the shop's dress cards and the bag need. `price` is today's price; `sizes` are the ones still in stock. */
@@ -152,9 +153,34 @@ export async function getArrivals(): Promise<ArrivalSlide[]> {
     .map((p) => toSlide(p, today));
 }
 
+/** Pieces of each dress in orders of the last SALES_DAYS days (cancelled ones left out). Read once per page view. */
+export const getRecentSales = cache(async (): Promise<Map<number, number>> => {
+  const db = await getDb();
+  const since = new Date(Date.now() - SALES_DAYS * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select({ id: orderItems.productId, sold: sql<number>`sum(${orderItems.qty})::int` })
+    .from(orderItems)
+    .innerJoin(orders, eq(orders.id, orderItems.orderId))
+    .where(and(ne(orders.status, "cancelled"), gte(orders.createdAt, since), isNotNull(orderItems.productId)))
+    .groupBy(orderItems.productId);
+  return new Map(rows.map((r) => [r.id!, Number(r.sold)]));
+});
+
+/** The ranking facts of a dress (see src/lib/ranking.ts). */
+const rankFacts = (p: ProductRow, sales: Map<number, number>, today: string): RankFacts => ({
+  id: p.id,
+  inStock: toCard(p, today).inStock,
+  isNew: p.isNew,
+  sold: sales.get(p.id) ?? 0,
+  price: priceToday(p, p.collection, today).price,
+  createdAt: p.createdAt,
+});
+
+/** A collection page's dresses in the shop's order: buyable first, sold out last (src/lib/ranking.ts). */
 export async function getCollectionSlides(id: number): Promise<ArrivalSlide[]> {
   const today = todayInIndia();
-  return (await getShopProducts()).filter((p) => p.collectionId === id).map((p) => toSlide(p, today));
+  const [all, sales] = await Promise.all([getShopProducts(), getRecentSales()]);
+  return rankDresses(all.filter((p) => p.collectionId === id), (p) => rankFacts(p, sales, today)).map((p) => toSlide(p, today));
 }
 
 /** One dress, hidden or not: admin edits hidden ones, and the dress page checks `hidden` itself. */
