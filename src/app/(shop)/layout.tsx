@@ -19,6 +19,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   const delivery = { deliveryFee: shop.deliveryFee, freeDeliveryFrom: shop.freeDeliveryFrom };
   const chatUrl = shop.whatsapp ? whatsappUrl(shop.whatsapp, "Hi Diya Closet!") : null;
   const links: NavLink[] = [
+    { href: "/shop", label: "Shop all" },
     ...(all.some((p) => p.isNew) ? [{ href: "/#arrivals", label: "New arrivals" }] : []),
     { href: "/#collections", label: "Collections" },
     // The Catalogue section only shows when a dress is in it, so only link to it then.

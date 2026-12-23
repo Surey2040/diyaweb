@@ -176,6 +176,13 @@ const rankFacts = (p: ProductRow, sales: Map<number, number>, today: string): Ra
   createdAt: p.createdAt,
 });
 
+/** Every shown dress's id in the shop's order, for /shop (the dresses themselves come with the layout's catalog). */
+export async function getRankedShopIds(): Promise<number[]> {
+  const today = todayInIndia();
+  const [all, sales] = await Promise.all([getShopProducts(), getRecentSales()]);
+  return rankDresses(all, (p) => rankFacts(p, sales, today)).map((p) => p.id);
+}
+
 /** A collection page's dresses in the shop's order: buyable first, sold out last (src/lib/ranking.ts). */
 export async function getCollectionSlides(id: number): Promise<ArrivalSlide[]> {
   const today = todayInIndia();
