@@ -128,9 +128,16 @@ export const orders = pgTable(
     status: orderStatus().notNull().default("new"),
     /** True while this order's pieces are taken out of the dresses' stock (from placing it until it is cancelled). */
     stockTaken: boolean("stock_taken").notNull().default(false),
+    /** The shopper's IP from a trusted source (src/lib/client-ip.ts), for the per-IP order limit. Null when unknown. */
+    ip: text(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("orders_code").on(t.code), index("orders_phone").on(t.phone, t.createdAt)],
+  (t) => [
+    uniqueIndex("orders_code").on(t.code),
+    index("orders_phone").on(t.phone, t.createdAt),
+    index("orders_ip").on(t.ip, t.createdAt),
+    index("orders_time").on(t.createdAt),
+  ],
 );
 
 /** Name and price are copied, so old orders stay right when a dress changes. */

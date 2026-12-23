@@ -57,6 +57,17 @@ npm run db:setup
    - `SESSION_SECRET` (32 letters-ku mela)
    - `SITE_URL` (example: `https://www.example.com`)
 
+### Real visitor IP
+
+Order limit (oru IP-ku oru mani nerathula 8 orders) real IP theriyanum. Browser anuppura `X-Forwarded-For`-a site nambaadhu, adhu fake-aa irukkalaam. Hosting-ku etha maari **onnu** set pannunga:
+
+- **Vercel:** onnum venaam.
+- **AWS, Load Balancer mattum (EC2 / ECS / Elastic Beanstalk):** `TRUSTED_PROXY_COUNT=1`
+- **AWS, CloudFront → Load Balancer:** `TRUSTED_PROXY_COUNT=2`, illa CloudFront origin request policy-la `CloudFront-Viewer-Address` header-a on panni `TRUSTED_IP_HEADER=CloudFront-Viewer-Address`
+- **App-ku munnaadi proxy illa:** edhuvum set pannaadheenga.
+
+Edhuvum set pannalanaa IP limit skip aagum. Phone limit-um (oru number-ku 5) shop limit-um (mothama oru mani nerathula 30 orders) appavum vela seyyum. Thappaana number set pannaadheenga: adhigamaa pottaa IP theriyaadhu, kammiyaa pottaa proxy IP-a customer IP-nu edukkum.
+
 Database address potta apram computer-la odura site-um adhe online database-a dhaan use pannum. Test panna mattum venum-na `DATABASE_URL`-a kaaliyaa vidunga.
 
 ## Code enga irukku

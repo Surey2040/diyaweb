@@ -49,18 +49,35 @@ function stockProblem(name: string, size: string, leftRaw: number, qty: number, 
   return null;
 }
 
-/** Saves an order. Names and prices always come from the database, never from the browser. */
-export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
+/**
+ * Orders allowed in one hour. All three together stop a flood: a new phone number for every order still hits
+ * the IP limit, and many IPs still hit the shop-wide cap. Real shoppers place one or two.
+ */
+export const ORDER_LIMITS = { perPhone: 5, perIp: 8, shop: 30 } as const;
+
+/**
+ * Saves an order. Names and prices always come from the database, never from the browser.
+ * `ip` is the shopper's address from a trusted source (src/lib/client-ip.ts), or null when unknown.
+ */
+export async function placeOrder(db: Db, raw: unknown, ip: string | null = null): Promise<OrderResult> {
   const parsed = orderInput.safeParse(raw);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   const input = parsed.data;
 
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-  const [recent] = await db
-    .select({ n: count() })
-    .from(orders)
-    .where(and(eq(orders.phone, input.phone), gt(orders.createdAt, hourAgo)));
-  if ((recent?.n ?? 0) >= 5) return { ok: false, error: "You placed many orders just now. Message us on WhatsApp instead." };
+  const lastHour = gt(orders.createdAt, hourAgo);
+  const [[byPhone], [byIp], [byShop]] = await Promise.all([
+    db.select({ n: count() }).from(orders).where(and(eq(orders.phone, input.phone), lastHour)),
+    // Unknown IP: no per-IP limit (never one shared bucket for everybody); the phone and shop limits still apply.
+    ip ? db.select({ n: count() }).from(orders).where(and(eq(orders.ip, ip), lastHour)) : Promise.resolve([{ n: 0 }]),
+    db.select({ n: count() }).from(orders).where(lastHour),
+  ]);
+  if ((byShop?.n ?? 0) >= ORDER_LIMITS.shop) {
+    return { ok: false, error: "We are getting a lot of orders right now. Message us on WhatsApp and we will take yours there." };
+  }
+  if ((byPhone?.n ?? 0) >= ORDER_LIMITS.perPhone || (byIp?.n ?? 0) >= ORDER_LIMITS.perIp) {
+    return { ok: false, error: "You placed many orders just now. Message us on WhatsApp instead." };
+  }
 
   // Ids from before the dresses moved into the database were below 1: those dresses are sold under new ids now.
   if (input.items.some((i) => i.id < 1 || i.id >= 2 ** 31)) return { ok: false, error: GONE };
@@ -136,7 +153,7 @@ export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
       }
       const [order] = await tx
         .insert(orders)
-        .values({ code, name: input.name, phone: input.phone, address: input.address, note: input.note, total, fullyPriced, stockTaken: true })
+        .values({ code, name: input.name, phone: input.phone, address: input.address, note: input.note, total, fullyPriced, stockTaken: true, ip })
         .returning({ id: orders.id });
       await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
     });
