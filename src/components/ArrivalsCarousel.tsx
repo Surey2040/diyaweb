@@ -174,7 +174,8 @@ function MobileArrivalCard({
             }}
           >
             {views.map((v, i) => (
-              <div key={v.src} className={`mv-pane${v.full ? " is-full" : ""}`}>
+              // Keyed by slot, not by photo: the same photo may be in two slots.
+              <div key={`${i}-${v.label}`} className={`mv-pane${v.full ? " is-full" : ""}`}>
                 {/* A card is ~170px wide: the 600px photo is plenty. The section sits below the hero, so nothing here
                     loads early and competes with it; the second view loads when swiped near. */}
                 <img

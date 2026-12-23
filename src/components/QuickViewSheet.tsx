@@ -255,7 +255,8 @@ export function QuickViewSheet({
               <div className="qv-track" ref={trackRef} onScroll={onGalleryScroll}>
                 {views.length > 0 ? (
                   views.map((v, i) => (
-                    <div key={v.src} className={`qv-pane${v.full ? " is-full" : ""}`}>
+                    // Keyed by slot, not by photo: the same photo may be in two slots (front and side).
+                    <div key={`${i}-${v.label}`} className={`qv-pane${v.full ? " is-full" : ""}`}>
                       <img
                         src={v.src}
                         alt={`${slide.title} - ${v.label}`}
@@ -276,7 +277,7 @@ export function QuickViewSheet({
                     <div className="qv-filmstrip" role="group" aria-label="Choose photo view">
                       {views.map((v, i) => (
                         <button
-                          key={v.src}
+                          key={`${i}-${v.label}`}
                           type="button"
                           className={`qv-chip-img${i === viewAt ? " on" : ""}${v.full ? " is-full" : ""}`}
                           aria-current={i === viewAt ? "true" : undefined}
