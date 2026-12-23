@@ -198,7 +198,8 @@ export function QuickViewSheet({
   };
 
   // The dress's own page, so the shop sees exactly which piece (WhatsApp also shows its photo preview).
-  const dressPath = slide?.productId ? `/dress/${slide.productId}` : slide?.href.startsWith("/") ? slide.href : "";
+  const dressPath = slide?.href.startsWith("/dress/") ? slide.href
+    : slide?.productId ? `/dress/${slide.productId}` : slide?.href.startsWith("/") ? slide.href : "";
   // The page gets its full address from the server (the same on the server and in the browser, so nothing jumps).
   const dressLink = pageLink ?? (dressPath && typeof window !== "undefined" ? `${window.location.origin}${dressPath}` : "");
   const priceLine = price > 0 ? `Price: ${rupees(price)}${mrp > price ? ` (MRP ${rupees(mrp)})` : ""}` : "";

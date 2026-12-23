@@ -142,11 +142,14 @@ export const orders = pgTable(
     ip: text(),
     /** The bag's checkout key: sending the same checkout again returns this order instead of making a second one. */
     requestKey: text("request_key"),
+    /** Random, unguessable: the shopper's link to the order's status page (/order/{token}). Shows no name, phone or address. */
+    viewToken: uuid("view_token").notNull().defaultRandom(),
     createdAt: createdAt(),
   },
   (t) => [
     check("order_total_not_negative", sql`${t.total} >= 0`),
     uniqueIndex("orders_code").on(t.code),
+    uniqueIndex("orders_view_token").on(t.viewToken),
     uniqueIndex("orders_request_key").on(t.requestKey),
     index("orders_phone").on(t.phone, t.createdAt),
     index("orders_ip").on(t.ip, t.createdAt),

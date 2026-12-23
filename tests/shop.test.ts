@@ -52,6 +52,12 @@ describe("orders", () => {
     expect(text).toContain("https://wa.me/919999999999");
     expect(text).toContain(result.code);
     expect(text).toContain("Printed kurti, size L x 2 (₹2,500)");
+    // The order's own status page: a random link, the same in the reply and in the message.
+    expect(result.statusPath).toMatch(/^\/order\/[0-9a-f-]{36}$/);
+    expect(text).toContain(`Order status: `);
+    expect(text).toContain(result.statusPath);
+    const [saved] = await db.select().from(orders).where(eq(orders.code, result.code));
+    expect(`/order/${saved!.viewToken}`).toBe(result.statusPath);
   });
 
   it("saves a free-size dress without a size and says Free size, even when a size came with it", async () => {

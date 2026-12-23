@@ -3219,3 +3219,29 @@ html:has(.qv-page) .m-dock { display: none; }
 .help-contact { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .help-contact-lines { margin: 0; font-size: 14px; line-height: 1.7; white-space: pre-line; color: var(--mauve); }
 .qv-help-link { display: inline-flex; align-items: center; min-height: 40px; font-size: 13px; font-weight: 600; color: var(--plum); text-underline-offset: 3px; }
+/* ========== COLLECTIONS INDEX (/collections) ========== */
+.collections-index { padding-top: 22px; padding-bottom: 72px; }
+.ci-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 760px) { .ci-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; } }
+.ci-card { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--ink); }
+.ci-photo { display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 18px; background: #efe7f2; }
+.ci-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .ci-card:hover .ci-photo img { transform: scale(1.03); } }
+.ci-name { margin-top: 6px; font-size: 16px; font-weight: 600; color: var(--plum); }
+.ci-meta { font-size: 13px; color: var(--mauve); }
+.ci-all { display: inline-flex; align-items: center; min-height: 44px; margin-top: 20px; }
+/* ========== ORDER STATUS (/order/{token}): the shopper's own order, nothing personal ========== */
+.order-page { max-width: 760px; padding-top: 22px; padding-bottom: 72px; }
+.order-say { margin: 0 0 14px; font-size: 15px; line-height: 1.55; }
+.order-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.order-steps li { padding-top: 10px; border-top: 4px solid #e6dcea; font-size: 12.5px; font-weight: 600; color: var(--mauve); }
+.order-steps li[data-done] { border-top-color: var(--plum); color: var(--plum); }
+.order-lines { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.order-lines li { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.order-lines small { display: block; font-size: 13px; color: var(--mauve); }
+.order-lines b { white-space: nowrap; font-weight: 600; }
+.order-sum { display: grid; gap: 6px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #eee5f1; font-size: 15px; }
+.order-sum div { display: flex; justify-content: space-between; }
+.order-sum dd { margin: 0; }
+.order-total { font-weight: 700; color: var(--plum); }
+.bag-done-status { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--plum); text-underline-offset: 4px; }

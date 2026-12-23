@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { dressIdFrom, dressPath } from "@/lib/dress-url";
 import { photoUrl, rupees } from "@/lib/format";
 import { priceToday } from "@/lib/pricing";
 import { getProduct, getReviews, toCard, toSlide } from "@/lib/queries";
@@ -10,13 +11,21 @@ import { DressDetail } from "./DressDetail";
 
 type Props = { params: Promise<{ id: string }> };
 
+/**
+ * The dress in the address (/dress/maroon-kurti-12: the number finds it). An old /dress/12, or a name changed
+ * since the link was shared, is sent on (308) to today's address, so every dress has one address.
+ */
 async function load(params: Props["params"]) {
-  const id = Number((await params).id);
-  const product = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await getProduct(id) : undefined;
-  return product && !product.hidden ? product : notFound();
+  const part = (await params).id;
+  const id = dressIdFrom(part);
+  const product = id ? await getProduct(id) : undefined;
+  if (!product || product.hidden) notFound();
+  const path = dressPath(product.id, product.name);
+  if (`/dress/${part}` !== path) permanentRedirect(path);
+  return product;
 }
 
-const pageUrl = (id: number) => `/dress/${id}`;
+const pageUrl = (p: { id: number; name: string }) => dressPath(p.id, p.name);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params);
@@ -33,8 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: p.name,
     description,
-    alternates: { canonical: pageUrl(p.id) },
-    openGraph: { ...ogBase, url: pageUrl(p.id), title: `${p.name} | Diya Closet`, description, images: [cover ? ogPhoto(cover, p.name) : DEFAULT_OG_IMAGE] },
+    alternates: { canonical: pageUrl(p) },
+    openGraph: { ...ogBase, url: pageUrl(p), title: `${p.name} | Diya Closet`, description, images: [cover ? ogPhoto(cover, p.name) : DEFAULT_OG_IMAGE] },
   };
 }
 
@@ -42,11 +51,12 @@ export default async function DressPage({ params }: Props) {
   const [p, reviews] = await Promise.all([load(params), getReviews()]);
   const { price, offerEnds } = priceToday(p, p.collection);
   const card = toCard(p);
-  const link = new URL(pageUrl(p.id), SITE).href;
+  const link = new URL(pageUrl(p), SITE).href;
   const crumbs = [
     { name: "Home", href: "/" },
+    { name: "Collections", href: "/collections" },
     ...(p.collection ? [{ name: p.collection.name, href: `/collections/${encodeURIComponent(p.collection.slug)}` }] : []),
-    { name: p.name, href: pageUrl(p.id) },
+    { name: p.name, href: pageUrl(p) },
   ];
   const jsonLd = dressJsonLd({
     id: p.id,

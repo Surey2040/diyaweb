@@ -53,7 +53,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const [unsizedId, setUnsizedId] = useState<number | null>(null);
   const [pickingUpsell, setPickingUpsell] = useState<string | null>(null);
-  const [placed, setPlaced] = useState<{ code: string; whatsapp: string | null } | null>(null);
+  const [placed, setPlaced] = useState<{ code: string; statusPath: string; whatsapp: string | null } | null>(null);
   const [sending, startSending] = useTransition();
   const whatsapp = useShopWhatsapp();
 
@@ -82,6 +82,8 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
             Send on WhatsApp <span aria-hidden="true">↗</span>
           </a>
         )}
+        {/* Its own private page (status, pieces, total); the WhatsApp message carries the same link. */}
+        <a className="bag-done-status" href={placed.statusPath} target="_blank" rel="noopener">See your order status</a>
       </div>
     );
   }

@@ -4,6 +4,7 @@ import { cache } from "react";
 import type { ArrivalSlide } from "@/components/ArrivalsCarousel";
 import { getDb } from "@/db/client";
 import { collections, gallery, orderItems, orders, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
+import { dressPath } from "./dress-url";
 import { photoUrl } from "./format";
 import { priceToday, todayInIndia } from "./pricing";
 import { rankDresses, SALES_DAYS, type RankFacts } from "./ranking";
@@ -75,7 +76,7 @@ export function toSlide(p: ProductRow, today = todayInIndia()): ArrivalSlide {
   return {
     key: `p-${p.id}`,
     productId: p.id,
-    href: `/dress/${p.id}`,
+    href: dressPath(p.id, p.name),
     image: views[0]?.src ?? null,
     thumb: views[0]?.thumb ?? null,
     title: p.name,

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { MouseEvent } from "react";
+import { dressPath } from "@/lib/dress-url";
 import { priceText } from "@/lib/format";
 import { isPlainClick, slideFromCard } from "@/lib/quick-view";
 import type { ProductCard } from "@/lib/queries";
@@ -34,7 +35,7 @@ export function DressCard({ card, copy = false }: { card: ProductCard & { descri
   return (
     <article className={copy ? "card copy" : "card"} aria-hidden={copy || undefined}>
       <div className="photo">
-        <Link href={`/dress/${card.id}`} tabIndex={tabIndex} aria-label={card.name} onClick={quickView}><Photo id={card.photo} alt={card.name} /></Link>
+        <Link href={dressPath(card.id, card.name)} tabIndex={tabIndex} aria-label={card.name} onClick={quickView}><Photo id={card.photo} alt={card.name} /></Link>
         <button
           type="button"
           className={`card-heart like${liked ? " on" : ""}`}
@@ -48,7 +49,7 @@ export function DressCard({ card, copy = false }: { card: ProductCard & { descri
         <QuickPick card={card} className="card-plus" tabIndex={tabIndex} />
       </div>
       <div className="info">
-        <Link href={`/dress/${card.id}`} tabIndex={tabIndex} className="info-link" onClick={quickView}>
+        <Link href={dressPath(card.id, card.name)} tabIndex={tabIndex} className="info-link" onClick={quickView}>
           <h3>{card.name}</h3>
           <span>{card.inStock ? priceText(card.price) : "Sold out"}</span>
         </Link>

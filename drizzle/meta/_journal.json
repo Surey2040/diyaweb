@@ -85,6 +85,13 @@
       "when": 1798045557541,
       "tag": "0011_db_invariants",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798046583383,
+      "tag": "0012_order_view_token",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,7 @@ import { orderItems, orders, products, settings } from "@/db/schema";
 import { cleanPhone, PHONE_HELP, rupees, sizeLabel, whatsappUrl } from "./format";
 import { BAG_FULL, MAX_PIECES } from "./order-rules";
 import { deliveryFor, priceToday, todayInIndia } from "./pricing";
+import { SITE } from "./site";
 import { FEW_LEFT, moveStock, stockKey, stockState } from "./stock";
 
 export const orderInput = z.object({
@@ -27,7 +28,7 @@ export const orderInput = z.object({
 });
 
 export type OrderResult =
-  | { ok: true; code: string; whatsapp: string | null }
+  | { ok: true; code: string; statusPath: string; whatsapp: string | null }
   | { ok: false; error: string };
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1: easy to read out on the phone
@@ -156,10 +157,11 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null,
   // Order codes are random. Two orders drawing the same code is rare, but then the database refuses the second:
   // it simply tries again with a new code, a few times.
   let code = "";
+  let token = "";
   for (let attempt = 1; ; attempt++) {
     code = makeCode();
     try {
-      await saveOrder(code);
+      token = await saveOrder(code);
       break;
     } catch (e) {
       if (e instanceof Refused) return { ok: false, error: e.message };
@@ -174,12 +176,12 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null,
     }
   }
 
-  const message = orderMessage({ code, name: input.name, address: input.address, note: input.note, total, fullyPriced }, lines);
-  return { ok: true, code, whatsapp: shop.whatsapp ? whatsappUrl(shop.whatsapp, message) : null };
+  const message = orderMessage({ code, viewToken: token, name: input.name, address: input.address, note: input.note, total, fullyPriced }, lines);
+  return { ok: true, code, statusPath: orderStatusPath(token), whatsapp: shop.whatsapp ? whatsappUrl(shop.whatsapp, message) : null };
 
-  /** Saves the order under this code in one transaction, keeping its pieces. Throws Refused when stock ran out. */
-  async function saveOrder(code: string) {
-    await db.transaction(async (tx) => {
+  /** Saves the order under this code in one transaction, keeping its pieces; returns its status-page token. Throws Refused when stock ran out. */
+  async function saveOrder(code: string): Promise<string> {
+    return db.transaction(async (tx) => {
       // Keep the pieces now: lock the counted dresses' rows, check again what is left (another order may have
       // just taken some), and take this order's pieces off. Cancelling the order in admin puts them back.
       const counted = [...new Set(lines.filter((l) => rows.find((p) => p.id === l.productId)?.stock).map((l) => l.productId!))];
@@ -205,13 +207,17 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null,
       const [order] = await tx
         .insert(orders)
         .values({ code, name: input.name, phone: input.phone, address: input.address, note: input.note, total, fullyPriced, stockTaken: true, ip, requestKey: input.requestKey ?? null })
-        .returning({ id: orders.id });
+        .returning({ id: orders.id, viewToken: orders.viewToken });
       await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
+      return order!.viewToken;
     });
   }
 }
 
-type SavedOrder = { code: string; name: string; address: string; note: string; total: number; fullyPriced: boolean };
+/** The shopper's own page for an order: status, pieces and total, nothing personal. */
+export const orderStatusPath = (token: string) => `/order/${token}`;
+
+type SavedOrder = { code: string; viewToken: string; name: string; address: string; note: string; total: number; fullyPriced: boolean };
 
 /** The WhatsApp message for an order; the same text for the first reply and for a repeated checkout. */
 function orderMessage(o: SavedOrder, lines: { name: string; size: string; qty: number; price: number }[]): string {
@@ -225,6 +231,8 @@ function orderMessage(o: SavedOrder, lines: { name: string; size: string; qty: n
     `Name: ${o.name}`,
     ...(o.address ? [`Address: ${o.address}`] : []),
     ...(o.note ? [`Note: ${o.note}`] : []),
+    "",
+    `Order status: ${new URL(orderStatusPath(o.viewToken), SITE).href}`,
   ].join("\n");
 }
 
@@ -237,7 +245,7 @@ async function savedForKey(db: Db, key: string, phone: string): Promise<OrderRes
   if (!saved) return null;
   if (saved.phone !== phone) return { ok: false, error: "This bag was already sent as an order. Refresh the page and try again." };
   const [shop] = await db.select({ whatsapp: settings.whatsapp }).from(settings);
-  return { ok: true, code: saved.code, whatsapp: shop?.whatsapp ? whatsappUrl(shop.whatsapp, orderMessage(saved, saved.items)) : null };
+  return { ok: true, code: saved.code, statusPath: orderStatusPath(saved.viewToken), whatsapp: shop?.whatsapp ? whatsappUrl(shop.whatsapp, orderMessage(saved, saved.items)) : null };
 }
 
 /** True for PostgreSQL's "unique value already there" error, however the driver wraps it. */

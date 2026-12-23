@@ -25,7 +25,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   const links: NavLink[] = [
     { href: "/shop", label: "Shop all" },
     ...(all.some((p) => p.isNew) ? [{ href: "/#arrivals", label: "New arrivals" }] : []),
-    { href: "/#collections", label: "Collections" },
+    { href: "/collections", label: "Collections" },
     // The Catalogue section only shows when a dress is in it, so only link to it then.
     ...(catalogue.length ? [{ href: "/#catalogue", label: "Catalogue" }] : []),
     ...(reviews.length ? [{ href: "/#reviews", label: "Reviews" }] : []),

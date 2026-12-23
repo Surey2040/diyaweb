@@ -73,7 +73,7 @@ export function ShopFrame({
   const mainLinks = [
     ...(links.some((l) => l.href === "/#arrivals") ? [{ href: "/#arrivals", label: "New" }] : []),
     { href: "/shop", label: "Shop" },
-    { href: "/#collections", label: "Collections" },
+    { href: "/collections", label: "Collections" },
     { href: "/help", label: "Help" },
   ];
   const setPanel = (name: PanelName) => {

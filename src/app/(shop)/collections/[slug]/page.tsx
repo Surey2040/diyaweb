@@ -65,7 +65,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   return (
     <main className="collection-page wrap">
       <div className="col-head">
-        <Link className="col-back" href="/#collections">← Collections</Link>
+        <Link className="col-back" href="/collections">← Collections</Link>
         {/* The landing card below shows the name big. */}
         <h1 className="sr-only">{c.name}</h1>
       </div>

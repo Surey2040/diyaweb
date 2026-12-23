@@ -1,4 +1,5 @@
 import type { ArrivalSlide } from "@/components/ArrivalsCarousel";
+import { dressPath } from "./dress-url";
 import { photoUrl } from "./format";
 import type { ProductCard } from "./queries";
 
@@ -72,7 +73,7 @@ export function fewLeftFor(card: Pick<ProductCard, "sizes" | "fewLeft">, size: s
 }
 
 /**
- * Dress cards are real links to /dress/{id}, so Google finds every dress and a shopper can long-press,
+ * Dress cards are real links to the dress page (/dress/name-12), so Google finds every dress and a shopper can long-press,
  * share or open one in a new tab. Only a plain left click (or tap) is taken over to open the quick view;
  * ctrl/cmd/shift/alt-click, middle-click and right-click stay normal link clicks.
  */
@@ -95,7 +96,7 @@ export function slideFromCard(card: ProductCard & { description?: string }): Arr
   return {
     key: `db-${card.id}`,
     productId: card.id,
-    href: card.id > 0 ? `/dress/${card.id}` : "/#collections",
+    href: card.id > 0 ? dressPath(card.id, card.name) : "/collections",
     image: fullSrc,
     thumb,
     title: card.name,

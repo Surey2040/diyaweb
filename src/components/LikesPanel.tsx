@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { dressPath } from "@/lib/dress-url";
 import { priceText } from "@/lib/format";
 import { slideFromCard } from "@/lib/quick-view";
 import { addToBag, toggleLike, useBag } from "./bag-store";
@@ -23,7 +24,7 @@ export function LikesPanel() {
         <Photo id={card.photo} alt={card.name} />
         <div className="line-main">
           <div className="line-top">
-            <Link href={`/dress/${id}`} onClick={() => openPanel(null)}>{card.name}</Link>
+            <Link href={dressPath(id, card.name)} onClick={() => openPanel(null)}>{card.name}</Link>
             <span>{card.inStock ? priceText(card.price) : "Sold out"}</span>
           </div>
           <div className="row">
