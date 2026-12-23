@@ -531,7 +531,6 @@ main:has(> .arrivals) { overflow-x: clip; }
   .collections .title { margin-bottom: 20px; text-align: left; font-size: 28px; }
   .bento { grid-auto-rows: 138px; gap: 9px; }
   .bento-card { border-radius: 16px; }
-  .catalogue { padding-top: 46px; padding-bottom: 50px; }
   .reviews { padding-top: 54px; }
   .instagram { padding-top: 54px; padding-bottom: 60px; }
 }
@@ -750,18 +749,8 @@ main:has(> .arrivals) { overflow-x: clip; }
 }
 @keyframes bento-rise { from { opacity: 0; transform: translateY(48px); } to { opacity: 1; transform: none; } }
 
-/* ========== 4. CATALOGUE (moves from the left) ========== */
-.catalogue { padding: 56px 0 60px; background: var(--canvas); color: var(--plum); }
-.catalogue .title { color: var(--plum); }
-.catalogue-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+/* Home collections rail (src/components/HomeCollections.tsx): its base; the rest is under "Home: collections". */
 .rail { margin-top: 24px; overflow: hidden; }
-.track { display: flex; width: max-content; animation: slide var(--time, 40s) linear infinite; }
-.track .card { flex: none; width: clamp(200px, 54vw, 250px); margin-right: 14px; transition: transform .24s cubic-bezier(.22, 1, .36, 1); }
-.track .card:hover { transform: translateY(-4px); }
-.rail:hover .track, .rail:focus-within .track { animation-play-state: paused; }
-.rail.stopped { overflow-x: auto; }
-.rail.stopped .track { animation: none; }
-.rail.stopped .copy { display: none; }
 
 /* ========== 5. REVIEWS ========== */
 .reviews { padding: 64px 0 0; background: var(--canvas); color: var(--plum); }
@@ -2826,7 +2815,6 @@ html:has(.qv-page) .m-dock { display: none; }
 .search-price { flex: none; font-size: 13px; font-weight: 600; }
 
 /* ========== RAM SAVER: SKIP OFF-SCREEN PAINT/LAYOUT BELOW THE FOLD ========== */
-.catalogue,
 .reviews,
 .ig-section {
   content-visibility: auto;
@@ -3025,3 +3013,23 @@ html:has(.qv-page) .m-dock { display: none; }
 .order-sum dd { margin: 0; }
 .order-total { font-weight: 700; color: var(--plum); }
 .bag-done-status { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--plum); text-underline-offset: 4px; }
+
+/* ========== HOME: SHOP GRID, HOW ORDERING WORKS, QUESTIONS (src/app/(shop)/page.tsx) ========== */
+.home-shop, .home-how, .home-faq { padding-top: 48px; padding-bottom: 8px; }
+.home-shop .sec-head, .home-how .sec-head, .home-faq .sec-head { margin-bottom: 22px; }
+.home-grid.grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; }
+@media (min-width: 760px) { .home-grid.grid.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 20px; } }
+.home-grid-more { display: flex; justify-content: center; margin-top: 26px; }
+.how-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 760px) { .how-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; } }
+.how-steps li { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: start; padding: 14px 16px; border-radius: 18px; background: #ffffff; box-shadow: 0 10px 30px -24px rgb(24 14 32 / .35); font-size: 14px; line-height: 1.45; }
+@media (min-width: 760px) { .how-steps li { grid-template-columns: 1fr; align-content: start; row-gap: 6px; padding: 18px; } }
+.how-num { grid-row: span 2; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--plum); color: #fff; font-size: 13px; font-weight: 700; }
+@media (min-width: 760px) { .how-num { grid-row: auto; } }
+.how-steps b { color: var(--plum); font-size: 14.5px; }
+.how-steps li > span:last-child { color: var(--mauve); }
+.how-facts { display: grid; gap: 4px; margin: 18px 0 0; padding: 0; list-style: none; text-align: center; font-size: 14.5px; line-height: 1.5; }
+.home-faq .help-faq { max-width: 760px; margin: 0 auto; }
+.home-faq-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; margin-top: 10px; }
+.home-how > .text-link { display: flex; width: fit-content; margin: 6px auto 0; }
+.home-faq { padding-bottom: 56px; }

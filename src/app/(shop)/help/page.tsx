@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { whatsappUrl } from "@/lib/format";
-import { MAX_PIECES } from "@/lib/order-rules";
+import { helpFaq, orderSteps } from "@/lib/help-content";
 import { deliveryRuleText } from "@/lib/pricing";
 import { getSettings } from "@/lib/queries";
 import { DEFAULT_OG_IMAGE, ogBase } from "@/lib/site";
@@ -23,15 +23,7 @@ export const metadata: Metadata = {
 export default async function HelpPage() {
   const shop = await getSettings();
   const chat = shop.whatsapp ? whatsappUrl(shop.whatsapp, "Hi Diya Closet! I have a question.") : null;
-  const pay = shop.paymentMethods ? ` by ${shop.paymentMethods}` : "";
-
-  const faq: { q: string; a: string }[] = [
-    { q: "Do I pay when I place the order?", a: `No. We save your order and check the stock first; you pay${pay} only after we confirm it with you.` },
-    { q: "How do I know my order went through?", a: "You get an order number like DC-AB12CD as soon as it is saved. Keep it for any question about your order." },
-    { q: "Are the pieces kept for me?", a: "Yes. The pieces in your order are kept for you from the moment it is saved." },
-    ...(shop.whatsapp ? [{ q: "Only one or two pieces left?", a: "When only a few pieces of a size are left, order it on WhatsApp: ask us and we will keep it for you." }] : []),
-    { q: "Can I order a lot of pieces?", a: `One order holds up to ${MAX_PIECES} pieces.${shop.whatsapp ? " For more, message us on WhatsApp." : ""}` },
-  ];
+  const faq = helpFaq(shop);
 
   return (
     <main className="help-page wrap">
@@ -44,11 +36,7 @@ export default async function HelpPage() {
       <section className="help-block" aria-labelledby="h-order">
         <h2 id="h-order">How ordering works</h2>
         <ol className="help-steps">
-          <li><b>Pick your dress and size.</b> Kurtis have a size guide on the dress; for anything else, ask us your size.</li>
-          <li><b>Add to bag, or Buy now.</b> Then give your name and phone number.</li>
-          <li><b>Your order is saved.</b> You get an order number, and the pieces are kept for you.</li>
-          <li><b>Send it on WhatsApp.</b> We confirm the stock and your delivery there.</li>
-          <li><b>Pay{pay} after we confirm.</b> Nothing is paid before that.</li>
+          {orderSteps(shop).map((s) => <li key={s.lead}><b>{s.lead}</b> {s.text}</li>)}
         </ol>
       </section>
 

@@ -95,9 +95,9 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
           <img src="/bag-icon.webp" alt="" width={72} height={90} />
         </div>
         <h3>Your bag is waiting.</h3>
-        <p>Tap any kurti in New Arrivals or the catalogue to start building your look.</p>
-        <Link className="bag-cta" href="/#arrivals" onClick={onClose}>
-          Explore new arrivals <span aria-hidden="true">↗</span>
+        <p>Tap any dress you like to start building your look.</p>
+        <Link className="bag-cta" href="/shop" onClick={onClose}>
+          Shop all dresses <span aria-hidden="true">↗</span>
         </Link>
       </div>
     );

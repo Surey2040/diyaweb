@@ -3,15 +3,13 @@ import type { ReactNode } from "react";
 import { ShopFrame, type NavLink } from "@/components/ShopFrame";
 import { whatsappUrl } from "@/lib/format";
 import { todayInIndia } from "@/lib/pricing";
-import { getCatalogueCards, getReviews, getSettings, getShopProducts, toCatalogItem } from "@/lib/queries";
+import { getReviews, getSettings, getShopProducts, toCatalogItem } from "@/lib/queries";
 
 export const dynamic = "force-dynamic"; // always today's prices and stock
 
 export default async function ShopLayout({ children }: { children: ReactNode }) {
   // The page below asks for the same lists: each is read once per page view (React cache).
-  const [shop, reviews, catalogue, all] = await Promise.all([
-    getSettings(), getReviews(), getCatalogueCards(), getShopProducts(),
-  ]);
+  const [shop, reviews, all] = await Promise.all([getSettings(), getReviews(), getShopProducts()]);
   const today = todayInIndia();
   // Every shown dress, short (no description, care or gallery), for search, "More from" and the bag's
   // suggestions. The quick view fetches the rest of a dress when it opens it.
@@ -26,8 +24,6 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
     { href: "/shop", label: "Shop all" },
     ...(all.some((p) => p.isNew) ? [{ href: "/#arrivals", label: "New arrivals" }] : []),
     { href: "/collections", label: "Collections" },
-    // The Catalogue section only shows when a dress is in it, so only link to it then.
-    ...(catalogue.length ? [{ href: "/#catalogue", label: "Catalogue" }] : []),
     ...(reviews.length ? [{ href: "/#reviews", label: "Reviews" }] : []),
     { href: "/#instagram", label: "Instagram" },
     { href: "/help", label: "Help & delivery" },

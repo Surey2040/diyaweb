@@ -27,7 +27,7 @@ export default async function DressesPage() {
           p.hidden && "Hidden",
           !p.inStock && (p.stock ? "None left: not in the shop" : "Sold out"),
           p.isNew && "New arrival",
-          p.inCatalogue && "Catalogue",
+          p.inCatalogue && "Home grid first",
           offerNow && `Offer ${rupees(p.offerPrice)}${p.offerEnds ? ` till ${shortDate(p.offerEnds)}` : ""}`,
           offerLater && `Offer from ${shortDate(p.offerStarts!)}`,
           p.inStock && p.soldOutSizes.length > 0 && `Sold out: ${p.soldOutSizes.join(", ")}`,

@@ -126,12 +126,6 @@ export const getAllProducts = () => listProducts();
 /** Every dress the shop shows. Cached for one page view. */
 export const getShopProducts = cache(() => listProducts(listed()));
 
-export const getCards = async (where?: SQL) => {
-  const today = todayInIndia();
-  return (await listProducts(listed(where))).map((p) => toCard(p, today));
-};
-/** The Catalogue section's cards. The layout and the home page both ask: one query per page view. */
-export const getCatalogueCards = cache(() => getCards(eq(products.inCatalogue, true)));
 
 /** One dress the shop shows, in full: for the quick view, which opens with only the short slide. */
 export async function getDressSlide(id: number): Promise<ArrivalSlide | null> {
@@ -182,6 +176,28 @@ export async function getRankedShopIds(): Promise<number[]> {
   const today = todayInIndia();
   const [all, sales] = await Promise.all([getShopProducts(), getRecentSales()]);
   return rankDresses(all, (p) => rankFacts(p, sales, today)).map((p) => p.id);
+}
+
+/** How many dresses the home page's shop grid shows (2 rows on a laptop, 4 on a phone). */
+export const HOME_GRID_SIZE = 8;
+
+/**
+ * The home page's shop grid: dresses ticked "Catalogue" in admin first, then the rest, each in the shop's order
+ * (best sellers rise); only ones that can be bought, and none already shown in New arrivals above it.
+ * Also the number of dresses in /shop, for "View all".
+ */
+export async function getHomeGrid(): Promise<{ ids: number[]; total: number }> {
+  const today = todayInIndia();
+  const [all, sales] = await Promise.all([getShopProducts(), getRecentSales()]);
+  const ranked = rankDresses(all, (p) => rankFacts(p, sales, today));
+  const inStock = ranked.filter((p) => toCard(p, today).inStock);
+  const notNew = inStock.filter((p) => !p.isNew);
+  // New arrivals (already shown above) only fill up the rows, so the grid never stands half empty.
+  const order = [...notNew.filter((p) => p.inCatalogue), ...notNew.filter((p) => !p.inCatalogue), ...inStock.filter((p) => p.isNew)];
+  // Whole rows of 4 (laptop) when there are enough, so the last row is never ragged.
+  const count = order.length >= HOME_GRID_SIZE ? HOME_GRID_SIZE : order.length >= 4 ? order.length - (order.length % 4) : order.length;
+  const ids = order.slice(0, count).map((p) => p.id);
+  return { ids, total: all.length };
 }
 
 /** A collection page's dresses in the shop's order: buyable first, sold out last (src/lib/ranking.ts). */

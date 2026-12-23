@@ -76,7 +76,7 @@ export default async function DressFormPage({ params, searchParams }: {
 
         <fieldset><legend>Show it in</legend>
           {tick("isNew", "New arrivals", p?.isNew ?? true, "Set the order under New arrivals.")}
-          {tick("inCatalogue", "The moving catalogue on the home page", p?.inCatalogue ?? false)}
+          {tick("inCatalogue", "Shown first in the home page's shop grid", p?.inCatalogue ?? false)}
         </fieldset>
         <label>Colour dot beside the name<input name="accent" type="color" defaultValue={p?.accent || "#5b3a6e"} /></label>
 
