@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
 import { shortDate } from "@/lib/pricing";
-import { cardFromSlide, careTiles, coverOf, discountPercent, fabricCareDetails, fewLeftFor, relatedItems } from "@/lib/quick-view";
+import { cardFromSlide, careTiles, coverOf, DEFAULT_SIZES, discountPercent, fabricCareDetails, fewLeftFor, isFreeSize, relatedItems, sizeChartFor } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { addToBag, startBuyNow, toggleLike, useBag } from "./bag-store";
 import { flyToBag } from "./QuickPick";
@@ -20,15 +20,6 @@ import {
   VideoIcon,
 } from "./icons";
 import { freeDeliveryText, useDeliveryRules, useOpenPanel, useShopCatalog, useShopWhatsapp, type ShopReviewItem } from "./ShopFrame";
-
-const SIZE_CHART: [size: string, bust: string, length: string][] = [
-  ["S", '36"', '29"'],
-  ["M", '38"', '29.5"'],
-  ["L", '40"', '30"'],
-  ["XL", '42"', '30.5"'],
-  ["XXL", '44"', '31"'],
-];
-const BUST_BY_SIZE: Record<string, string> = Object.fromEntries(SIZE_CHART.map(([s, bust]) => [s, bust]));
 
 /** The outfit guide's tabs, in order. */
 const INFO_TABS = [
@@ -161,9 +152,14 @@ export function QuickViewSheet({
   const saved = mrp > price && price > 0 ? mrp - price : 0;
   const off = discountPercent(price, mrp);
   const soldOut = new Set(slide?.soldOutSizes ?? []);
-  const sizes = slide?.sizes === undefined ? ["S", "M", "L", "XL", "XXL"] : slide.sizes;
+  // The same default sizes as the card that goes in the bag (cardFromSlide), so every size shown can be added.
+  const sizes = slide?.sizes ?? DEFAULT_SIZES;
+  const freeSize = isFreeSize(slide?.sizes);
   const needsSize = Boolean(card && card.sizes.length > 0 && !card.sizes.includes(selectedSize));
-  const bustFit = selectedSize ? BUST_BY_SIZE[selectedSize] : undefined;
+  // Only a kurti gets the kurti chart; other dresses show no chart and no bust sizes (they can ask on WhatsApp).
+  const chart = slide ? sizeChartFor(slide) : null;
+  const bustBySize: Record<string, string> = chart ? Object.fromEntries(chart.map(([s, bust]) => [s, bust])) : {};
+  const bustFit = selectedSize ? bustBySize[selectedSize] : undefined;
   const fabricInfo = fabricCareDetails(slide?.fabric);
   const careItems = slide?.care?.length ? careTiles(slide.care) : fabricInfo.careItems;
   const more = slide ? relatedItems(slide, catalog, 4) : { heading: "", items: [] };
@@ -221,6 +217,10 @@ export function QuickViewSheet({
     ? [`Hi Diya Closet! I have a question about this dress:`, "", ...dressDetails, "", `Please share fit, stock & care details.`].join("\n")
     : "";
   const dressInquiryUrl = whatsapp && slide ? whatsappUrl(whatsapp, dressInquiryMsg) : null;
+  // No chart for this dress: the size question goes to the shop instead.
+  const sizeHelpUrl = whatsapp && slide && !chart && sizes.length > 0
+    ? whatsappUrl(whatsapp, [`Hi Diya Closet! Which size should I take in this dress?`, "", ...dressDetails, "", `My usual size / measurements: `].join("\n"))
+    : null;
 
   // The last few pieces of a size are asked for on WhatsApp instead of bagged, so the shop decides who gets them.
   const few = whatsapp && card && slide && !needsSize && !soldOutDress ? fewLeftFor(card, selectedSize) : 0;
@@ -334,20 +334,27 @@ export function QuickViewSheet({
                       ) : selectedSize ? (
                         <>Size <b>{selectedSize}</b>{bustFit && <em className="qv-fit-note"> · {bustFit} bust</em>}</>
                       ) : (
-                        "Choose your size (Bust)"
+                        chart ? "Choose your size (Bust)" : "Choose your size"
                       )}
                     </span>
-                    <button type="button" className="qv-guide-btn" aria-expanded={chartOpen} onClick={() => setChartOpen((o) => !o)}>
-                      <SizeIcon />
-                      <span>{chartOpen ? "Hide guide" : "Size guide"}</span>
-                    </button>
+                    {chart ? (
+                      <button type="button" className="qv-guide-btn" aria-expanded={chartOpen} onClick={() => setChartOpen((o) => !o)}>
+                        <SizeIcon />
+                        <span>{chartOpen ? "Hide guide" : "Size guide"}</span>
+                      </button>
+                    ) : sizeHelpUrl && (
+                      <a className="qv-guide-btn" href={sizeHelpUrl} target="_blank" rel="noopener">
+                        <SizeIcon />
+                        <span>Ask us your size</span>
+                      </a>
+                    )}
                   </div>
 
                   <div className="qv-seg" role="group" aria-label="Choose a size" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(sizes.length, 3), 6)}, minmax(0, 1fr))` }}>
                     {sizes.map((sz) => {
                       const out = soldOut.has(sz);
                       const picked = selectedSize === sz;
-                      const bust = BUST_BY_SIZE[sz];
+                      const bust = bustBySize[sz];
                       return (
                         <button
                           key={sz}
@@ -368,12 +375,12 @@ export function QuickViewSheet({
                     })}
                   </div>
 
-                  {chartOpen && (
+                  {chart && chartOpen && (
                     <div className="qv-chart">
                       <div className="qv-chart-row qv-chart-head">
                         <span>Size</span><span>Bust</span><span>Length</span>
                       </div>
-                      {SIZE_CHART.map(([sz, bust, len]) => (
+                      {chart.map(([sz, bust, len]) => (
                         <div key={sz} className={`qv-chart-row${selectedSize === sz ? " on" : ""}`}>
                           <span>{sz}</span><span>{bust}</span><span>{len}</span>
                         </div>
@@ -381,6 +388,10 @@ export function QuickViewSheet({
                     </div>
                   )}
                 </div>
+              )}
+              {/* One size for everybody (a saree): nothing to pick. */}
+              {freeSize && (
+                <p className="qv-free-size"><b>Free size</b> · one size fits all, nothing to pick</p>
               )}
 
               {/* Direct WhatsApp Dress & Fit Enquiry Card — only when the shop has a WhatsApp number */}

@@ -12,6 +12,12 @@ export function cleanPhone(input: string): string | null {
   return digits.length >= 11 && digits.length <= 15 ? digits : null;
 }
 
+/**
+ * An ordered piece's size as the shop reads it. An empty size is a free-size dress (a saree, a dupatta): the
+ * server never saves an empty size for a dress that has sizes.
+ */
+export const sizeLabel = (size: string) => (size ? `size ${size}` : "Free size");
+
 export const whatsappUrl = (phone: string, text: string) => `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 
 export const slugify = (text: string) =>

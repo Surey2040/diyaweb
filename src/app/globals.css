@@ -1462,6 +1462,8 @@ main:has(> .arrivals) { overflow-x: clip; }
 .bag-card.needs-size {
   box-shadow: 0 0 0 2px rgb(126 96 139 / .44), 0 10px 24px -16px rgb(54 32 68 / .22);
 }
+.bag-free-size { align-self: flex-start; padding: 3px 9px; border-radius: 99px; background: #f6f1f8; color: var(--plum); font-size: 12px; font-weight: 600; }
+.bag-upsell-actions .bag-free-size { align-self: center; }
 .bag-size-nudge {
   align-self: center;
   margin-left: 4px;
@@ -2470,6 +2472,9 @@ legend { padding: 0; font-weight: 500; }
   color: var(--mauve);
 }
 .qv-gentle { color: var(--plum); font-weight: 650; }
+/* A free-size dress (saree): one line in place of the size picker. */
+.qv-free-size { margin: 0; padding: 11px 14px; border-radius: 14px; background: #f6f1f8; color: var(--mauve); font-size: 13px; }
+.qv-free-size b { color: var(--plum); font-weight: 700; }
 .qv-guide-btn {
   display: inline-flex;
   align-items: center;

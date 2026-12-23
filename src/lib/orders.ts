@@ -3,7 +3,7 @@ import { and, asc, count, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products, settings } from "@/db/schema";
-import { cleanPhone, rupees, whatsappUrl } from "./format";
+import { cleanPhone, rupees, sizeLabel, whatsappUrl } from "./format";
 import { BAG_FULL, MAX_PIECES } from "./order-rules";
 import { deliveryFor, priceToday, todayInIndia } from "./pricing";
 import { FEW_LEFT, moveStock, stockKey, stockState } from "./stock";
@@ -188,7 +188,7 @@ function orderMessage(o: SavedOrder, lines: { name: string; size: string; qty: n
   return [
     `Hi Diya Closet! My order number is ${o.code}.`,
     "",
-    ...lines.map((l) => `- ${l.name}${l.size ? `, size ${l.size}` : ""} x ${l.qty}${l.price > 0 ? ` (${rupees(l.price * l.qty)})` : ""}`),
+    ...lines.map((l) => `- ${l.name}, ${sizeLabel(l.size)} x ${l.qty}${l.price > 0 ? ` (${rupees(l.price * l.qty)})` : ""}`),
     ...(o.fullyPriced ? [`Delivery: ${delivery ? rupees(delivery) : "Free"}`, `Total: ${rupees(o.total)}`] : []),
     "",
     `Name: ${o.name}`,

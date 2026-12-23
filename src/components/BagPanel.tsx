@@ -5,9 +5,9 @@ import { useState, useTransition } from "react";
 import { submitOrder } from "@/app/actions";
 import { priceText, rupees } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
-import { cardFromSlide, availableSizesOf, coverOf, fewLeftFor } from "@/lib/quick-view";
+import { cardFromSlide, availableSizesOf, coverOf, fewLeftFor, isFreeSize } from "@/lib/quick-view";
 import { BAG_FULL, MAX_PIECES } from "@/lib/order-rules";
-import { addToBag, changeLine, emptyBag, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
+import { addToBag, changeLine, emptyBag, freeSizeCard, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
 import { Photo } from "./Photo";
 import { useDeliveryRules, useQuickView, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
@@ -129,8 +129,10 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
         })
         .sort((a, b) => {
           if (preferredBagSize) {
-            const aHas = availableSizesOf(a.sizes, a.soldOutSizes).includes(preferredBagSize) ? 0 : 1;
-            const bHas = availableSizesOf(b.sizes, b.soldOutSizes).includes(preferredBagSize) ? 0 : 1;
+            // A free-size dress fits too.
+            const fits = (i: typeof a) => isFreeSize(i.sizes) || availableSizesOf(i.sizes, i.soldOutSizes).includes(preferredBagSize);
+            const aHas = fits(a) ? 0 : 1;
+            const bHas = fits(b) ? 0 : 1;
             if (aHas !== bHas) return aHas - bHas;
           }
           return (a.price ?? 999) - (b.price ?? 999);
@@ -190,7 +192,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
         <div className="bag-summary">
           {lines.map(({ line, card }) => (
             <div className="bag-summary-row" key={`${line.id}-${line.size}`}>
-              <span>{card.name}{line.size ? ` · ${line.size}` : ""}{line.qty > 1 ? ` × ${line.qty}` : ""}</span>
+              <span>{card.name}{line.size ? ` · ${line.size}` : freeSizeCard(card) ? " · Free size" : ""}{line.qty > 1 ? ` × ${line.qty}` : ""}</span>
               <span>{card.price > 0 ? rupees(card.price * line.qty) : priceText(card.price)}</span>
             </div>
           ))}
@@ -261,6 +263,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
               const avail = availableSizesOf(item.sizes, item.soldOutSizes);
               const matchedSize = preferredBagSize && avail.includes(preferredBagSize) ? preferredBagSize : "";
               const isPicking = pickingUpsell === item.key;
+              const free = isFreeSize(item.sizes);
               const cover = coverOf(item);
               return (
                 <div className="bag-upsell-card" key={item.key}>
@@ -280,7 +283,13 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
                       <b>{rupees(item.price ?? 0)}</b>
                       {item.mrp && item.mrp > (item.price ?? 0) && <s>{rupees(item.mrp)}</s>}
                     </span>
-                    {isPicking ? (
+                    {free ? (
+                      // One size for everybody: added straight away, no size asked.
+                      <div className="bag-upsell-actions">
+                        <button type="button" className="bag-upsell-add" onClick={() => addToBag(uCard)}>+ Add</button>
+                        <small className="bag-free-size">Free size</small>
+                      </div>
+                    ) : isPicking ? (
                       <div className="bag-upsell-sizes" role="group" aria-label={`Choose size for ${item.title}`}>
                         {avail.map((sz) => (
                           <button
@@ -367,6 +376,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
                     {needsPick && <small className="bag-size-nudge">Pick a size ✨</small>}
                   </div>
                 )}
+                {freeSizeCard(card) && <small className="bag-free-size">Free size</small>}
 
                 <div className="bag-controls">
                   <div className="bag-stepper" role="group" aria-label={`Quantity for ${card.name}`}>

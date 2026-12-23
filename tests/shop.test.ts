@@ -54,6 +54,14 @@ describe("orders", () => {
     expect(text).toContain("Printed kurti, size L x 2 (₹2,500)");
   });
 
+  it("saves a free-size dress without a size and says Free size, even when a size came with it", async () => {
+    const result = await placeOrder(db, order({ phone: "9000000016", items: [{ id: saree, size: "S", qty: 1 }] }));
+    if (!result.ok || !result.whatsapp) throw new Error("expected a link");
+    expect(decodeURIComponent(result.whatsapp)).toContain("Butta saree, Free size x 1");
+    const [saved] = await db.select().from(orders).where(eq(orders.code, result.code));
+    expect((await db.select().from(orderItems).where(eq(orderItems.orderId, saved!.id)))[0]?.size).toBe("");
+  });
+
   it.each([
     ["empty bag", { items: [] }],
     ["bad phone", { phone: "123" }],

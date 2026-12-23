@@ -8,6 +8,12 @@ import type { ProductCard } from "@/lib/queries";
 export type BagLine = { id: number; size: string; qty: number };
 type State = { likes: number[]; bag: BagLine[]; cards: Record<number, ProductCard> };
 
+/**
+ * A dress sold in one size for everybody (saree): its card lists no sizes while it is on sale. (A sized dress
+ * whose sizes all sold out lists none either, but it is not on sale.)
+ */
+export const freeSizeCard = (card: Pick<ProductCard, "sizes" | "inStock">) => card.inStock && card.sizes.length === 0;
+
 const KEY = "diya-closet";
 const EMPTY: State = { likes: [], bag: [], cards: {} };
 /** Most dresses the likes keep. Adding more shows a message instead (nothing already liked is dropped). */
@@ -21,7 +27,9 @@ function read(): State {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<State> | null;
     if (saved && Array.isArray(saved.likes) && Array.isArray(saved.bag) && saved.cards) {
       const { likes, bag, cards } = saved;
-      return { likes: likes.filter((id) => cards[id]), bag: bag.filter((l) => cards[l.id] && l.qty > 0), cards };
+      // A free-size dress (no sizes) once got a made-up size like "S" in the bag: such a line is free size again.
+      const lines = bag.filter((l) => cards[l.id] && l.qty > 0).map((l) => (freeSizeCard(cards[l.id]!) && l.size ? { ...l, size: "" } : l));
+      return { likes: likes.filter((id) => cards[id]), bag: tidy(lines), cards };
     }
   } catch {
     // Storage is blocked or damaged: start with an empty bag.
@@ -93,7 +101,8 @@ export function addToBag(card: ProductCard, size = ""): boolean {
     say(BAG_FULL);
     return false;
   }
-  update({ ...s, bag: tidy([...s.bag, { id: card.id, size, qty: 1 }]), cards: { ...s.cards, [card.id]: card } });
+  // A free-size dress never carries a size.
+  update({ ...s, bag: tidy([...s.bag, { id: card.id, size: freeSizeCard(card) ? "" : size, qty: 1 }]), cards: { ...s.cards, [card.id]: card } });
   return true;
 }
 

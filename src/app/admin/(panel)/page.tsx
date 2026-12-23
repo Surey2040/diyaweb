@@ -3,7 +3,7 @@ import Link from "next/link";
 import { StatusPicker } from "@/components/admin/StatusPicker";
 import { getDb } from "@/db/client";
 import { orderItems, orders, orderStatus, settings } from "@/db/schema";
-import { priceText, rupees, STATUS_LABELS, whatsappUrl } from "@/lib/format";
+import { priceText, rupees, sizeLabel, STATUS_LABELS, whatsappUrl } from "@/lib/format";
 import { todayInIndia } from "@/lib/pricing";
 import { requireAdmin } from "@/lib/session";
 import { FEW_LEFT } from "@/lib/stock";
@@ -20,7 +20,7 @@ type OrderForMessage = { code: string; name: string; total: number; fullyPriced:
 /** A ready WhatsApp message to the customer, for the order's current status. */
 function customerMessage(o: OrderForMessage): string {
   const hi = `Hi ${o.name}, this is Diya Closet.`;
-  const items = o.items.map((i) => `- ${i.name}${i.size ? `, size ${i.size}` : ""} x ${i.qty}`).join("\n");
+  const items = o.items.map((i) => `- ${i.name}, ${sizeLabel(i.size)} x ${i.qty}`).join("\n");
   const total = o.fullyPriced ? `\nTotal: ${rupees(o.total)}` : "";
   switch (o.status) {
     case "new": return `${hi} We got your order ${o.code}:\n${items}${total}\n\nShall we confirm it?`;
@@ -108,7 +108,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <StatusPicker key={o.status} id={o.id} code={o.code} status={o.status} />
           </header>
           <ul>
-            {o.items.map((i) => <li key={i.id}><span>{i.name}{i.size && `, size ${i.size}`} x {i.qty}</span><span>{i.price ? rupees(i.price * i.qty) : priceText(0)}</span></li>)}
+            {o.items.map((i) => <li key={i.id}><span>{i.name}, {sizeLabel(i.size)} x {i.qty}</span><span>{i.price ? rupees(i.price * i.qty) : priceText(0)}</span></li>)}
             <li><strong>Total</strong><strong>{o.fullyPriced ? rupees(o.total) : o.total ? `${rupees(o.total)} + price to confirm` : "To confirm"}</strong></li>
           </ul>
           <p><strong>{o.name}</strong>{"\n"}+{o.phone}{o.address && `\n${o.address}`}{o.note && `\nNote: ${o.note}`}</p>

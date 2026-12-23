@@ -2,18 +2,57 @@ import type { ArrivalSlide } from "@/components/ArrivalsCarousel";
 import { photoUrl } from "./format";
 import type { ProductCard } from "./queries";
 
-const DEFAULT_SIZES = ["S", "M", "L", "XL"];
+/**
+ * The sizes a dress offers when nobody said (no `sizes` at all), everywhere: the quick view's buttons and the
+ * card that goes in the bag must match, or a picked size can never be added. Every shop dress gives its sizes.
+ */
+export const DEFAULT_SIZES = ["S", "M", "L", "XL", "XXL"];
 
+/**
+ * Sizes still on sale. Undefined sizes (not given) fall back to DEFAULT_SIZES; an empty list is a free-size
+ * dress (a saree), which has no sizes to pick.
+ */
 export function availableSizesOf(sizes?: string[], soldOutSizes?: string[]): string[] {
   const soldOut = new Set(soldOutSizes ?? []);
-  return (sizes?.length ? sizes : DEFAULT_SIZES).filter((sz) => !soldOut.has(sz));
+  return (sizes ?? DEFAULT_SIZES).filter((sz) => !soldOut.has(sz));
+}
+
+/** True for a dress sold in one size for everybody (saree, dupatta): no size picker, labelled "Free size". */
+export const isFreeSize = (sizes?: string[]) => sizes !== undefined && sizes.length === 0;
+
+export type SizeChartRow = [size: string, bust: string, length: string];
+
+/** The kurti size chart (bust and length, in inches). Only for kurtis: see sizeChartFor. */
+export const KURTI_CHART: SizeChartRow[] = [
+  ["S", '36"', '29"'],
+  ["M", '38"', '29.5"'],
+  ["L", '40"', '30"'],
+  ["XL", '42"', '30.5"'],
+  ["XXL", '44"', '31"'],
+];
+
+const KURTI_WORDS = /\b(kurti|kurtis|kurthi|kurthis|kurta|kurtas|tunic|tunics|tops?)\b/i;
+
+/**
+ * The size chart for a dress, or null when there is none to show. The kurti chart shows only for a kurti (the
+ * word kurti, kurthi, kurta, tunic or top in its name, collection or variety) sized in its letters; a saree,
+ * a gown or kids' wear gets no chart at all, since a wrong chart is worse than none (they ask on WhatsApp).
+ */
+export function sizeChartFor(slide: Pick<ArrivalSlide, "title" | "collection" | "collectionName" | "subcategories" | "sizes">): SizeChartRow[] | null {
+  const sizes = slide.sizes ?? DEFAULT_SIZES;
+  if (!sizes.length) return null;
+  const words = [slide.title, slide.collection, slide.collectionName, ...(slide.subcategories ?? [])]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/[-_]/g, " ");
+  if (!KURTI_WORDS.test(words)) return null;
+  const known = new Set(KURTI_CHART.map(([s]) => s));
+  return sizes.every((s) => known.has(s)) ? KURTI_CHART : null;
 }
 
 export function cardFromSlide(slide: ArrivalSlide): ProductCard {
   const fallbackId = -(slide.key.split("").reduce((sum, ch) => sum * 31 + ch.charCodeAt(0), 7) % 100000 + 100);
-  const sizes = slide.sizes === undefined
-    ? DEFAULT_SIZES.filter((sz) => !(slide.soldOutSizes ?? []).includes(sz))
-    : slide.sizes.filter((sz) => !(slide.soldOutSizes ?? []).includes(sz));
+  const sizes = availableSizesOf(slide.sizes, slide.soldOutSizes);
 
   return {
     id: slide.productId ?? fallbackId,
