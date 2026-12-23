@@ -132,28 +132,11 @@ h1, h2 { font-weight: 400; }
   pointer-events: none;
   user-select: none;
 }
-/* A picture with words on it is shown whole: the band left at the sides is the same picture, blurred. */
-.hb-slide.whole { overflow: hidden; }
-.hb-slide.whole::before {
-  content: "";
-  position: absolute;
-  inset: -40px;
-  background: var(--blur) center / cover no-repeat;
-  filter: blur(28px) saturate(.9);
-}
-/* The picture's own box (not the banner's), so its side edges can fade into the blur with no line. */
-.hb-slide.whole img {
-  position: relative;
-  width: auto;
-  max-width: 100%;
-  margin: 0 auto;
-  object-fit: contain;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-}
+/* A picture that is not 5:2 fills the width too; --focus (set per slide) picks the part that stays in view. */
+.hb-slide img { object-position: var(--focus, 50% 50%); }
 /* The one on show drifts in very slightly, so the picture feels alive without moving her off the frame
-   (a whole picture stays still, so its words never touch the edge). */
-.hb-slide.on:not(.whole) img { animation: hb-drift var(--every, 5000ms) ease-out both; }
+   (a cropped picture stays still: its words sit close to the edge and must not be pushed past it). */
+.hb-slide.on:not(.focused) img { animation: hb-drift var(--every, 5000ms) ease-out both; }
 @keyframes hb-drift { from { transform: scale(1.035); } to { transform: scale(1); } }
 
 .hb-arrow {
@@ -249,8 +232,7 @@ h1, h2 { font-weight: 400; }
   /* With one: the 9:16 phone picture, one screen tall at most (375 wide -> 667 tall), and only the slides that have one. */
   .hero-banner.phone-art { aspect-ratio: 9 / 16; max-height: 100svh; }
   .hb-slide.desk-only, .hb-dots.solo-phone { display: none; }
-  .hb-slide.has-phone::before { content: none; }
-  .hb-slide.has-phone img { width: 100%; object-fit: cover; object-position: center top; -webkit-mask-image: none; mask-image: none; }
+  .hb-slide.has-phone img { object-position: center top; }
   html:has(.hero-banner.phone-art) .nav {
     margin-bottom: calc(-1 * var(--nav));
     background: linear-gradient(to bottom, rgb(36 18 48 / .42), rgb(36 18 48 / 0));

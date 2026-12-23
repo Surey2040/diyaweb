@@ -17,7 +17,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 /** The hero's pictures, in order (public/hero/slides: 2400px for laptops, 1200px for phones). */
 const HERO: BannerSlide[] = [
   {
-    wide: "/hero/slides/anarkali-2400.webp", small: "/hero/slides/anarkali-1200.webp", width: 2400, height: 1350, fit: "whole", phone: "/hero/slides/anarkali-phone.webp",
+    wide: "/hero/slides/anarkali-2400.webp", small: "/hero/slides/anarkali-1200.webp", width: 2400, height: 1350, /* 16:9: fills the width; keeps her face and the words, the floor below goes */ focus: "50% 40%", phone: "/hero/slides/anarkali-phone.webp",
     alt: "New arrivals: Anarkali, the festive collection. A purple anarkali with gold embroidery and a sheer dupatta",
   },
   { wide: "/hero/slides/purple-2400.webp", small: "/hero/slides/purple-1200.webp", width: 2400, height: 960, alt: "Diya Closet: a purple kurti with gold embroidery and a sheer dupatta" },

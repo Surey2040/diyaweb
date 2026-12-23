@@ -11,8 +11,8 @@ export type BannerSlide = {
   /** The picture's own shape (the 2400px copy). */
   width: number;
   height: number;
-  /** "whole": never cut (for pictures with words on them); the band left at the sides shows the same picture blurred. */
-  fit?: "whole";
+  /** Which part stays in view when the picture is not 5:2 (CSS object-position), e.g. "50% 34%". */
+  focus?: string;
   /** A 9:16 picture made for phones. Once any slide has one, phones show only the slides that do. */
   phone?: string;
 };
@@ -81,12 +81,13 @@ export function HeroBanner({ slides }: { slides: BannerSlide[] }) {
           key={s.wide}
           className={[
             "hb-slide",
-            s.fit === "whole" && "whole",
+
+            s.focus && "focused",
             s.phone && "has-phone",
             phoneArt && !s.phone && "desk-only",
             i === active && "on",
           ].filter(Boolean).join(" ")}
-          style={s.fit === "whole" ? ({ "--blur": `url(${s.small})` } as CSSProperties) : undefined}
+          style={s.focus ? ({ "--focus": s.focus } as CSSProperties) : undefined}
           aria-hidden={i !== active || undefined}
         >
           <source media={PHONE} srcSet={s.phone ?? s.small} />
