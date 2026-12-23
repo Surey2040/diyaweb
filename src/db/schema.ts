@@ -130,10 +130,13 @@ export const orders = pgTable(
     stockTaken: boolean("stock_taken").notNull().default(false),
     /** The shopper's IP from a trusted source (src/lib/client-ip.ts), for the per-IP order limit. Null when unknown. */
     ip: text(),
+    /** The bag's checkout key: sending the same checkout again returns this order instead of making a second one. */
+    requestKey: text("request_key"),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("orders_code").on(t.code),
+    uniqueIndex("orders_request_key").on(t.requestKey),
     index("orders_phone").on(t.phone, t.createdAt),
     index("orders_ip").on(t.ip, t.createdAt),
     index("orders_time").on(t.createdAt),

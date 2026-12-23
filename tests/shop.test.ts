@@ -177,6 +177,30 @@ describe("orders", () => {
     await db.update(settings).set({ whatsapp: "919999999999" });
   });
 
+  it("returns the same order when the same checkout is sent again (idempotent retry)", async () => {
+    const [dress] = await db.insert(products).values({ name: "Retry kurti", price: 800, sizes: ["M"], stock: { M: 10 } }).returning();
+    const input = order({ phone: "9000000020", items: [{ id: dress!.id, size: "M", qty: 2 }], requestKey: "retry-key-0000000000000001" });
+    const first = await placeOrder(db, input);
+    const again = await placeOrder(db, input);
+    if (!first.ok || !again.ok) throw new Error("expected both to succeed");
+    expect(again.code).toBe(first.code);
+    expect(again.whatsapp).toBe(first.whatsapp);
+    expect(await db.select().from(orders).where(eq(orders.phone, "919000000020"))).toHaveLength(1);
+    // The pieces were kept once, not twice.
+    expect((await stockOf(dress!.id)).stock).toEqual({ M: 8 });
+
+    // Two sends at the same moment still make one order.
+    const both = await Promise.all([1, 2].map(() => placeOrder(db, { ...input, phone: "9000000021", requestKey: "retry-key-0000000000000002" })));
+    expect(both.map((r) => r.ok && r.code)[0]).toBe(both.map((r) => r.ok && r.code)[1]);
+    expect(await db.select().from(orders).where(eq(orders.phone, "919000000021"))).toHaveLength(1);
+    expect((await stockOf(dress!.id)).stock).toEqual({ M: 6 });
+
+    // A new checkout (new key) is a new order; someone else's key never shows them that order.
+    const next = await placeOrder(db, { ...input, requestKey: "retry-key-0000000000000003" });
+    expect(next.ok && next.code).not.toBe(first.code);
+    expect(await placeOrder(db, { ...input, phone: "9000000022" })).toMatchObject({ ok: false, error: expect.stringMatching(/already sent/) });
+  });
+
   it("adds the delivery charge from Shop details below the free-delivery total", async () => {
     const [dress] = await db.insert(products).values({ name: "Small kurti", price: 700 }).returning();
     await db.update(settings).set({ deliveryFee: 50, freeDeliveryFrom: 1000 });

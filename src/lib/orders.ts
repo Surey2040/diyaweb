@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { and, count, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products, settings } from "@/db/schema";
@@ -20,6 +20,8 @@ export const orderInput = z.object({
     .array(z.object({ id: z.number().int(), size: z.string().max(20), qty: z.number().int().min(1).max(20) }))
     .min(1, "Your bag is empty.")
     .max(30),
+  /** Random id the bag makes for one checkout (one bag); repeats of it return the same order. */
+  requestKey: z.string().regex(/^[A-Za-z0-9-]{16,64}$/).optional(),
 });
 
 export type OrderResult =
@@ -63,6 +65,13 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null)
   const parsed = orderInput.safeParse(raw);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   const input = parsed.data;
+
+  // A checkout sent again (the first reply never reached the phone): the order it already made, not a new one.
+  // Before the limits and stock checks, so a retry is never refused or counted twice.
+  if (input.requestKey) {
+    const saved = await savedForKey(db, input.requestKey, input.phone);
+    if (saved) return saved;
+  }
 
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
   const lastHour = gt(orders.createdAt, hourAgo);
@@ -153,25 +162,57 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null)
       }
       const [order] = await tx
         .insert(orders)
-        .values({ code, name: input.name, phone: input.phone, address: input.address, note: input.note, total, fullyPriced, stockTaken: true, ip })
+        .values({ code, name: input.name, phone: input.phone, address: input.address, note: input.note, total, fullyPriced, stockTaken: true, ip, requestKey: input.requestKey ?? null })
         .returning({ id: orders.id });
       await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
     });
   } catch (e) {
     if (e instanceof Refused) return { ok: false, error: e.message };
+    // The same checkout sent twice at once: the other request saved it first. Reply with that order.
+    if (input.requestKey && isUniqueViolation(e)) {
+      const saved = await savedForKey(db, input.requestKey, input.phone);
+      if (saved) return saved;
+    }
     throw e;
   }
 
-  const message = [
-    `Hi Diya Closet! My order number is ${code}.`,
+  const message = orderMessage({ code, name: input.name, address: input.address, note: input.note, total, fullyPriced }, lines);
+  return { ok: true, code, whatsapp: shop?.whatsapp ? whatsappUrl(shop.whatsapp, message) : null };
+}
+
+type SavedOrder = { code: string; name: string; address: string; note: string; total: number; fullyPriced: boolean };
+
+/** The WhatsApp message for an order; the same text for the first reply and for a repeated checkout. */
+function orderMessage(o: SavedOrder, lines: { name: string; size: string; qty: number; price: number }[]): string {
+  const delivery = o.total - lines.reduce((sum, l) => sum + l.price * l.qty, 0);
+  return [
+    `Hi Diya Closet! My order number is ${o.code}.`,
     "",
     ...lines.map((l) => `- ${l.name}${l.size ? `, size ${l.size}` : ""} x ${l.qty}${l.price > 0 ? ` (${rupees(l.price * l.qty)})` : ""}`),
-    ...(fullyPriced ? [`Delivery: ${delivery ? rupees(delivery) : "Free"}`, `Total: ${rupees(total)}`] : []),
+    ...(o.fullyPriced ? [`Delivery: ${delivery ? rupees(delivery) : "Free"}`, `Total: ${rupees(o.total)}`] : []),
     "",
-    `Name: ${input.name}`,
-    ...(input.address ? [`Address: ${input.address}`] : []),
-    ...(input.note ? [`Note: ${input.note}`] : []),
+    `Name: ${o.name}`,
+    ...(o.address ? [`Address: ${o.address}`] : []),
+    ...(o.note ? [`Note: ${o.note}`] : []),
   ].join("\n");
+}
 
-  return { ok: true, code, whatsapp: shop?.whatsapp ? whatsappUrl(shop.whatsapp, message) : null };
+/**
+ * The order already saved for this checkout key, as the same reply the shopper should have had the first time.
+ * Null when the key is new. A different phone number with the same key gets an error, never someone's order.
+ */
+async function savedForKey(db: Db, key: string, phone: string): Promise<OrderResult | null> {
+  const saved = await db.query.orders.findFirst({ where: eq(orders.requestKey, key), with: { items: { orderBy: asc(orderItems.id) } } });
+  if (!saved) return null;
+  if (saved.phone !== phone) return { ok: false, error: "This bag was already sent as an order. Refresh the page and try again." };
+  const [shop] = await db.select({ whatsapp: settings.whatsapp }).from(settings);
+  return { ok: true, code: saved.code, whatsapp: shop?.whatsapp ? whatsappUrl(shop.whatsapp, orderMessage(saved, saved.items)) : null };
+}
+
+/** True for PostgreSQL's "unique value already there" error, however the driver wraps it. */
+function isUniqueViolation(e: unknown): boolean {
+  for (let err = e as { code?: string; cause?: unknown } | undefined, depth = 0; err && depth < 4; err = err.cause as typeof err, depth++) {
+    if (err.code === "23505") return true;
+  }
+  return false;
 }

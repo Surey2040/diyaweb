@@ -6,10 +6,35 @@ import { submitOrder } from "@/app/actions";
 import { priceText, rupees } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
 import { cardFromSlide, availableSizesOf, fewLeftFor } from "@/lib/quick-view";
-import { addToBag, changeLine, emptyBag, MAX_QTY, toggleLike, useBag } from "./bag-store";
+import { addToBag, changeLine, emptyBag, MAX_QTY, toggleLike, useBag, type BagLine } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
 import { Photo } from "./Photo";
 import { useDeliveryRules, useQuickView, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
+
+const CHECKOUT = "diya-checkout";
+
+/**
+ * One random key per checkout of one bag. Sending again (say the reply was lost to a bad connection) sends the same
+ * key, and the server answers with the order it already saved instead of making a second one. Kept for this tab
+ * only, so a reload keeps it too; a changed bag gets a new key.
+ */
+function checkoutKey(bag: BagLine[]): string {
+  const bagSig = JSON.stringify(bag.map((l) => [l.id, l.size, l.qty]));
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(CHECKOUT) ?? "null") as { bag: string; key: string } | null;
+    if (saved?.bag === bagSig && saved.key) return saved.key;
+  } catch { /* storage unavailable or spoiled: make a new key */ }
+  const key = typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try { sessionStorage.setItem(CHECKOUT, JSON.stringify({ bag: bagSig, key })); } catch { /* private mode: key lives for this send only */ }
+  return key;
+}
+
+/** After an order is saved: the next bag, even the very same dresses again, is a new checkout. */
+function forgetCheckoutKey() {
+  try { sessionStorage.removeItem(CHECKOUT); } catch { /* nothing kept */ }
+}
 
 export function BagPanel({ onClose }: { onClose: () => void }) {
   const { bag, likes, cards } = useBag();
@@ -121,9 +146,11 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
       try {
         const result = await submitOrder({
           name: form.get("name"), phone: form.get("phone"), address: form.get("address"), note: form.get("note"), items: bag,
+          requestKey: checkoutKey(bag),
         });
         if (!result.ok) return setError(result.error);
         setPlaced(result);
+        forgetCheckoutKey();
         emptyBag();
       } catch {
         setError("No connection. Check your internet and try again.");
