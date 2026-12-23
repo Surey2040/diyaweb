@@ -1224,7 +1224,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 .bag-done-label { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mauve); }
 .bag-done-code { font-family: var(--display); font-size: 30px; font-weight: 700; color: var(--plum); letter-spacing: -.02em; }
 .bag-done-text { max-width: 28ch; font-size: 13px; color: var(--mauve); line-height: 1.48; margin-bottom: 10px; }
-/* The menu: a plum panel, the season's look on top, then the links as a numbered list with hairlines. */
+/* The menu: a plum panel, the links as a numbered list with hairlines. */
 .panel.dark .panel-surface {
   background:
     radial-gradient(120% 60% at 0% 0%, rgb(126 86 150 / .35), transparent 60%),
@@ -1237,41 +1237,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 .panel.dark .panel-head .icon-btn { background: transparent; border: 1px solid rgb(244 238 247 / .22); color: #f4eef7; }
 .panel.dark .panel-head .icon-btn:hover { background: rgb(244 238 247 / .1); }
 
-.menu-feature {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 16 / 9;
-  border-radius: 16px;
-  text-decoration: none;
-  color: #fff;
-  isolation: isolate;
-  box-shadow: 0 18px 40px -24px rgb(0 0 0 / .7);
-}
-.menu-feature img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 30%;
-  transition: transform .9s cubic-bezier(.22, 1, .36, 1);
-}
-.menu-feature::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, rgb(28 12 38 / .82) 0%, rgb(28 12 38 / .45) 45%, transparent 75%);
-}
-.menu-feature:hover img, .menu-feature:focus-visible img { transform: scale(1.05); }
-.menu-feature-text { position: absolute; left: 18px; bottom: 16px; z-index: 1; display: grid; gap: 2px; }
-.menu-feature-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: rgb(255 255 255 / .75); }
-.menu-feature-title { font-family: var(--heading); font-style: italic; font-size: 32px; font-weight: 500; line-height: 1.05; letter-spacing: -.01em; }
-.menu-feature-line { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12.5px; color: rgb(255 255 255 / .85); }
-.menu-feature-line svg { transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
-.menu-feature:hover .menu-feature-line svg { transform: translateX(4px); }
-
-.menu-links { display: grid; margin: 14px 0 22px; border-top: 1px solid rgb(244 238 247 / .12); }
+.menu-links { display: grid; margin: 10px 0 24px; border-top: 1px solid rgb(244 238 247 / .12); }
 .menu-links a {
   position: relative;
   display: flex;
@@ -1325,7 +1291,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 .menu-note { margin: 16px 0 0; text-align: center; font-size: 11.5px; letter-spacing: .04em; color: rgb(244 238 247 / .55); }
 /* Opening the menu: every part rises in a beat after the one above it (--i is its place). */
 @media (prefers-reduced-motion: no-preference) {
-  .panel[open] .menu-feature, .panel[open] .menu-links a, .panel[open] .menu-chat, .panel[open] .menu-note { animation: menu-in .6s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(90ms + var(--i, 0) * 50ms); }
+  .panel[open] .menu-links a, .panel[open] .menu-chat, .panel[open] .menu-note { animation: menu-in .6s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(90ms + var(--i, 0) * 50ms); }
 }
 @keyframes menu-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .line { display: grid; grid-template-columns: 72px 1fr; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--lilac); }
