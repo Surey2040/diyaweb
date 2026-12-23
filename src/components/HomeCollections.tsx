@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { coverOf } from "@/lib/quick-view";
 import { useShopCatalog } from "./ShopFrame";
 
 export type HomeCollection = { slug: string; name: string; photo: string | null };
@@ -16,7 +17,7 @@ export function HomeCollections({ collections }: { collections: HomeCollection[]
   // Every collection gets a card, even a new one with no dresses yet.
   const hangs = collections.map((c) => {
     const first = catalog.find((s) => s.collection === c.slug);
-    return { ...c, photo: c.photo ?? first?.image ?? null };
+    return { ...c, photo: c.photo ?? (first ? coverOf(first) : null) };
   });
 
   // Laptop rows hold at most 4 cards and are kept even: 7 → 4 + 3, 5 → 3 + 2, 6 → 3 + 3, 9 → 3 + 3 + 3.

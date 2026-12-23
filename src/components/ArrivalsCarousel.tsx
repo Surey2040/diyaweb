@@ -11,7 +11,10 @@ import { useQuickView } from "./ShopFrame";
 
 export type ArrivalView = {
   label: string;
+  /** The full photo (1400px): only for the quick view's big stage and the dress page. */
   src: string;
+  /** The small photo (600px) for cards, search and filmstrips. Missing: `src`. */
+  thumb?: string;
   /** True for full-bleed close-up photos (neck, fabric); false for white-studio cut-outs. */
   full?: boolean;
 };
@@ -22,6 +25,8 @@ export type ArrivalSlide = {
   productId?: number;
   href: string;
   image: string | null;
+  /** Small version of `image`, for cards and lists. */
+  thumb?: string | null;
   title: string;
   description: string;
   badge: string;
@@ -92,7 +97,7 @@ function MobileArrivalCard({
   const { likes } = useBag();
   const card = cardFromSlide(s);
   const liked = likes.includes(card.id);
-  const views = s.views?.length ? s.views : s.image ? [{ label: "Front", src: s.image, full: s.fit === "cover" }] : [];
+  const views = s.views?.length ? s.views : s.image ? [{ label: "Front", src: s.image, thumb: s.thumb ?? s.image, full: s.fit === "cover" }] : [];
   const hasMulti = views.length > 1;
   const backIdx = Math.max(0, views.findIndex((v) => v.label.toLowerCase() === "back"));
   const [viewAt, setViewAt] = useState(0);
@@ -157,12 +162,15 @@ function MobileArrivalCard({
           >
             {views.map((v, i) => (
               <div key={v.src} className={`mv-pane${v.full ? " is-full" : ""}`}>
+                {/* A card is ~170px wide: the 600px photo is plenty. The section sits below the hero, so nothing here
+                    loads early and competes with it; the second view loads when swiped near. */}
                 <img
-                  src={v.src}
+                  src={v.thumb ?? v.src}
                   alt={`${s.title} - ${v.label} view`}
                   draggable={false}
-                  loading={i <= 1 ? "eager" : "lazy"}
+                  loading="lazy"
                   decoding="async"
+                  fetchPriority={i === 0 ? "auto" : "low"}
                 />
               </div>
             ))}
@@ -334,7 +342,8 @@ export function ArrivalsCarousel({ slides: given }: { slides: ArrivalSlide[]; wh
               const baseKey = s.key.split("~")[0]!;
               const match = given.find((g) => g.key === baseKey) ?? s;
               const picked = s.views?.length ? s.views[frontView[baseKey] ?? 0] ?? s.views[0] : undefined;
-              const src = picked?.src ?? s.image;
+              // Cards are about 260px wide: the 600px photo is sharp even on a 2x screen.
+              const src = picked ? picked.thumb ?? picked.src : s.thumb ?? s.image;
               const isFull = picked ? Boolean(picked.full) : s.fit === "cover";
               const card = cardFromSlide(match);
               const liked = likes.includes(card.id);

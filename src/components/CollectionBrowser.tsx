@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { photoUrl, rupees } from "@/lib/format";
-import { cardFromSlide, discountPercent } from "@/lib/quick-view";
+import { cardFromSlide, coverOf, discountPercent } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { toggleLike, useBag } from "./bag-store";
 import { HeartIcon } from "./icons";
@@ -35,8 +35,11 @@ export function CollectionBrowser({
   // Only varieties that have a dress in them get a chip.
   const subs = varieties
     .filter((s) => entries.some((e) => e.subcategories?.includes(s.slug)))
-    .map((s) => ({ ...s, photo: photoUrl(s.photo || null) ?? entries.find((e) => e.subcategories?.includes(s.slug))?.image ?? "" }));
-  const config = subs.length ? { allPhoto: allPhoto ?? entries[0]?.image ?? "", items: subs } : undefined;
+    .map((s) => {
+      const first = entries.find((e) => e.subcategories?.includes(s.slug));
+      return { ...s, photo: photoUrl(s.photo || null) ?? (first ? coverOf(first) : null) ?? "" };
+    });
+  const config = subs.length ? { allPhoto: allPhoto ?? (entries[0] ? coverOf(entries[0]) : null) ?? "", items: subs } : undefined;
   const validInitial = config?.items.some((s) => s.slug === initialSub) ? initialSub! : "all";
   const [activeSub, setActiveSub] = useState(validInitial);
   const activeObj = config?.items.find((s) => s.slug === activeSub);
@@ -122,7 +125,7 @@ export function CollectionBrowser({
 export function ColCard({ item }: { item: ArrivalSlide }) {
   const openQuickView = useQuickView();
   const { likes } = useBag();
-  const cover = item.views?.[0]?.src ?? item.image;
+  const cover = coverOf(item);
   const off = discountPercent(item.price, item.mrp);
   const pillText = item.soldOut ? "Sold out" : off > 0 ? `−${off}%` : item.badge;
   const pCard = cardFromSlide(item);

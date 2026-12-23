@@ -21,7 +21,8 @@ export function cardFromSlide(slide: ArrivalSlide): ProductCard {
     price: slide.price ?? 0,
     sizes,
     inStock: !slide.soldOut,
-    photo: slide.views?.[0]?.src ?? slide.image ?? null,
+    // The bag and likes show this small: the small photo, not the 1400px one.
+    photo: coverOf(slide),
     ...(slide.fewLeft ? { fewLeft: slide.fewLeft } : {}),
   };
 }
@@ -34,11 +35,13 @@ export function fewLeftFor(card: Pick<ProductCard, "sizes" | "fewLeft">, size: s
 /** A plain slide from a bag or likes card. ShopFrame swaps in the full one from the shop's list when it has it. */
 export function slideFromCard(card: ProductCard & { description?: string }): ArrivalSlide {
   const fullSrc = photoUrl(card.photo, "full");
+  const thumb = photoUrl(card.photo, "thumb");
   return {
     key: `db-${card.id}`,
     productId: card.id,
     href: card.id > 0 ? `/dress/${card.id}` : "/#collections",
     image: fullSrc,
+    thumb,
     title: card.name,
     description: card.description ?? "",
     badge: "",
@@ -49,8 +52,13 @@ export function slideFromCard(card: ProductCard & { description?: string }): Arr
     soldOut: !card.inStock,
     ...(card.fewLeft ? { fewLeft: card.fewLeft } : {}),
     details: card.description || "Handpicked small-batch piece from Diya Closet.",
-    views: fullSrc ? [{ label: "View", src: fullSrc, full: true }] : [],
+    views: fullSrc ? [{ label: "View", src: fullSrc, ...(thumb ? { thumb } : {}), full: true }] : [],
   };
+}
+
+/** The small cover photo of a dress, for cards, search and lists (never the 1400px one when a small one exists). */
+export function coverOf(slide: ArrivalSlide): string | null {
+  return slide.views?.[0]?.thumb ?? slide.thumb ?? slide.views?.[0]?.src ?? slide.image ?? null;
 }
 
 export function discountPercent(price?: number, mrp?: number): number {

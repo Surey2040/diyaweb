@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { rupees } from "@/lib/format";
+import { coverOf } from "@/lib/quick-view";
 import { useQuickView, useShopCatalog } from "./ShopFrame";
 
 /** Finds a dress by name, collection, fabric or tag; tapping one opens its details popup. */
@@ -49,7 +50,7 @@ export function SearchPanel() {
           {found.slice(0, 40).map((s) => (
             <li key={s.key}>
               <button type="button" className="search-item" onClick={() => openQuickView(s)}>
-                {s.image ? <img src={s.image} alt="" loading="lazy" decoding="async" /> : <span className="photo-blank" />}
+                {coverOf(s) ? <img src={coverOf(s)!} alt="" loading="lazy" decoding="async" /> : <span className="photo-blank" />}
                 <span className="search-text">
                   <strong>{s.title}</strong>
                   {s.collectionName && <small>{s.collectionName}</small>}

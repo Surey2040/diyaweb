@@ -67,6 +67,7 @@ export function toSlide(p: ProductRow, today = todayInIndia()): ArrivalSlide {
   const views = p.photos.map((photo) => ({
     label: PHOTO_SLOTS[photo.position] ?? `Photo ${photo.position + 1}`,
     src: photoUrl(photo.imageId, "full")!,
+    thumb: photoUrl(photo.imageId, "thumb")!,
     full: p.fullPhotos,
   }));
   const card = toCard(p, today);
@@ -75,6 +76,7 @@ export function toSlide(p: ProductRow, today = todayInIndia()): ArrivalSlide {
     productId: p.id,
     href: `/dress/${p.id}`,
     image: views[0]?.src ?? null,
+    thumb: views[0]?.thumb ?? null,
     title: p.name,
     description: p.tags.join(" · "),
     tags: p.tags,

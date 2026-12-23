@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { submitOrder } from "@/app/actions";
 import { priceText, rupees } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
-import { cardFromSlide, availableSizesOf, fewLeftFor } from "@/lib/quick-view";
+import { cardFromSlide, availableSizesOf, coverOf, fewLeftFor } from "@/lib/quick-view";
 import { addToBag, changeLine, emptyBag, MAX_QTY, toggleLike, useBag, type BagLine } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
 import { Photo } from "./Photo";
@@ -213,7 +213,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
               const avail = availableSizesOf(item.sizes, item.soldOutSizes);
               const matchedSize = preferredBagSize && avail.includes(preferredBagSize) ? preferredBagSize : "";
               const isPicking = pickingUpsell === item.key;
-              const cover = item.views?.[0]?.src ?? item.image;
+              const cover = coverOf(item);
               return (
                 <div className="bag-upsell-card" key={item.key}>
                   <button

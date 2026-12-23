@@ -40,13 +40,14 @@ type BeholdResponse = {
   posts?: BeholdPost[];
 };
 
+/** Grid tiles are small: the 600px copies (neck-sm.webp, ~125 KB) instead of the 900px originals (~400 KB). */
 const FALLBACK_LOCAL = [
-  "/arrivals/views/indigo-geometric/neck.webp",
+  "/arrivals/views/indigo-geometric/neck-sm.webp",
   "/posters/everyday-edit.webp",
-  "/arrivals/views/rust-lotus/neck.webp",
+  "/arrivals/views/rust-lotus/neck-sm.webp",
   "/posters/festive-glow.webp",
-  "/arrivals/views/olive-dori/neck.webp",
-  "/arrivals/views/emerald-floral/neck.webp",
+  "/arrivals/views/olive-dori/neck-sm.webp",
+  "/arrivals/views/emerald-floral/neck-sm.webp",
 ];
 
 /**

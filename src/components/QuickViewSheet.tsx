@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
 import { shortDate } from "@/lib/pricing";
-import { cardFromSlide, careTiles, discountPercent, fabricCareDetails, fewLeftFor, relatedItems } from "@/lib/quick-view";
+import { cardFromSlide, careTiles, coverOf, discountPercent, fabricCareDetails, fewLeftFor, relatedItems } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { addToBag, toggleLike, useBag } from "./bag-store";
 import { flyToBag } from "./QuickPick";
@@ -232,7 +232,8 @@ export function QuickViewSheet({
                         src={v.src}
                         alt={`${slide.title} - ${v.label}`}
                         draggable={false}
-                        loading={i <= 1 ? "eager" : "lazy"}
+                        loading={i === 0 ? "eager" : "lazy"}
+                        decoding="async"
                       />
                     </div>
                   ))
@@ -255,7 +256,7 @@ export function QuickViewSheet({
                           aria-label={`Show ${v.label} view`}
                           onClick={() => goView(i)}
                         >
-                          <img src={v.src} alt="" />
+                          <img src={v.thumb ?? v.src} alt="" decoding="async" />
                         </button>
                       ))}
                     </div>
@@ -497,7 +498,7 @@ export function QuickViewSheet({
                   </div>
                   <div className="qv-more-grid">
                     {more.items.map((item) => {
-                      const cover = item.views?.[0]?.src ?? item.image;
+                      const cover = coverOf(item);
                       const mCard = cardFromSlide(item);
                       const mLiked = likes.includes(mCard.id);
                       const mOff = discountPercent(item.price, item.mrp);
