@@ -5,7 +5,7 @@ import type { Db } from "@/db/client";
 import { orderItems, orders, products, settings } from "@/db/schema";
 import { cleanPhone, rupees, whatsappUrl } from "./format";
 import { deliveryFor, priceToday, todayInIndia } from "./pricing";
-import { stockKey } from "./stock";
+import { FEW_LEFT, moveStock, stockKey, stockState } from "./stock";
 
 export const orderInput = z.object({
   name: z.string().trim().min(2, "Enter your name.").max(80),
@@ -31,6 +31,23 @@ const newCode = () => `DC-${Array.from({ length: 6 }, () => LETTERS[randomInt(LE
 const GONE = "One dress in your bag is no longer sold. Remove it and try again.";
 /** Most pieces one order may hold, all lines together. A bigger order is arranged on WhatsApp. */
 export const MAX_PIECES = 20;
+
+/** A stock check that failed while the order was being saved; its message goes to the shopper. */
+class Refused extends Error {}
+
+/**
+ * Why a counted size cannot be ordered through the bag, or null when it can.
+ * More than left: refused. Only FEW_LEFT or fewer left (and the shop has WhatsApp): asked for on WhatsApp.
+ */
+function stockProblem(name: string, size: string, leftRaw: number, qty: number, askOnWhatsapp: boolean): string | null {
+  const left = Math.max(0, leftRaw);
+  const what = `${name}${size ? `, size ${size}` : ""}`;
+  const only = `Only ${left} ${left === 1 ? "piece" : "pieces"} of ${what} ${left === 1 ? "is" : "are"} left.`;
+  if (left === 0) return `${what} is sold out. Remove it and try again.`;
+  if (askOnWhatsapp && left <= FEW_LEFT) return `${only} Ask us on WhatsApp and we will keep it for you.`;
+  if (qty > left) return `${only} Lower the quantity and try again.`;
+  return null;
+}
 
 /** Saves an order. Names and prices always come from the database, never from the browser. */
 export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
@@ -74,22 +91,20 @@ export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
     return { ok: false, error: `One order can hold up to ${MAX_PIECES} pieces. For more, message us on WhatsApp.` };
   }
 
+  const [shop] = await db.select().from(settings);
+  // With a WhatsApp number, the last few pieces of a size are asked for there instead (see FEW_LEFT).
+  const askOnWhatsapp = Boolean(shop?.whatsapp);
+
   const today = todayInIndia();
   const lines: { productId: number | null; name: string; size: string; qty: number; price: number }[] = [];
   for (const { product, size, qty } of merged.values()) {
-    // Counted stock: never take an order for more pieces than are left. Null stock means the dress is not counted.
-    if (product.stock) {
-      const left = Math.max(0, product.stock[size] ?? 0);
-      if (qty > left) {
-        const what = `${product.name}${size ? `, size ${size}` : ""}`;
-        return { ok: false, error: `Only ${left} ${left === 1 ? "piece" : "pieces"} of ${what} ${left === 1 ? "is" : "are"} left. Lower the quantity and try again.` };
-      }
-    }
+    // Counted stock (null stock: the dress is not counted). Checked again, locked, when the order is saved.
+    const refused = product.stock ? stockProblem(product.name, size, product.stock[size] ?? 0, qty, askOnWhatsapp) : null;
+    if (refused) return { ok: false, error: refused };
     const { price } = priceToday(product, product.collection, today);
     lines.push({ productId: product.id, name: product.name, size, qty, price });
   }
 
-  const [shop] = await db.select().from(settings);
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
   const fullyPriced = lines.every((l) => l.price > 0);
   // Same delivery rule as the bag, so the saved total and the WhatsApp message match what the shopper saw.
@@ -97,13 +112,38 @@ export async function placeOrder(db: Db, raw: unknown): Promise<OrderResult> {
   const total = subtotal + delivery;
   const code = newCode();
 
-  await db.transaction(async (tx) => {
-    const [order] = await tx
-      .insert(orders)
-      .values({ code, name: input.name, phone: input.phone, address: input.address, note: input.note, total, fullyPriced })
-      .returning({ id: orders.id });
-    await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
-  });
+  try {
+    await db.transaction(async (tx) => {
+      // Keep the pieces now: lock the counted dresses' rows, check again what is left (another order may have
+      // just taken some), and take this order's pieces off. Cancelling the order in admin puts them back.
+      const counted = [...new Set(lines.filter((l) => rows.find((p) => p.id === l.productId)?.stock).map((l) => l.productId!))];
+      if (counted.length) {
+        const fresh = await tx
+          .select({ id: products.id, name: products.name, sizes: products.sizes, stock: products.stock })
+          .from(products)
+          .where(inArray(products.id, counted))
+          .for("update");
+        for (const p of fresh) {
+          if (!p.stock) continue;
+          const mine = lines.filter((l) => l.productId === p.id);
+          for (const l of mine) {
+            const refused = stockProblem(p.name, l.size, p.stock[l.size] ?? 0, l.qty, askOnWhatsapp);
+            if (refused) throw new Refused(refused);
+          }
+          const stock = moveStock(p.stock, p.sizes, mine, -1);
+          await tx.update(products).set({ stock, ...stockState(p.sizes, stock) }).where(eq(products.id, p.id));
+        }
+      }
+      const [order] = await tx
+        .insert(orders)
+        .values({ code, name: input.name, phone: input.phone, address: input.address, note: input.note, total, fullyPriced, stockTaken: true })
+        .returning({ id: orders.id });
+      await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
+    });
+  } catch (e) {
+    if (e instanceof Refused) return { ok: false, error: e.message };
+    throw e;
+  }
 
   const message = [
     `Hi Diya Closet! My order number is ${code}.`,

@@ -7,6 +7,7 @@ import { useOpenPanel, useShopWhatsapp } from "@/components/ShopFrame";
 import { SizePicker } from "@/components/SizePicker";
 import { rupees, whatsappUrl } from "@/lib/format";
 import type { ProductCard } from "@/lib/queries";
+import { fewLeftFor } from "@/lib/quick-view";
 
 export function AddToBag({ card }: { card: ProductCard }) {
   const openPanel = useOpenPanel();
@@ -28,6 +29,13 @@ export function AddToBag({ card }: { card: ProductCard }) {
     `Could you confirm availability?`,
   ].join("\n");
   const waHref = whatsapp && !needsPick ? whatsappUrl(whatsapp, expressMsg) : null;
+  // The last few pieces of a size are asked for on WhatsApp, so the shop decides who gets them.
+  const few = whatsapp && !needsPick ? fewLeftFor(card, size) : 0;
+  const keepMsg = [
+    `Hi Diya Closet! I'd like this dress (only ${few} left on the site):`,
+    `- ${card.name}${size ? `, Size ${size}` : ""}${card.price > 0 ? ` (${rupees(card.price)})` : ""}`,
+    `Could you keep it for me?`,
+  ].join("\n");
 
   return (
     <div className="buy">
@@ -35,8 +43,11 @@ export function AddToBag({ card }: { card: ProductCard }) {
         <SizePicker sizes={card.sizes} value={size} onPick={(s) => { setSize(s); setNeedSize(false); }} />
       )}
       {needSize && <p className="gentle-hint" role="status">Choose your size above ✨</p>}
+      {few > 0 && <p className="gentle-hint" role="status">Only {few} left{size ? ` in size ${size}` : ""}. Ask us on WhatsApp and we will keep it for you.</p>}
       <div className="row">
-        {card.inStock ? (
+        {few > 0 && whatsapp ? (
+          <a className="btn" href={whatsappUrl(whatsapp, keepMsg)} target="_blank" rel="noopener">Only {few} left · Ask on WhatsApp ↗</a>
+        ) : card.inStock ? (
           <>
             <button type="button" className="btn" onClick={add}>Add to bag</button>
             {waHref ? (

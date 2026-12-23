@@ -29,7 +29,7 @@ export function SizeEditor({ sizes, soldOut, stock }: { sizes: string[]; soldOut
       <label className="tick">
         <input type="checkbox" checked={counting} onChange={(e) => setCounting(e.target.checked)} />
         <span>Count pieces in stock
-          <small>Each confirmed order takes its pieces off; a cancelled one puts them back. A size at 0 shows sold out, and when nothing is left the dress leaves the shop until you add more.</small>
+          <small>Each order takes its pieces off as soon as it is placed; a cancelled one puts them back. The last 2 of a size are asked for on WhatsApp. A size at 0 shows sold out, and when nothing is left the dress leaves the shop until you add more.</small>
         </span>
       </label>
 

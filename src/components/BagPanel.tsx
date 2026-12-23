@@ -5,11 +5,11 @@ import { useState, useTransition } from "react";
 import { submitOrder } from "@/app/actions";
 import { priceText, rupees } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
-import { cardFromSlide, availableSizesOf } from "@/lib/quick-view";
+import { cardFromSlide, availableSizesOf, fewLeftFor } from "@/lib/quick-view";
 import { addToBag, changeLine, emptyBag, MAX_QTY, toggleLike, useBag } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
 import { Photo } from "./Photo";
-import { useDeliveryRules, useQuickView, useShopCatalog } from "./ShopFrame";
+import { useDeliveryRules, useQuickView, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
 
 export function BagPanel({ onClose }: { onClose: () => void }) {
   const { bag, likes, cards } = useBag();
@@ -22,6 +22,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   const [pickingUpsell, setPickingUpsell] = useState<string | null>(null);
   const [placed, setPlaced] = useState<{ code: string; whatsapp: string | null } | null>(null);
   const [sending, startSending] = useTransition();
+  const whatsapp = useShopWhatsapp();
 
   if (placed) {
     return (
@@ -31,8 +32,8 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
         <p className="bag-done-code">{placed.code}</p>
         <p className="bag-done-text">
           {placed.whatsapp
-            ? "Send it on WhatsApp so we can confirm price and stock right away."
-            : "We will call you shortly to confirm price and stock."}
+            ? "Your pieces are kept for you. Send it on WhatsApp so we can confirm it and plan delivery."
+            : "Your pieces are kept for you. We will call you shortly to confirm it."}
         </p>
         {placed.whatsapp && (
           <a className="bag-cta" href={placed.whatsapp} target="_blank" rel="noopener">
@@ -98,7 +99,13 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   function goToDetails() {
     const sold = lines.find(({ card }) => !card.inStock);
     const unsized = lines.find(({ line, card }) => card.sizes.length > 0 && !card.sizes.includes(line.size));
+    // The last few pieces of a size are asked for on WhatsApp, not ordered from the bag.
+    const few = whatsapp ? lines.find(({ line, card }) => fewLeftFor(card, line.size) > 0) : undefined;
     if (sold) return setError(`${sold.card.name} is sold out. Remove it to go on.`);
+    if (few) {
+      const n = fewLeftFor(few.card, few.line.size);
+      return setError(`Only ${n} left of ${few.card.name}${few.line.size ? `, size ${few.line.size}` : ""}. Remove it and ask us on WhatsApp, we will keep it for you.`);
+    }
     if (unsized) {
       setError("");
       setUnsizedId(unsized.card.id);

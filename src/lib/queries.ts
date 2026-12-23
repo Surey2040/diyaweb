@@ -6,6 +6,7 @@ import { getDb } from "@/db/client";
 import { collections, gallery, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
 import { photoUrl } from "./format";
 import { priceToday, todayInIndia } from "./pricing";
+import { fewLeftOf } from "./stock";
 
 /** What the shop's dress cards and the bag need. `price` is today's price; `sizes` are the ones still in stock. */
 export type ProductCard = {
@@ -15,6 +16,8 @@ export type ProductCard = {
   sizes: string[];
   inStock: boolean;
   photo: string | null;
+  /** Counted sizes with only a few pieces left (see FEW_LEFT): those are asked for on WhatsApp, not bagged. */
+  fewLeft?: Record<string, number>;
 };
 
 /** Photo slots, by position. */
@@ -45,6 +48,7 @@ const listed = (where?: SQL) => visible(and(or(isNull(products.stock), eq(produc
 
 export const toCard = (p: ProductRow, today = todayInIndia()): ProductCard => {
   const sold = new Set(p.soldOutSizes);
+  const fewLeft = fewLeftOf(p.sizes, p.stock);
   return {
     id: p.id,
     name: p.name,
@@ -53,6 +57,7 @@ export const toCard = (p: ProductRow, today = todayInIndia()): ProductCard => {
     // A dress whose every size is sold out is sold out.
     inStock: p.inStock && (p.sizes.length === 0 || p.sizes.some((s) => !sold.has(s))),
     photo: p.photos[0]?.imageId ?? null,
+    ...(fewLeft ? { fewLeft } : {}),
   };
 };
 
@@ -87,6 +92,7 @@ export function toSlide(p: ProductRow, today = todayInIndia()): ArrivalSlide {
     sizes: p.sizes,
     soldOutSizes: p.soldOutSizes,
     soldOut: !card.inStock,
+    ...(card.fewLeft ? { fewLeft: card.fewLeft } : {}),
     ...(p.collection ? { collection: p.collection.slug, collectionName: p.collection.name } : {}),
     subcategories: p.subcategories,
     views,

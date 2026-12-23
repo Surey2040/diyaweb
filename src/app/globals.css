@@ -1996,6 +1996,10 @@ textarea { resize: vertical; }
 .filters a { display: flex; align-items: center; min-height: 44px; text-decoration: none; }
 .filters a[aria-current] { font-weight: 500; text-decoration: underline; text-underline-offset: 7px; }
 .order { padding: 22px 0; border-top: 1px solid var(--plum); }
+/* A new order waiting too long (it is holding pieces). */
+.order.stale { margin-inline: -12px; padding-inline: 12px; background: #fff4e0; border-radius: 0 0 12px 12px; }
+.stale-tag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #b4531a; color: #fff; font-size: 12px; font-weight: 600; vertical-align: middle; }
+.stale-alert { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff4e0; color: #7a3410; font-size: 14px; }
 .order header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .order h2 { font-size: 16px; font-weight: 500; }
 .order select { width: auto; }

@@ -22,7 +22,13 @@ export function cardFromSlide(slide: ArrivalSlide): ProductCard {
     sizes,
     inStock: !slide.soldOut,
     photo: slide.views?.[0]?.src ?? slide.image ?? null,
+    ...(slide.fewLeft ? { fewLeft: slide.fewLeft } : {}),
   };
+}
+
+/** Pieces left of the picked size when it is one of the last few (asked for on WhatsApp), else 0. */
+export function fewLeftFor(card: Pick<ProductCard, "sizes" | "fewLeft">, size: string): number {
+  return card.fewLeft?.[card.sizes.length ? size : ""] ?? 0;
 }
 
 /** A plain slide from a bag or likes card. ShopFrame swaps in the full one from the shop's list when it has it. */
@@ -41,6 +47,7 @@ export function slideFromCard(card: ProductCard & { description?: string }): Arr
     price: card.price,
     sizes: card.sizes,
     soldOut: !card.inStock,
+    ...(card.fewLeft ? { fewLeft: card.fewLeft } : {}),
     details: card.description || "Handpicked small-batch piece from Diya Closet.",
     views: fullSrc ? [{ label: "View", src: fullSrc, full: true }] : [],
   };

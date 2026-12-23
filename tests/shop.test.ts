@@ -6,6 +6,7 @@ import { seedIfEmpty } from "@/db/seed";
 import { importShowcase, importSubcategories, SHOWCASE } from "@/db/showcase";
 import { cleanPhone, rupees, slugify } from "@/lib/format";
 import { placeOrder } from "@/lib/orders";
+import { fewLeftOf } from "@/lib/stock";
 import { deliveryFor, priceToday, todayInIndia } from "@/lib/pricing";
 import { storePhoto } from "@/lib/photos";
 import { createToken, isValidToken } from "@/lib/token";
@@ -116,19 +117,64 @@ describe("orders", () => {
     expect((await placeOrder(db, order({ phone: "9000000011", items: [twenty] }))).ok).toBe(true);
   });
 
+  const stockOf = async (id: number) => (await db.select().from(products).where(eq(products.id, id)))[0]!;
+
   it("refuses more pieces than the counted stock has left", async () => {
-    const [dress] = await db.insert(products).values({ name: "Counted kurti", price: 900, sizes: ["M", "L"], stock: { M: 2, L: 0 }, soldOutSizes: ["L"] }).returning();
+    await db.update(settings).set({ whatsapp: "" });
+    const [dress] = await db.insert(products).values({ name: "Counted kurti", price: 900, sizes: ["M", "L"], stock: { M: 5, L: 0 }, soldOutSizes: ["L"] }).returning();
     const id = dress!.id;
-    expect(await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 3 }] })))
-      .toMatchObject({ ok: false, error: expect.stringMatching(/Only 2 pieces of Counted kurti, size M are left/) });
-    // Split over two lines it is still 3.
-    expect((await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 2 }, { id, size: "M", qty: 1 }] }))).ok).toBe(false);
-    expect((await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 1 }] }))).ok).toBe(true);
-    expect((await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 2 }] }))).ok).toBe(true);
+    expect(await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 6 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/Only 5 pieces of Counted kurti, size M are left. Lower/) });
+    // Split over two lines it is still 6.
+    expect((await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 3 }, { id, size: "M", qty: 3 }] }))).ok).toBe(false);
+    expect((await placeOrder(db, order({ phone: "9000000012", items: [{ id, size: "M", qty: 5 }] }))).ok).toBe(true);
     // A free-size dress counts under "".
     const [saree] = await db.insert(products).values({ name: "Counted saree", price: 2000, stock: { "": 1 } }).returning();
     expect(await placeOrder(db, order({ phone: "9000000013", items: [{ id: saree!.id, size: "", qty: 2 }] })))
       .toMatchObject({ ok: false, error: expect.stringMatching(/Only 1 piece of Counted saree is left/) });
+  });
+
+  it("keeps an order's pieces the moment it is placed (more than 2 left)", async () => {
+    await db.update(settings).set({ whatsapp: "919999999999" });
+    const [dress] = await db.insert(products).values({ name: "Kept kurti", price: 900, sizes: ["M"], stock: { M: 5 } }).returning();
+    const id = dress!.id;
+    const first = await placeOrder(db, order({ phone: "9000000014", items: [{ id, size: "M", qty: 2 }] }));
+    expect(first.ok).toBe(true);
+    expect((await stockOf(id)).stock).toEqual({ M: 3 });
+    const [saved] = await db.select().from(orders).where(eq(orders.phone, "919000000014"));
+    expect(saved).toMatchObject({ status: "new", stockTaken: true });
+    // The next shopper sees 3 left and may take them; the count never goes below what was kept.
+    expect((await placeOrder(db, order({ phone: "9000000015", items: [{ id, size: "M", qty: 2 }] }))).ok).toBe(true);
+    expect((await stockOf(id)).stock).toEqual({ M: 1 });
+  });
+
+  it("sends the last 2 pieces of a size to WhatsApp, for every shopper", async () => {
+    await db.update(settings).set({ whatsapp: "919999999999" });
+    const [dress] = await db.insert(products).values({ name: "Last kurti", price: 900, sizes: ["M", "L"], stock: { M: 1, L: 4 } }).returning();
+    const id = dress!.id;
+    // Two shoppers want the last M: neither gets a bag order, both are sent to WhatsApp.
+    for (const phone of ["9000000016", "9000000017"]) {
+      expect(await placeOrder(db, order({ phone, items: [{ id, size: "M", qty: 1 }] })))
+        .toMatchObject({ ok: false, error: "Only 1 piece of Last kurti, size M is left. Ask us on WhatsApp and we will keep it for you." });
+    }
+    expect((await stockOf(id)).stock).toEqual({ M: 1, L: 4 });
+    // L has 4: a bag order is fine, and once 2 are left the rest go to WhatsApp too.
+    expect((await placeOrder(db, order({ phone: "9000000016", items: [{ id, size: "L", qty: 2 }] }))).ok).toBe(true);
+    expect(await placeOrder(db, order({ phone: "9000000017", items: [{ id, size: "L", qty: 1 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/Only 2 pieces .* size L are left. Ask us on WhatsApp/) });
+    // The shop tells the bag which sizes are down to their last pieces.
+    expect(fewLeftOf(["M", "L"], (await stockOf(id)).stock)).toEqual({ M: 1, L: 2 });
+  });
+
+  it("without a WhatsApp number, the last piece is kept for the first order only", async () => {
+    await db.update(settings).set({ whatsapp: "" });
+    const [dress] = await db.insert(products).values({ name: "Solo kurti", price: 900, sizes: ["M"], stock: { M: 1 } }).returning();
+    const id = dress!.id;
+    expect((await placeOrder(db, order({ phone: "9000000018", items: [{ id, size: "M", qty: 1 }] }))).ok).toBe(true);
+    expect(await stockOf(id)).toMatchObject({ stock: { M: 0 }, inStock: false, soldOutSizes: ["M"] });
+    expect(await placeOrder(db, order({ phone: "9000000019", items: [{ id, size: "M", qty: 1 }] })))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/sold out/) });
+    await db.update(settings).set({ whatsapp: "919999999999" });
   });
 
   it("adds the delivery charge from Shop details below the free-delivery total", async () => {

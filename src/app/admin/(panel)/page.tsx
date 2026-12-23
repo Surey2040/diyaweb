@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import Link from "next/link";
 import { StatusPicker } from "@/components/admin/StatusPicker";
 import { getDb } from "@/db/client";
@@ -6,10 +6,13 @@ import { orderItems, orders, orderStatus } from "@/db/schema";
 import { priceText, rupees, STATUS_LABELS, whatsappUrl } from "@/lib/format";
 import { todayInIndia } from "@/lib/pricing";
 import { requireAdmin } from "@/lib/session";
+import { FEW_LEFT } from "@/lib/stock";
 
 const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const monthName = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "Asia/Kolkata" });
 const PER_PAGE = 50;
+/** A new order not confirmed or cancelled within this many hours is flagged: it is holding pieces. */
+const STALE_HOURS = 6;
 
 type Status = (typeof orderStatus.enumValues)[number];
 type OrderForMessage = { code: string; name: string; total: number; fullyPriced: boolean; status: Status; items: { name: string; size: string; qty: number }[] };
@@ -54,11 +57,19 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   ]);
   const counts = Object.fromEntries(byStatus.map((r) => [r.status, r.n])) as Partial<Record<Status, number>>;
   const all = byStatus.reduce((sum, r) => sum + r.n, 0);
+  // New orders waiting too long: their pieces are kept from other shoppers, so confirm or cancel them.
+  const now = Date.now();
+  const waitHours = (o: { status: Status; createdAt: Date }) => (o.status === "new" ? Math.floor((now - o.createdAt.getTime()) / 3_600_000) : 0);
+  const [stale] = await db.select({ n: count() }).from(orders)
+    .where(and(eq(orders.status, "new"), lt(orders.createdAt, new Date(now - STALE_HOURS * 3_600_000))));
 
   return (
     <>
       <h1 className="title">Orders</h1>
-      <p className="note">Marking an order Confirmed takes its pieces off the stock of dresses that count pieces. Cancelled puts them back.</p>
+      <p className="note">
+        A new order keeps its pieces off the stock (for dresses that count pieces) from the moment it is placed. Cancelled puts them back.
+        The last {FEW_LEFT} pieces of a size cannot be ordered from the bag: customers ask for them on WhatsApp.
+      </p>
       <div className="stats" aria-label="Summary">
         <div><small>{monthName.format(monthStart)} orders</small><b>{month?.n ?? 0}</b></div>
         <div><small>{monthName.format(monthStart)} amount</small><b>{rupees(Number(month?.amount ?? 0))}</b></div>
@@ -66,6 +77,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <div><small>To send</small><b>{counts.confirmed ?? 0}</b></div>
       </div>
       <p className="note">The month counts every order except cancelled ones. Prices still to confirm count as ₹0.</p>
+      {(stale?.n ?? 0) > 0 && (
+        <p className="stale-alert" role="status">
+          {stale!.n} new {stale!.n === 1 ? "order has" : "orders have"} waited over {STALE_HOURS} hours. Their pieces are kept from other
+          shoppers: confirm them, or cancel the ones that did not reply so the pieces go back on sale.
+        </p>
+      )}
       <nav className="filters" aria-label="Filter orders">
         <Link href={link()} aria-current={status ? undefined : "page"}>All <small>{all}</small></Link>
         {orderStatus.enumValues.map((s) => (
@@ -74,9 +91,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </nav>
       {rows.length === 0 && <p className="empty">No orders here yet.</p>}
       {rows.slice(0, PER_PAGE).map((o) => (
-        <article className="order" key={o.id}>
+        <article className={`order${waitHours(o) >= STALE_HOURS ? " stale" : ""}`} key={o.id}>
           <header>
-            <div><h2>{o.code}</h2><time dateTime={o.createdAt.toISOString()}>{when.format(o.createdAt)}</time></div>
+            <div>
+              <h2>{o.code}</h2><time dateTime={o.createdAt.toISOString()}>{when.format(o.createdAt)}</time>
+              {waitHours(o) >= STALE_HOURS && <span className="stale-tag">Waiting {waitHours(o) >= 48 ? `${Math.floor(waitHours(o) / 24)} days` : `${waitHours(o)} hours`}</span>}
+            </div>
             <StatusPicker key={o.status} id={o.id} code={o.code} status={o.status} />
           </header>
           <ul>

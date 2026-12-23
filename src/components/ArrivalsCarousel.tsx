@@ -45,6 +45,8 @@ export type ArrivalSlide = {
   sizes?: string[];
   /** True when the whole dress is sold out. */
   soldOut?: boolean;
+  /** Counted sizes with only a few pieces left ("" for a free-size dress): asked for on WhatsApp, not bagged. */
+  fewLeft?: Record<string, number>;
   /** Collection slug and name, and its variety slugs. */
   collection?: string;
   collectionName?: string;

@@ -126,7 +126,7 @@ export const orders = pgTable(
     /** False when a dress in the order had no price yet. */
     fullyPriced: boolean("fully_priced").notNull(),
     status: orderStatus().notNull().default("new"),
-    /** True while this order's pieces are taken out of the dresses' stock (confirmed, sent or done). */
+    /** True while this order's pieces are taken out of the dresses' stock (from placing it until it is cancelled). */
     stockTaken: boolean("stock_taken").notNull().default(false),
     createdAt: createdAt(),
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveStock, stockState, TAKES_STOCK } from "../src/lib/stock";
+import { fewLeftOf, moveStock, stockState, TAKES_STOCK } from "../src/lib/stock";
 
 const SIZES = ["S", "M", "L"];
 
@@ -29,7 +29,14 @@ describe("stock counts", () => {
     expect(moveStock({ S: 2 }, ["S", "XL"], [{ size: "XL", qty: 1 }], -1)).toEqual({ S: 2 });
   });
 
-  it("treats confirmed, sent and done as taken; new and cancelled as not", () => {
-    expect(["new", "confirmed", "sent", "done", "cancelled"].filter((s) => TAKES_STOCK.has(s))).toEqual(["confirmed", "sent", "done"]);
+  it("treats new, confirmed, sent and done as taken; only cancelled puts pieces back", () => {
+    expect(["new", "confirmed", "sent", "done", "cancelled"].filter((s) => TAKES_STOCK.has(s))).toEqual(["new", "confirmed", "sent", "done"]);
+  });
+
+  it("lists the sizes down to their last 2 pieces", () => {
+    expect(fewLeftOf(SIZES, { S: 0, M: 2, L: 5 })).toEqual({ M: 2 });
+    expect(fewLeftOf([], { "": 1 })).toEqual({ "": 1 });
+    expect(fewLeftOf(SIZES, { S: 3, M: 4, L: 0 })).toBeUndefined();
+    expect(fewLeftOf(SIZES, null)).toBeUndefined();
   });
 });

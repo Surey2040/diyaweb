@@ -28,5 +28,22 @@ export function moveStock(stock: SizeStock, sizes: string[], items: { size: stri
   return next;
 }
 
-/** Order statuses whose pieces have left the shelf. */
-export const TAKES_STOCK = new Set(["confirmed", "sent", "done"]);
+/**
+ * Order statuses whose pieces are off the shelf. A new order keeps its pieces from the moment it is placed,
+ * so two shoppers can never both be told they got the same piece; cancelling puts them back.
+ */
+export const TAKES_STOCK = new Set(["new", "confirmed", "sent", "done"]);
+
+/**
+ * At this many pieces or fewer, a size is not ordered through the bag: the shopper asks on WhatsApp,
+ * so the shop decides who gets the last pieces. Above it, an order keeps its pieces at once.
+ */
+export const FEW_LEFT = 2;
+
+/** Counted sizes with only 1 to FEW_LEFT pieces left, and how many. Keys as in `stockKey`. */
+export function fewLeftOf(sizes: string[], stock: SizeStock | null): Record<string, number> | undefined {
+  if (!stock) return undefined;
+  const keys = sizes.length ? sizes : [""];
+  const few = Object.fromEntries(keys.map((k) => [k, stock[k] ?? 0] as const).filter(([, n]) => n > 0 && n <= FEW_LEFT));
+  return Object.keys(few).length ? few : undefined;
+}

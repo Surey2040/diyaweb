@@ -79,8 +79,8 @@ async function dropUnusedPhotos(ids: string[]) {
 /* ---------- Orders ---------- */
 
 /**
- * Confirming an order (or marking it sent or done) takes its pieces out of the counted stock;
- * cancelling it, or moving it back to new, puts them back. Each order is counted once either way.
+ * An order's pieces are out of the counted stock while it is new, confirmed, sent or done (placeOrder takes them
+ * when the order is saved); cancelling puts them back. Each order is counted once either way (`stockTaken`).
  */
 export async function setOrderStatus(form: FormData): Promise<void> {
   await requireAdmin();

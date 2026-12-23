@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
 import { shortDate } from "@/lib/pricing";
-import { cardFromSlide, careTiles, discountPercent, fabricCareDetails, relatedItems } from "@/lib/quick-view";
+import { cardFromSlide, careTiles, discountPercent, fabricCareDetails, fewLeftFor, relatedItems } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { addToBag, toggleLike, useBag } from "./bag-store";
 import { flyToBag } from "./QuickPick";
@@ -186,6 +186,12 @@ export function QuickViewSheet({
     ? [`Hi Diya Closet! I have a question about this dress:`, "", ...dressDetails, "", `Please share fit, stock & care details.`].join("\n")
     : "";
   const dressInquiryUrl = whatsapp && slide ? whatsappUrl(whatsapp, dressInquiryMsg) : null;
+
+  // The last few pieces of a size are asked for on WhatsApp instead of bagged, so the shop decides who gets them.
+  const few = whatsapp && card && slide && !needsSize && !soldOutDress ? fewLeftFor(card, selectedSize) : 0;
+  const keepUrl = few > 0 && whatsapp && slide
+    ? whatsappUrl(whatsapp, [`Hi Diya Closet! I'd like this dress (only ${few} left on the site):`, "", ...dressDetails, "", `Could you keep it for me?`].join("\n"))
+    : null;
 
   return (
     <dialog
@@ -556,6 +562,10 @@ export function QuickViewSheet({
           <div className="qv-actions">
             {soldOutDress ? (
               <button type="button" className="qv-primary qv-sold" disabled>Sold out</button>
+            ) : keepUrl ? (
+              <a className="qv-primary" href={keepUrl} target="_blank" rel="noopener">
+                Only {few} left · Ask on WhatsApp <span aria-hidden="true">↗</span>
+              </a>
             ) : (
               <>
               <button
