@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { openLocal } from "@/db/client";
 import { settings } from "@/db/schema";
-import { heroArtFor, makeHeroArt } from "@/lib/hero-art";
+import { HERO_MODEL_WIDTH, heroArtFor, makeHeroArt } from "@/lib/hero-art";
 import { HERO_ART_PAD } from "@/lib/hero-art-pad";
 import { storePhoto } from "@/lib/photos";
 
@@ -22,6 +22,14 @@ const decode = async (file: Buffer) => {
 };
 
 describe("baked landing model", () => {
+  it("bakes a big photo down to her 800px wide, keeping its shape and padding", async () => {
+    const big = await sharp({ create: { width: 1400, height: 2000, channels: 4, background: { r: 200, g: 100, b: 180, alpha: 1 } } }).png().toBuffer();
+    const lit = await decode((await makeHeroArt(big)).lit);
+    const k = HERO_MODEL_WIDTH / 1400;
+    expect(Math.abs(lit.w - Math.round((1400 + 2 * Math.round(1400 * HERO_ART_PAD.x)) * k))).toBeLessThanOrEqual(1);
+    expect(Math.abs(lit.h - Math.round((2000 + 2 * Math.round(2000 * HERO_ART_PAD.y)) * k))).toBeLessThanOrEqual(1);
+  });
+
   it("pads the canvas, keeps her where she was, fades her feet and throws the shadow down-right", async () => {
     const art = await makeHeroArt(await cutout());
     const lit = await decode(art.lit);

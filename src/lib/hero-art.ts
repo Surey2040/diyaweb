@@ -26,6 +26,13 @@ const LOOK = {
   shadowScale: 0.4,
 };
 
+/**
+ * She is baked at most this many pixels wide. On screen she is ~280px wide on a phone and ~400-450px on a
+ * laptop, so this is sharp on a 3x phone and a 2x laptop. One size for both on purpose: an SVG <image> has
+ * no srcset, and the browser fetches the hidden stage's picture too, so a second size would mean two downloads.
+ */
+export const HERO_MODEL_WIDTH = 800;
+
 export type HeroArt = { lit: Buffer; shadow: Buffer };
 
 /** Blurs one channel (0-255) with sharp. */
@@ -155,8 +162,12 @@ export async function makeHeroArt(input: Uint8Array): Promise<HeroArt> {
   }
 
   const raw = { width: W, height: H, channels: 4 as const };
+  const k = Math.min(1, HERO_MODEL_WIDTH / w);
   const [litOut, shadowOut] = await Promise.all([
-    sharp(lit, { raw }).webp({ quality: 82, alphaQuality: 90 }).toBuffer(),
+    sharp(lit, { raw })
+      .resize({ width: Math.round(W * k), height: Math.round(H * k), fit: "fill" })
+      .webp({ quality: 82, alphaQuality: 90 })
+      .toBuffer(),
     sharp(shadow, { raw })
       .resize({ width: Math.max(1, Math.round(W * LOOK.shadowScale)), height: Math.max(1, Math.round(H * LOOK.shadowScale)), fit: "fill" })
       .webp({ quality: 70, alphaQuality: 80 })

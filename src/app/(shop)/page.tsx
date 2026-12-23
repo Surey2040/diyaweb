@@ -13,8 +13,8 @@ import { getArrivals, getCards, getCollections, getGallery, getReviews, getSetti
 /** The admin's landing model photo, baked by /img (src/lib/hero-art.ts). `v` changes if the baking ever does. */
 const heroArtUrls = (id: string) => ({
   model: photoUrl(id, "full")!,
-  lit: `/img/${id}?s=lit&v=1`,
-  shadow: `/img/${id}?s=shadow&v=1`,
+  lit: `/img/${id}?s=lit&v=2`,
+  shadow: `/img/${id}?s=shadow&v=2`,
 });
 
 /** Collection covers until a photo is set for the collection in admin. */

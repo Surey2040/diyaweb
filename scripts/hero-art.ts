@@ -13,5 +13,6 @@ for (const slide of HERO_SLIDES) {
   const base = file.replace(/\.[a-z]+$/i, "");
   await writeFile(`${base}-lit.webp`, art.lit);
   await writeFile(`${base}-shadow.webp`, art.shadow);
-  console.log(`${file}: lit ${Math.round(art.lit.length / 1024)} KB, shadow ${Math.round(art.shadow.length / 1024)} KB`);
+  const kb = (b: Buffer) => `${Math.round(b.length / 1024)} KB`;
+  console.log(`${file}: lit ${kb(art.lit)}, shadow ${kb(art.shadow)}`);
 }

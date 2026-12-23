@@ -38,6 +38,8 @@ const EVERY = 3000;
  */
 /** The built-in landing background: bougainvillea over a lilac wall (the wide one is mirrored to fill laptops). */
 const BLOOM = { wide: "/hero/bloom-wall-wide.webp", tall: "/hero/bloom-wall.webp" };
+/** Up to this width the phone (tall) stage shows; matches the 759px breakpoint in globals.css. */
+const PHONE_MAX = "759.98px";
 
 export function HeroSlider({ slides, background }: { slides: HeroSlide[]; background?: string | null }) {
   const [at, setAt] = useState(0);
@@ -123,9 +125,13 @@ export function HeroSlider({ slides, background }: { slides: HeroSlide[]; backgr
     >
       <h1 className="sr-only">Diya Closet</h1>
 
+      {/* Her picture is the first thing a visitor should see, but an SVG <image> can't be marked urgent:
+          this asks for it straight away, at high priority (React puts it in <head>). */}
+      {slides[0] && <link rel="preload" as="image" href={slides[0].lit} fetchPriority="high" />}
+
       {/* Background: the photo chosen in admin, else the bloom wall (a portrait crop on phones). */}
       <picture>
-        {!background && <source media="(max-width: 759.98px)" srcSet={BLOOM.tall} />}
+        {!background && <source media={`(max-width: ${PHONE_MAX})`} srcSet={BLOOM.tall} />}
         <img
           className="diya-bg-photo"
           src={background ?? BLOOM.wide}
