@@ -1671,21 +1671,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 input, textarea, select { width: 100%; min-height: 48px; padding: 11px 14px; border: 1px solid var(--plum); border-radius: 10px; background: var(--white); color: var(--plum); font: inherit; font-size: max(16px, 1em); font-weight: 400; }
 textarea { resize: vertical; }
 
-/* ========== DRESS PAGE, COLLECTION PAGE, MESSAGES ========== */
-.dress { display: flex; flex-direction: column; gap: 28px; padding-top: 20px; padding-bottom: 90px; }
-.dress-photos { display: flex; gap: 10px; margin: 0 -20px; padding: 0 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-.dress-photos > * { flex: 0 0 100%; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; background: var(--photo-bg); scroll-snap-align: center; }
-.dress-photos > :not(:only-child) { flex-basis: 90%; }
-.dress-text { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-.dress-price { font-size: 17px; }
-.dress-price s { color: var(--mauve); font-size: 14px; }
-.dress-price small { color: #8a4b00; font-size: 13px; }
-.dress-about { max-width: 60ch; font-size: 15px; line-height: 1.6; white-space: pre-line; }
-.buy { display: flex; flex-direction: column; gap: 16px; padding: 8px 0; }
-.buy .error { margin: 0; }
-.buy .like { position: static; width: 54px; height: 54px; border: 1px solid rgb(75 49 92 / .35); background: var(--white); color: var(--plum); box-shadow: none; }
-.buy .like .icon { width: 22px; height: 22px; }
-.buy .like[aria-pressed="true"] .icon { fill: var(--plum); }
+/* ========== COLLECTION PAGE, MESSAGES (the dress page is with the quick view, below) ========== */
 .collection-page { padding-top: 28px; padding-bottom: 96px; }
 .col-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 20px; }
 .col-back { font-size: 12.5px; font-weight: 600; color: var(--mauve); text-decoration: none; letter-spacing: .01em; }
@@ -2133,11 +2119,6 @@ legend { padding: 0; font-weight: 500; }
   .ig-grid { grid-template-columns: repeat(4, 1fr); }
   .footer-links { grid-template-columns: repeat(3, 1fr); }
   .grid.wide { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 44px 20px; }
-  /* Laptop: one photo at a time, sized to the screen, swiped or scrolled sideways like on phones. */
-  .dress { --dress-h: min(640px, calc(100svh - var(--nav) - 64px)); flex-direction: row; align-items: flex-start; gap: 48px; padding-top: 32px; }
-  .dress-photos { flex: none; width: calc(var(--dress-h) * 3 / 4); margin: 0; padding: 0 0 8px; scrollbar-width: thin; scrollbar-color: var(--mauve) transparent; }
-  .dress-photos > *, .dress-photos > :not(:only-child) { flex: 0 0 100%; height: var(--dress-h); border-radius: 18px; }
-  .dress-text { flex: 1; min-width: 0; padding-top: 12px; }
 }
 
 @media (min-width: 960px) {
@@ -3003,6 +2984,34 @@ legend { padding: 0; font-weight: 500; }
   }
   .qv-outline { flex: none; min-width: 160px; min-height: 48px; padding: 0 22px; font-size: 13.5px; }
   .qv-primary { flex: none; min-width: 210px; min-height: 48px; padding: 0 24px; font-size: 13.5px; }
+}
+
+/* ========== DRESS PAGE (/dress/{id}): the quick view's sections laid out in the page ========== */
+.dress-page { padding-top: 14px; padding-bottom: 0; }
+.crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0 0 12px; padding: 0; list-style: none; font-size: 12.5px; color: var(--mauve); }
+.crumbs li { display: inline-flex; align-items: center; min-width: 0; }
+.crumbs li + li::before { content: "›"; margin: 0 7px; opacity: .7; }
+.crumbs a { display: inline-flex; align-items: center; min-height: 32px; color: var(--plum); font-weight: 600; text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.crumbs [aria-current] { max-width: 60vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* In the page: no inner scrolling box, nothing fixed to the screen size; the buy bar sticks to the bottom. */
+.qv-page .qv-shell { max-height: none; overflow: visible; margin: 0 -20px; border-radius: 0; box-shadow: none; background: var(--canvas); }
+.qv-page .qv-handle { display: none; }
+.qv-page .qv-scroll { overflow: visible; }
+.qv-page .qv-actions { position: sticky; bottom: 0; z-index: 6; }
+.qv-page .qv-added-bar { position: sticky; bottom: 70px; z-index: 6; }
+/* The sticky buy bar takes the bottom of the phone screen, so the dock steps aside on this page. */
+html:has(.qv-page) .m-dock { display: none; }
+@media (max-width: 759px) { html:has(.qv-page) .footer .wrap { padding-bottom: 34px; } }
+/* The WhatsApp button in the buy bar. */
+.qv-act-wa { color: #1c6b3d; text-decoration: none; }
+.qv-act-wa .icon { width: 21px; height: 21px; stroke-width: 1.7; }
+@media (min-width: 760px) {
+  .dress-page { padding-top: 22px; }
+  .qv-page .qv-shell { margin: 0 0 40px; border-radius: 26px; background: #ffffff; box-shadow: 0 18px 50px -30px rgb(24 14 32 / .35); overflow: clip; }
+  .qv-page .qv-stage { top: var(--nav); height: calc(100svh - var(--nav) - 96px); min-height: 460px; }
+  .qv-page .qv-actions { border-radius: 0 0 26px 26px; }
+  .qv-page .qv-added-bar { bottom: 76px; }
 }
 
 @keyframes qv-rise { from { opacity: 0; transform: translateY(44px); } to { opacity: 1; transform: translateY(0); } }

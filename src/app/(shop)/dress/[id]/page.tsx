@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Photo } from "@/components/Photo";
-import { photoUrl, priceText, rupees, whatsappUrl } from "@/lib/format";
-import { priceToday, shortDate } from "@/lib/pricing";
-import { getProduct, getSettings, PHOTO_SLOTS, toCard } from "@/lib/queries";
+import { photoUrl, rupees } from "@/lib/format";
+import { priceToday } from "@/lib/pricing";
+import { getProduct, getReviews, toCard, toSlide } from "@/lib/queries";
 import { DEFAULT_OG_IMAGE, ogBase, ogPhoto, shortText, SITE } from "@/lib/site";
-import { dressJsonLd, jsonLdScript } from "@/lib/structured-data";
-import { AddToBag } from "./AddToBag";
+import { breadcrumbJsonLd, dressJsonLd, jsonLdScript } from "@/lib/structured-data";
+import { DressDetail } from "./DressDetail";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -40,9 +39,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function DressPage({ params }: Props) {
-  const [p, shop] = await Promise.all([load(params), getSettings()]);
-  const { price, mrp, offerEnds } = priceToday(p, p.collection);
+  const [p, reviews] = await Promise.all([load(params), getReviews()]);
+  const { price, offerEnds } = priceToday(p, p.collection);
   const card = toCard(p);
+  const link = new URL(pageUrl(p.id), SITE).href;
+  const crumbs = [
+    { name: "Home", href: "/" },
+    ...(p.collection ? [{ name: p.collection.name, href: `/collections/${encodeURIComponent(p.collection.slug)}` }] : []),
+    { name: p.name, href: pageUrl(p.id) },
+  ];
   const jsonLd = dressJsonLd({
     id: p.id,
     name: p.name,
@@ -52,43 +57,23 @@ export default async function DressPage({ params }: Props) {
     inStock: card.inStock,
     offerEnds: offerEnds ?? null,
     images: p.photos.map((photo) => new URL(photoUrl(photo.imageId, "full")!, SITE).href),
-    url: new URL(pageUrl(p.id), SITE).href,
+    url: link,
   });
-  const askMessage = [
-    "Hi Diya Closet! I have a question about this dress:",
-    "",
-    `Dress: ${p.name}`,
-    ...(p.collection ? [`Collection: ${p.collection.name}`] : []),
-    ...(price > 0 ? [`Price: ${rupees(price)}${mrp > price ? ` (MRP ${rupees(mrp)})` : ""}`] : []),
-    `Link: ${new URL(`/dress/${p.id}`, SITE)}`,
-    "",
-    "Please share fit, stock & care details.",
-  ].join("\n");
   return (
-    <main className="dress wrap">
-      {/* For search engines: name, price and stock (see src/lib/structured-data.ts). */}
+    <main className="dress-page wrap">
+      {/* For search engines: name, price and stock, and where the dress sits (see src/lib/structured-data.ts). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-      <div className="dress-photos">
-        {p.photos.length
-          ? p.photos.map((photo, i) => <Photo key={photo.id} id={photo.imageId} alt={`${p.name}, ${PHOTO_SLOTS[photo.position] ?? `photo ${i + 1}`}`} full eager={i === 0} />)
-          : <Photo id={null} alt={p.name} />}
-      </div>
-      <div className="dress-text">
-        {p.collection && <Link className="text-link" href={`/collections/${p.collection.slug}`}>{p.collection.name}</Link>}
-        <h1 className="title">{p.name}</h1>
-        <p className="dress-price">
-          {priceText(price)}
-          {mrp > 0 && <> <s>{rupees(mrp)}</s></>}
-          {offerEnds && <small> · Offer till {shortDate(offerEnds)}</small>}
-        </p>
-        <AddToBag card={card} />
-        {p.description && <p className="dress-about">{p.description}</p>}
-        {shop.whatsapp && (
-          <a className="text-link" href={whatsappUrl(shop.whatsapp, askMessage)} target="_blank" rel="noopener">
-            Ask about this dress
-          </a>
-        )}
-      </div>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(breadcrumbJsonLd(crumbs.map((c) => ({ name: c.name, url: new URL(c.href, SITE).href })))) }} />
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <ol>
+          {crumbs.map((c, i) => (
+            <li key={c.href}>
+              {i < crumbs.length - 1 ? <Link href={c.href}>{c.name}</Link> : <span aria-current="page">{c.name}</span>}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <DressDetail slide={toSlide(p)} reviews={reviews.map((r) => ({ id: r.id, text: r.text, name: r.name }))} pageLink={link} />
     </main>
   );
 }

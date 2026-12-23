@@ -48,6 +48,13 @@ export function dressJsonLd(d: DressFacts) {
   };
 }
 
+/** Google's breadcrumb trail (Home › Collection › Dress), from absolute addresses. */
+export const breadcrumbJsonLd = (crumbs: { name: string; url: string }[]) => ({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.url })),
+});
+
 /**
  * JSON for a `<script type="application/ld+json">`. `<` is escaped so text typed in admin
  * (a name with "</script>" in it) can never close the tag.

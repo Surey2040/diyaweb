@@ -10,6 +10,7 @@ import { flyToBag } from "./QuickPick";
 import {
   CrossIcon,
   HeartIcon,
+  MessageIcon,
   PinIcon,
   PlusIcon,
   RefreshIcon,
@@ -44,6 +45,8 @@ export function QuickViewSheet({
   onSelectSlide,
   reviews = [],
   onClose,
+  asPage = false,
+  pageLink,
 }: {
   slide: ArrivalSlide | null;
   selectedSize: string;
@@ -51,6 +54,10 @@ export function QuickViewSheet({
   onSelectSlide?: (slide: ArrivalSlide) => void;
   reviews?: ShopReviewItem[];
   onClose: () => void;
+  /** The dress page (/dress/{id}): the same sections laid out in the page, not a popup, with a sticky buy bar. */
+  asPage?: boolean;
+  /** The dress page's full address, for the WhatsApp messages (the page passes it). */
+  pageLink?: string;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -195,7 +202,8 @@ export function QuickViewSheet({
 
   // The dress's own page, so the shop sees exactly which piece (WhatsApp also shows its photo preview).
   const dressPath = slide?.productId ? `/dress/${slide.productId}` : slide?.href.startsWith("/") ? slide.href : "";
-  const dressLink = dressPath && typeof window !== "undefined" ? `${window.location.origin}${dressPath}` : "";
+  // The page gets its full address from the server (the same on the server and in the browser, so nothing jumps).
+  const dressLink = pageLink ?? (dressPath && typeof window !== "undefined" ? `${window.location.origin}${dressPath}` : "");
   const priceLine = price > 0 ? `Price: ${rupees(price)}${mrp > price ? ` (MRP ${rupees(mrp)})` : ""}` : "";
   const dressDetails = slide
     ? [
@@ -219,17 +227,8 @@ export function QuickViewSheet({
     ? whatsappUrl(whatsapp, [`Hi Diya Closet! I'd like this dress (only ${few} left on the site):`, "", ...dressDetails, "", `Could you keep it for me?`].join("\n"))
     : null;
 
-  return (
-    <dialog
-      ref={dialogRef}
-      className="qv-dialog"
-      aria-label={slide ? `${slide.title} details` : "Quick view"}
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      {slide && card && (
+  const Title = asPage ? "h1" : "h2";
+  const content = slide && card && (
         <div
           className="qv-shell"
           style={slide.accent ? ({ "--qv-accent": slide.accent } as CSSProperties) : undefined}
@@ -244,9 +243,11 @@ export function QuickViewSheet({
                   {views.length > 1 && (
                     <span className="qv-view-count" aria-hidden="true">{viewAt + 1}/{views.length}</span>
                   )}
-                  <button type="button" className="qv-close" aria-label="Close" onClick={onClose}>
-                    <CrossIcon />
-                  </button>
+                  {!asPage && (
+                    <button type="button" className="qv-close" aria-label="Close" onClick={onClose}>
+                      <CrossIcon />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -298,7 +299,7 @@ export function QuickViewSheet({
                     {slide.accent && <i className="qv-swatch" aria-hidden="true" />}
                     {slide.fabric ?? "Boutique Edit"}
                   </span>
-                  <h2 className="qv-title">{slide.title}</h2>
+                  <Title className="qv-title">{slide.title}</Title>
                 </div>
                 <button
                   type="button"
@@ -560,6 +561,12 @@ export function QuickViewSheet({
           )}
 
           <div className="qv-actions">
+            {/* Ask on WhatsApp, always one tap away beside the buy buttons. */}
+            {dressInquiryUrl && (
+              <a className="qv-heart qv-act-wa" href={dressInquiryUrl} target="_blank" rel="noopener" aria-label={`Ask about ${slide.title} on WhatsApp`}>
+                <MessageIcon />
+              </a>
+            )}
             {soldOutDress ? (
               <button type="button" className="qv-primary qv-sold" disabled>Sold out</button>
             ) : keepUrl ? (
@@ -583,7 +590,20 @@ export function QuickViewSheet({
             )}
           </div>
         </div>
-      )}
+  );
+
+  if (asPage) return <div className="qv-page">{content}</div>;
+  return (
+    <dialog
+      ref={dialogRef}
+      className="qv-dialog"
+      aria-label={slide ? `${slide.title} details` : "Quick view"}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {content}
     </dialog>
   );
 }
