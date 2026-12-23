@@ -6,6 +6,7 @@ import { seedIfEmpty } from "@/db/seed";
 import { importShowcase, importSubcategories, SHOWCASE } from "@/db/showcase";
 import { cleanPhone, rupees, slugify } from "@/lib/format";
 import { placeOrder } from "@/lib/orders";
+import { BAG_FULL } from "@/lib/order-rules";
 import { fewLeftOf } from "@/lib/stock";
 import { deliveryFor, priceToday, todayInIndia } from "@/lib/pricing";
 import { storePhoto } from "@/lib/photos";
@@ -111,10 +112,18 @@ describe("orders", () => {
     const [dress] = await db.insert(products).values({ name: "Bulk kurti", price: 500, sizes: ["M"] }).returning();
     const twenty = { id: dress!.id, size: "M", qty: 20 };
     expect(await placeOrder(db, order({ phone: "9000000011", items: [twenty, twenty] })))
-      .toMatchObject({ ok: false, error: expect.stringMatching(/up to 20 pieces/) });
+      .toMatchObject({ ok: false, error: BAG_FULL });
     const thirtyLines = Array.from({ length: 30 }, () => twenty);
     expect((await placeOrder(db, order({ phone: "9000000011", items: thirtyLines }))).ok).toBe(false);
     expect((await placeOrder(db, order({ phone: "9000000011", items: [twenty] }))).ok).toBe(true);
+  });
+
+  it("answers a bag of 31 different dresses with the friendly bag-full message, never a technical one", async () => {
+    const made = await db.insert(products).values(Array.from({ length: 31 }, (_, i) => ({ name: `Line dress ${i}`, price: 300 }))).returning({ id: products.id });
+    const items = made.map((p) => ({ id: p.id, size: "", qty: 1 }));
+    expect(await placeOrder(db, order({ phone: "9000000015", items }))).toEqual({ ok: false, error: BAG_FULL });
+    // A piece count past the cap on one line says the same.
+    expect(await placeOrder(db, order({ phone: "9000000015", items: [{ ...items[0]!, qty: 21 }] }))).toEqual({ ok: false, error: BAG_FULL });
   });
 
   const stockOf = async (id: number) => (await db.select().from(products).where(eq(products.id, id)))[0]!;

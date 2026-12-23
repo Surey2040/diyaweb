@@ -6,7 +6,8 @@ import { submitOrder } from "@/app/actions";
 import { priceText, rupees } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
 import { cardFromSlide, availableSizesOf, coverOf, fewLeftFor } from "@/lib/quick-view";
-import { addToBag, changeLine, emptyBag, MAX_QTY, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
+import { BAG_FULL, MAX_PIECES } from "@/lib/order-rules";
+import { addToBag, changeLine, emptyBag, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
 import { Photo } from "./Photo";
 import { useDeliveryRules, useQuickView, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
@@ -140,6 +141,8 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   function goToDetails() {
     if (missing.length) return setError("Remove the dress that is no longer available to go on.");
     if (!lines.length) return;
+    // A bag saved before the limit (or filled in two tabs at once) can hold more than one order may: say so here.
+    if (count > MAX_PIECES) return setError(BAG_FULL);
     const sold = lines.find(({ card }) => !card.inStock);
     const unsized = lines.find(({ line, card }) => card.sizes.length > 0 && !card.sizes.includes(line.size));
     // The last few pieces of a size are asked for on WhatsApp, not ordered from the bag.
@@ -376,7 +379,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
                     <button
                       type="button"
                       aria-label={`One more ${card.name}`}
-                      disabled={line.qty >= MAX_QTY}
+                      disabled={count >= MAX_PIECES}
                       onClick={() => changeLine(line, { qty: line.qty + 1 })}
                     >+</button>
                   </div>

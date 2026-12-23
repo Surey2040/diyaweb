@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { dropGone, fetchCards } from "@/lib/card-refresh";
+import { BAG_FULL, MAX_PIECES, piecesIn } from "@/lib/order-rules";
 import type { ProductCard } from "@/lib/queries";
 
 export type BagLine = { id: number; size: string; qty: number };
@@ -9,7 +10,6 @@ type State = { likes: number[]; bag: BagLine[]; cards: Record<number, ProductCar
 
 const KEY = "diya-closet";
 const EMPTY: State = { likes: [], bag: [], cards: {} };
-export const MAX_QTY = 20;
 /** Most dresses the likes keep. Adding more shows a message instead (nothing already liked is dropped). */
 export const MAX_LIKES = 200;
 
@@ -64,7 +64,7 @@ function tidy(bag: BagLine[]): BagLine[] {
   for (const line of bag) {
     const i = out.findIndex((l) => same(l, line));
     const found = out[i];
-    if (found) out[i] = { ...found, qty: Math.min(MAX_QTY, found.qty + line.qty) };
+    if (found) out[i] = { ...found, qty: Math.min(MAX_PIECES, found.qty + line.qty) };
     else if (line.qty > 0) out.push(line);
   }
   return out;
@@ -83,15 +83,29 @@ export function toggleLike(card: ProductCard): boolean {
   return true;
 }
 
-export function addToBag(card: ProductCard, size = "") {
+/**
+ * Adds one piece. Returns false when the bag already holds MAX_PIECES (the most one order may hold, the same
+ * limit the server checks): nothing changes and a message says to remove some or ask on WhatsApp.
+ */
+export function addToBag(card: ProductCard, size = ""): boolean {
   const s = current();
+  if (piecesIn(s.bag) >= MAX_PIECES) {
+    say(BAG_FULL);
+    return false;
+  }
   update({ ...s, bag: tidy([...s.bag, { id: card.id, size, qty: 1 }]), cards: { ...s.cards, [card.id]: card } });
+  return true;
 }
 
-/** Pass null to remove the line. */
+/** Pass null to remove the line. A bigger quantity past MAX_PIECES in all is refused with the bag-full message. */
 export function changeLine(line: BagLine, change: Partial<BagLine> | null) {
   const s = current();
-  update({ ...s, bag: tidy(s.bag.flatMap((l) => (same(l, line) ? (change ? [{ ...l, ...change }] : []) : [l]))) });
+  const bag = tidy(s.bag.flatMap((l) => (same(l, line) ? (change ? [{ ...l, ...change }] : []) : [l])));
+  if (piecesIn(bag) > MAX_PIECES && piecesIn(bag) > piecesIn(s.bag)) {
+    say(BAG_FULL);
+    return;
+  }
+  update({ ...s, bag });
 }
 
 export const emptyBag = () => update({ ...current(), bag: [] });

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products, settings } from "@/db/schema";
 import { cleanPhone, rupees, whatsappUrl } from "./format";
+import { BAG_FULL, MAX_PIECES } from "./order-rules";
 import { deliveryFor, priceToday, todayInIndia } from "./pricing";
 import { FEW_LEFT, moveStock, stockKey, stockState } from "./stock";
 
@@ -17,9 +18,10 @@ export const orderInput = z.object({
   address: z.string().trim().max(400).default(""),
   note: z.string().trim().max(400).default(""),
   items: z
-    .array(z.object({ id: z.number().int(), size: z.string().max(20), qty: z.number().int().min(1).max(20) }))
+    .array(z.object({ id: z.number().int(), size: z.string().max(20), qty: z.number().int().min(1).max(MAX_PIECES, BAG_FULL) }))
     .min(1, "Your bag is empty.")
-    .max(30),
+    // Every line holds a piece at least, so more lines than pieces is always too big (the same limit as the bag).
+    .max(MAX_PIECES, BAG_FULL),
   /** Random id the bag makes for one checkout (one bag); repeats of it return the same order. */
   requestKey: z.string().regex(/^[A-Za-z0-9-]{16,64}$/).optional(),
 });
@@ -31,8 +33,6 @@ export type OrderResult =
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1: easy to read out on the phone
 const newCode = () => `DC-${Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join("")}`;
 const GONE = "One dress in your bag is no longer sold. Remove it and try again.";
-/** Most pieces one order may hold, all lines together. A bigger order is arranged on WhatsApp. */
-export const MAX_PIECES = 20;
 
 /** A stock check that failed while the order was being saved; its message goes to the shopper. */
 class Refused extends Error {}
@@ -113,9 +113,7 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null)
   }
 
   const pieces = [...merged.values()].reduce((sum, l) => sum + l.qty, 0);
-  if (pieces > MAX_PIECES) {
-    return { ok: false, error: `One order can hold up to ${MAX_PIECES} pieces. For more, message us on WhatsApp.` };
-  }
+  if (pieces > MAX_PIECES) return { ok: false, error: BAG_FULL };
 
   const [shop] = await db.select().from(settings);
   // With a WhatsApp number, the last few pieces of a size are asked for there instead (see FEW_LEFT).

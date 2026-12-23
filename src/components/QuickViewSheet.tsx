@@ -180,7 +180,8 @@ export function QuickViewSheet({
       guideToSize();
       return;
     }
-    addToBag(card, selectedSize);
+    // A full bag says so itself (the bag-full message); nothing flies in.
+    if (!addToBag(card, selectedSize)) return;
     // The photo on show flies from the gallery into the bag.
     const photo = views[viewAt]?.src ?? slide.image;
     const stage = trackRef.current?.getBoundingClientRect();
