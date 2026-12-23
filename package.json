@@ -33,7 +33,6 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "hero:art": "tsx scripts/hero-art.ts",
     "db:setup": "tsx --env-file=.env.local scripts/db-setup.ts"
   },
   "engines": {

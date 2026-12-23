@@ -111,139 +111,69 @@ h1, h2 { font-weight: 400; }
   border: 0;
 }
 
-/* ========== 1. LANDING: LAYERED EDITORIAL "DIYA" HERO (src/components/HeroSlider.tsx) ========== */
-.vibe.diya-hero {
+/* ========== 1. LANDING: 5:2 PICTURE SLIDER (src/components/HeroBanner.tsx) ========== */
+/* Each picture is 5:2 (2400x960), and so is the banner: nothing of her is cut on a laptop or a phone. */
+.hero-banner {
   position: relative;
   width: 100%;
-  /* A wide banner like a store front: the nav sits on top of it, and the next section peeks in below. */
-  height: clamp(460px, min(40vw, 100svh), 760px);
+  aspect-ratio: 5 / 2;
   overflow: hidden;
-  background: var(--canvas);
+  background: #d9cfe0;
   isolation: isolate;
+  touch-action: pan-y;
 }
-.diya-bg-photo {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
+.hb-slide { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.hb-slide.on { opacity: 1; z-index: 1; }
+.hb-slide img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center top;
   pointer-events: none;
   user-select: none;
-  /* The photo fades out by itself before the hero ends, so its last row never shows as a line. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 97%);
-  mask-image: linear-gradient(to bottom, #000 70%, transparent 97%);
 }
-.diya-bg-wash {
+/* The one on show drifts in very slightly, so the picture feels alive without moving her off the frame. */
+.hb-slide.on img { animation: hb-drift var(--every, 5000ms) ease-out both; }
+@keyframes hb-drift { from { transform: scale(1.035); } to { transform: scale(1); } }
+
+.hb-arrow {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  /* The fade to the page colour sits on top, so the hero melts into the lilac below with no edge. */
-  background:
-    linear-gradient(to bottom, rgb(46 24 60 / .42) 0%, rgb(46 24 60 / 0) 120px),
-    linear-gradient(to bottom, transparent 0%, transparent 70%, var(--canvas) 97%, var(--canvas) 100%),
-    radial-gradient(56% 62% at 50% 40%, rgb(250 247 251 / .28) 0%, rgb(245 239 247 / .10) 64%, transparent 100%);
-  pointer-events: none;
-}
-
-.diya-stage { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; }
-/* Holds the wordmark outline the stages point at. Not display:none: some browsers then lose what it holds. */
-.diya-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-/* Over everything at the bottom: the wall and her photo melt into the off-white page, so no edge shows where the hero ends. */
-.vibe.diya-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 26%; background: linear-gradient(to bottom, rgb(250 247 243 / 0), var(--canvas) 92%); pointer-events: none; }
-.diya-stage svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-/* The layers that move on scroll get their own GPU layer; HeroSlider writes their transform and opacity. */
-.diya-fly, .diya-outline { will-change: transform, opacity; }
-/* Her photo and shadow (baked pictures, no live filters) are kept on their own GPU layer, so scrolling
-   never repaints them. */
-.diya-models { will-change: transform; transform: translateZ(0); }
-
-/* Opening: the wall and the wordmark, and she steps in right behind them. Kept short (she starts within
-   .15s): she is the first thing a visitor should see, and a slow opening read as a slow site. */
-.diya-bg-photo { animation: diya-intro-fade .5s ease both; }
-.diya-intro-logo { transform-box: fill-box; transform-origin: center; animation: diya-intro-logo .8s .05s cubic-bezier(.22, 1, .36, 1) both; }
-.diya-intro-model { animation: diya-intro-fade .7s .15s cubic-bezier(.4, 0, .2, 1) both; }
-@keyframes diya-intro-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes diya-intro-logo { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .diya-bg-photo, .diya-intro-logo, .diya-intro-model { animation: none; }
-}
-
-.diya-layer {
+  top: 50%;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / .55);
+  border-radius: 50%;
+  background: rgb(255 255 255 / .28);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transform: translateY(-50%);
   opacity: 0;
-  transform: translateY(12px);
-  transition:
-    opacity .62s cubic-bezier(.22, 1, .36, 1),
-    transform .78s cubic-bezier(.22, 1, .36, 1);
+  transition: opacity .25s ease, background .2s ease, color .2s ease;
 }
-.diya-layer.is-active {
-  opacity: 1;
-  transform: translateY(0);
-}
+.hb-arrow.prev { left: 20px; }
+.hb-arrow.next { right: 20px; }
+.hb-arrow .icon { width: 20px; height: 20px; }
+.hero-banner:hover .hb-arrow, .hb-arrow:focus-visible { opacity: 1; }
+.hb-arrow:hover { background: #fff; color: var(--plum); }
 
-/* Navbar logo docking: hidden until the hero wordmark scrolls up into it. HeroSlider sets the live
-   values inline; these are the values before it runs, so the logo never flashes on load. */
-.nav.is-docking .nav-logo,
-html:has(.diya-hero) .nav-logo {
-  opacity: 0;
-  /* Hidden, not just see-through, so Tab skips it until it shows (HeroSlider sets it visible). */
-  visibility: hidden;
-  transform: translate3d(0, 42px, 0) scale(1.82);
-  transform-origin: center center;
-  transition: none;
-  will-change: transform, opacity;
-}
-.nav.is-docking .nav-logo .logo-spark,
-html:has(.diya-hero) .nav-logo .logo-spark { opacity: 0; transform: scale(.4); }
-
-/* Phones: one full screen, the tall stage instead of the wide one. */
-.diya-stage.is-tall { display: none; }
-/* Over the hero the nav and dock skip the live blur (they are nearly solid anyway): blurring the
-   layered hero on every scroll frame is what made phones stutter. */
-/* Home: the nav floats over the hero, see-through at the top, plum as soon as the page moves.
-   No live blur over the hero: blurring the layered hero on every scroll frame made phones stutter. */
-html:has(.diya-hero) .nav {
-  margin-bottom: calc(-1 * var(--nav));
-  background: transparent;
-  border-bottom-color: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  transition: background .3s ease, border-color .3s ease, box-shadow .3s ease;
-}
-html:has(.diya-hero) .nav:not(.is-solid) .icon-btn { filter: drop-shadow(0 1px 3px rgb(30 12 40 / .45)); }
-html:has(.diya-hero) .nav.is-solid { background: rgb(75 49 92 / .98); border-bottom-color: rgb(126 96 139 / .38); box-shadow: 0 6px 20px -12px rgb(26 12 36 / .55); }
-
-@media (max-width: 759px) {
-  /* One shape on every phone: 9:16 from the width (375 wide -> 667 tall), never taller than the screen. */
-  .vibe.diya-hero { height: auto; aspect-ratio: 9 / 16; max-height: 100svh; min-height: 0; }
-  html:has(.diya-hero) .m-dock { background: rgb(56 35 70 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .diya-stage.is-wide { display: none; }
-  /* The wall runs up behind the see-through nav; the wordmark and model start below it, so nothing is cut. */
-  /* No taller than 1.6x the width (the stage's 400:640 shape), so the wordmark is never cut at the sides. */
-  .diya-stage.is-tall { display: block; top: var(--nav); bottom: auto; height: min(calc(100% - var(--nav)), 160vw); }
-}
-
-/* Centered slide switcher pills (shown only when 2+ slides exist) */
-.diya-hud {
+.hb-dots {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 18px;
-  z-index: 5;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.diya-dots {
+  left: 50%;
+  bottom: 14px;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  pointer-events: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgb(36 18 48 / .22);
+  transform: translateX(-50%);
 }
-.diya-dot {
+.hb-dot {
   width: 24px;
   height: 24px;
   padding: 0;
@@ -253,31 +183,52 @@ html:has(.diya-hero) .nav.is-solid { background: rgb(75 49 92 / .98); border-bot
   place-items: center;
   transition: width .32s cubic-bezier(.22, 1, .36, 1);
 }
-.diya-dot.on { width: 46px; }
-.diya-dot span {
+.hb-dot.on { width: 46px; }
+.hb-dot span {
   display: block;
   width: 100%;
   height: 3px;
   border-radius: 999px;
-  background: rgb(75 49 92 / .2);
+  background: rgb(255 255 255 / .45);
   overflow: hidden;
 }
-.diya-dot b {
+.hb-dot b {
   display: block;
   width: 100%;
   height: 100%;
-  background: var(--plum);
+  background: #fff;
   transform: scaleX(0);
   transform-origin: left;
 }
-.diya-dot.on b { animation: hero-progress var(--every, 3000ms) linear forwards; }
-.diya-dot.on.paused b { animation-play-state: paused; }
-
-@keyframes diya-fade-up {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
+.hb-dot.on b { animation: hero-progress var(--every, 5000ms) linear forwards; }
+.hb-dot.on.paused b { animation-play-state: paused; }
 @keyframes hero-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .hb-slide { transition: none; }
+  .hb-slide.on img, .hb-dot.on b { animation: none; }
+}
+
+/* Laptops: the nav floats over the picture, see-through at the top, plum as soon as the page moves.
+   On phones the banner is short (375 wide -> 150 tall), so the nav stays solid above it. */
+@media (min-width: 760px) {
+  html:has(.hero-banner) .nav {
+    margin-bottom: calc(-1 * var(--nav));
+    background: linear-gradient(to bottom, rgb(36 18 48 / .38), rgb(36 18 48 / 0));
+    border-bottom-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: background .3s ease, border-color .3s ease, box-shadow .3s ease;
+  }
+  html:has(.hero-banner) .nav:not(.is-solid) .icon-btn { filter: drop-shadow(0 1px 3px rgb(30 12 40 / .45)); }
+  html:has(.hero-banner) .nav.is-solid { background: rgb(75 49 92 / .98); border-bottom-color: rgb(126 96 139 / .38); box-shadow: 0 6px 20px -12px rgb(26 12 36 / .55); }
+}
+@media (max-width: 759px) {
+  .hb-arrow { display: none; }
+  .hb-dots { bottom: 6px; gap: 2px; padding: 0 4px; }
+  .hb-dot { height: 18px; width: 18px; }
+  .hb-dot.on { width: 32px; }
+}
 
 /* ========== DRESS CARD ========== */
 .photo { position: relative; overflow: hidden; border-radius: 12px; background: var(--photo-bg); }
@@ -523,7 +474,6 @@ main:has(> .arrivals) { overflow-x: clip; }
   .arrivals { min-height: 0; display: block; padding-top: 26px; padding-bottom: 40px; }
   .arrivals .title { margin-bottom: 16px; text-align: left; }
   .sec-head { gap: 8px; margin-bottom: 16px; }
-  .vibe.diya-hero::after { height: 14%; }
   .arrivals { padding-top: 8px; }
   .sec-head .title { font-size: 26px; text-align: center; }
   .eyebrow { font-size: 11.5px; }
@@ -2788,7 +2738,7 @@ html:has(.qv-page) .m-dock { display: none; }
    likes or adds the dress instead of opening the card under it. :where() keeps this at zero
    specificity: a button already placed absolutely keeps its place. */
 :where(.qv-close, .qv-heart, .bag-save, .bag-remove, .bag-stepper button, .bag-sizes button, .bag-upsell-sizes button,
-  .diya-dot, .ig-follow-btn, .qv-dtab, .qv-guide-btn, .col-back) { position: relative; }
+  .hb-dot, .ig-follow-btn, .qv-dtab, .qv-guide-btn, .col-back) { position: relative; }
 /* Buttons that stand alone: a 44×44 square centred on the button. */
 .card-heart::after, .qp-btn::after, .qv-more-plus::after, .icon-btn::after, .qv-close::after, .qv-heart::after {
   content: "";
@@ -2800,7 +2750,7 @@ html:has(.qv-page) .m-dock { display: none; }
   transform: translate(-50%, -50%);
 }
 /* Buttons in a tight row (size chips, dots, tabs): taller only, so neighbours' tap areas never overlap. */
-.diya-dot::after, .bag-upsell-sizes button::after, .ig-follow-btn::after,
+.hb-dot::after, .bag-upsell-sizes button::after, .ig-follow-btn::after,
 .qv-dtab::after, .qv-guide-btn::after, .col-back::after {
   content: "";
   position: absolute;

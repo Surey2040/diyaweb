@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrivalsCarousel } from "@/components/ArrivalsCarousel";
-import { HeroSlider } from "@/components/HeroSlider";
+import { HeroBanner, type BannerSlide } from "@/components/HeroBanner";
 import { HomeCollections } from "@/components/HomeCollections";
 import { HomeShopGrid } from "@/components/HomeShopGrid";
-import { HERO_SLIDES } from "@/lib/hero-slides";
 import { InstagramSection } from "@/components/InstagramSection";
 import { getInstagramFeed } from "@/lib/instagram";
 import { photoUrl } from "@/lib/format";
@@ -15,12 +14,11 @@ import { getArrivals, getCollections, getGallery, getHomeGrid, getReviews, getSe
 // Title, text and link preview come from the root layout.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-/** The admin's landing model photo, baked by /img (src/lib/hero-art.ts). `v` changes if the baking ever does. */
-const heroArtUrls = (id: string) => ({
-  model: photoUrl(id, "full")!,
-  lit: `/img/${id}?s=lit&v=2`,
-  shadow: `/img/${id}?s=shadow&v=2`,
-});
+/** The hero's 5:2 pictures, in order (public/hero/slides: 2400px for laptops, 1200px for phones). */
+const HERO: BannerSlide[] = [
+  { wide: "/hero/slides/purple-2400.webp", small: "/hero/slides/purple-1200.webp", alt: "Diya Closet: a purple kurti with gold embroidery and a sheer dupatta" },
+  { wide: "/hero/slides/black-2400.webp", small: "/hero/slides/black-1200.webp", alt: "Diya Closet: a black kurti with gold embroidery and a sheer dupatta" },
+];
 
 /** Collection covers until a photo is set for the collection in admin. */
 const COVERS: Record<string, string> = {
@@ -50,10 +48,7 @@ export default async function HomePage() {
   // works, real reviews and Instagram; the footer holds the contact.
   return (
     <>
-      <HeroSlider
-        slides={shop.heroModel ? HERO_SLIDES.map((s) => ({ ...s, ...heroArtUrls(shop.heroModel!), offsetX: 0 })) : HERO_SLIDES}
-        background={photoUrl(shop.heroBackground, "full")}
-      />
+      <HeroBanner slides={HERO} />
 
       <main>
         {arrivals.length > 0 && (
