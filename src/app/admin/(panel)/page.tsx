@@ -3,7 +3,7 @@ import Link from "next/link";
 import { StatusPicker } from "@/components/admin/StatusPicker";
 import { getDb } from "@/db/client";
 import { orderItems, orders, orderStatus, settings } from "@/db/schema";
-import { priceText, rupees, sizeLabel, STATUS_LABELS, whatsappUrl } from "@/lib/format";
+import { canMessage, priceText, rupees, sizeLabel, STATUS_LABELS, whatsappUrl } from "@/lib/format";
 import { todayInIndia } from "@/lib/pricing";
 import { requireAdmin } from "@/lib/session";
 import { FEW_LEFT } from "@/lib/stock";
@@ -112,9 +112,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <li><strong>Total</strong><strong>{o.fullyPriced ? rupees(o.total) : o.total ? `${rupees(o.total)} + price to confirm` : "To confirm"}</strong></li>
           </ul>
           <p><strong>{o.name}</strong>{"\n"}+{o.phone}{o.address && `\n${o.address}`}{o.note && `\nNote: ${o.note}`}</p>
-          <a className="btn wa-btn" href={whatsappUrl(o.phone, customerMessage(o))} target="_blank" rel="noopener">
-            WhatsApp {o.name.split(" ")[0]} · {STATUS_LABELS[o.status].toLowerCase()} message
-          </a>
+          {/* An older order may hold a number WhatsApp cannot reach: call it instead of a link that fails. */}
+          {canMessage(o.phone) ? (
+            <a className="btn wa-btn" href={whatsappUrl(o.phone, customerMessage(o))} target="_blank" rel="noopener">
+              WhatsApp {o.name.split(" ")[0]} · {STATUS_LABELS[o.status].toLowerCase()} message
+            </a>
+          ) : (
+            <p className="gentle-hint">This number does not look like a WhatsApp number. Call to check it.</p>
+          )}
         </article>
       ))}
       <div className="row">

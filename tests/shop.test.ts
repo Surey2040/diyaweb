@@ -4,7 +4,7 @@ import { openLocal, type Db } from "@/db/client";
 import { collections, orderItems, orders, products, settings, subcategories } from "@/db/schema";
 import { seedIfEmpty } from "@/db/seed";
 import { importShowcase, importSubcategories, SHOWCASE } from "@/db/showcase";
-import { cleanPhone, rupees, slugify } from "@/lib/format";
+import { canMessage, cleanPhone, PHONE_HELP, rupees, slugify } from "@/lib/format";
 import { placeOrder } from "@/lib/orders";
 import { BAG_FULL } from "@/lib/order-rules";
 import { fewLeftOf } from "@/lib/stock";
@@ -70,6 +70,11 @@ describe("orders", () => {
     ["unknown dress", { items: [{ id: 99999, size: "", qty: 1 }] }],
   ])("refuses: %s", async (_label, change) => {
     expect((await placeOrder(db, order({ phone: "9000000004", ...change }))).ok).toBe(false);
+  });
+
+  it("refuses an order with a wrong phone number, saying how to write it", async () => {
+    expect(await placeOrder(db, order({ phone: "91 987654321" }))).toEqual({ ok: false, error: PHONE_HELP });
+    expect(await placeOrder(db, order({ phone: "1234567890" }))).toEqual({ ok: false, error: PHONE_HELP });
   });
 
   it("refuses a missing size and a sold out dress", async () => {
@@ -347,6 +352,35 @@ describe("formatting", () => {
     expect(cleanPhone("098765 43210")).toBe("919876543210");
     expect(cleanPhone("+91 98765-43210")).toBe("919876543210");
     expect(cleanPhone("12")).toBeNull();
+  });
+
+  it("takes every way of writing a right Indian mobile number", () => {
+    for (const ok of ["9876543210", "98765 43210", "98765-43210", "098765 43210", "919876543210", "91 98765 43210", "+91 98765 43210", "+91-98765-43210", "0091 98765 43210", "(+91) 6123456789"]) {
+      expect(cleanPhone(ok), ok).toBe(ok.includes("6123456789") ? "916123456789" : "919876543210");
+    }
+  });
+
+  it("refuses wrong phone numbers", () => {
+    for (const bad of [
+      "", "abc", "98765 4321", // too short
+      "98765 432100", // 11 digits
+      "5876543210", "1234567890", "0123456789", // Indian mobiles start with 6 to 9
+      "91 987654321", // 91 and only 9 digits
+      "91 5876543210", "+91 5876543210", "+91 98765 432", // +91 with a bad mobile
+      "+0 1234567890", "+12345", "+1234567890123456", // not E.164
+      "98765x43210", "call 9876543210",
+    ]) {
+      expect(cleanPhone(bad), bad).toBeNull();
+    }
+  });
+
+  it("takes a number from abroad written with + and the country code (E.164)", () => {
+    expect(cleanPhone("+1 415 555 0123")).toBe("14155550123");
+    expect(cleanPhone("+971 50 123 4567")).toBe("971501234567");
+    expect(cleanPhone("0044 7700 900123")).toBe("447700900123");
+    expect(canMessage("919876543210")).toBe(true);
+    expect(canMessage("9198765432")).toBe(false);
+    expect(canMessage("12345678901234567")).toBe(false);
     expect(rupees(102500)).toBe("₹1,02,500");
     expect(slugify("Party Wear!")).toBe("party-wear");
   });

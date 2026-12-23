@@ -3,7 +3,7 @@ import { and, asc, count, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products, settings } from "@/db/schema";
-import { cleanPhone, rupees, sizeLabel, whatsappUrl } from "./format";
+import { cleanPhone, PHONE_HELP, rupees, sizeLabel, whatsappUrl } from "./format";
 import { BAG_FULL, MAX_PIECES } from "./order-rules";
 import { deliveryFor, priceToday, todayInIndia } from "./pricing";
 import { FEW_LEFT, moveStock, stockKey, stockState } from "./stock";
@@ -12,7 +12,7 @@ export const orderInput = z.object({
   name: z.string().trim().min(2, "Enter your name.").max(80),
   phone: z.string().max(30).transform((value, ctx) => {
     const phone = cleanPhone(value);
-    if (!phone) ctx.addIssue({ code: "custom", message: "Enter a 10 digit phone number." });
+    if (!phone) ctx.addIssue({ code: "custom", message: PHONE_HELP });
     return phone ?? "";
   }),
   address: z.string().trim().max(400).default(""),

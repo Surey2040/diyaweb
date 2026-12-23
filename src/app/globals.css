@@ -1590,6 +1590,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 .bag-form { display: flex; flex-direction: column; gap: 14px; }
 .bag-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
 .bag-form input, .bag-form textarea { border: 1px solid rgb(126 96 139 / .28); border-radius: 14px; background: var(--white); padding: 11px 14px; min-height: 44px; font-size: 16px; }
+.bag-field-help { font-size: 12px; font-weight: 500; color: var(--mauve); }
 .bag-more { border-radius: 14px; padding: 2px 0; }
 .bag-more summary {
   cursor: pointer;

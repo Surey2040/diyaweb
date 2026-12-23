@@ -210,7 +210,11 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <label>Your name<input name="name" autoComplete="name" required minLength={2} maxLength={80} placeholder="Priya S" /></label>
-        <label>Phone number<input name="phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} placeholder="98765 43210" /></label>
+        <label>
+          Phone number (WhatsApp)
+          <input name="phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} placeholder="98765 43210" aria-describedby="bag-phone-help" />
+          <small id="bag-phone-help" className="bag-field-help">10 digit mobile · outside India, start with + and country code</small>
+        </label>
         <details className="bag-more">
           <summary>+ Add delivery address or gift note (optional)</summary>
           <div className="bag-more-fields">
