@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { openLocal, type Db } from "@/db/client";
 import { collections, orderItems, orders, products, settings, subcategories } from "@/db/schema";
 import { seedIfEmpty } from "@/db/seed";
@@ -91,6 +91,19 @@ describe("orders", () => {
     expect(await placeOrder(db, order({ phone: "9000000033", items: [{ id: dress!.id, size: "", qty: 2 }] })))
       .toMatchObject({ ok: false, error: expect.stringMatching(/too big/) });
     expect(await db.select().from(orders).where(eq(orders.phone, "919000000033"))).toHaveLength(0);
+  });
+
+  it("saves no order when the shop's settings are missing, and says so instead", async () => {
+    const bare = await openLocal();
+    await seedIfEmpty(bare);
+    const [dress] = await bare.select().from(products).limit(1);
+    await bare.delete(settings);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await placeOrder(bare, order({ items: [{ id: dress!.id, size: dress!.sizes[0] ?? "", qty: 1 }] }));
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/paused/) });
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/settings row is missing/));
+    log.mockRestore();
+    expect(await bare.select().from(orders)).toHaveLength(0);
   });
 
   it("refuses an order with a wrong phone number, saying how to write it", async () => {

@@ -38,6 +38,7 @@ const CODE_TRIES = 5;
 /** The biggest whole number the database keeps in an integer column. */
 const INT_MAX = 2_147_483_647;
 const TOO_BIG = "This order is too big to place here. Message us on WhatsApp and we will take it there.";
+const SHOP_NOT_READY = "Orders are paused for a moment while the shop is being set up. Please call or message us and we will take your order.";
 const NOT_SAVED = "We could not save your order just now. Try again in a moment, or message us on WhatsApp.";
 
 /** A stock check that failed while the order was being saved; its message goes to the shopper. */
@@ -122,6 +123,12 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null,
   if (pieces > MAX_PIECES) return { ok: false, error: BAG_FULL };
 
   const [shop] = await db.select().from(settings);
+  // No shop details at all means the database was never set up (every shop page fails the same way, see
+  // getSettings): never save an order with no delivery rule and nowhere to send it. The owner sees why in the log.
+  if (!shop) {
+    console.error("Order refused: the shop's settings row is missing. Run: npm run db:setup");
+    return { ok: false, error: SHOP_NOT_READY };
+  }
   // With a WhatsApp number, the last few pieces of a size are asked for there instead (see FEW_LEFT).
   const askOnWhatsapp = Boolean(shop?.whatsapp);
 
@@ -138,7 +145,7 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null,
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
   const fullyPriced = lines.every((l) => l.price > 0);
   // Same delivery rule as the bag, so the saved total and the WhatsApp message match what the shopper saw.
-  const delivery = shop ? deliveryFor(subtotal, fullyPriced, shop) : 0;
+  const delivery = deliveryFor(subtotal, fullyPriced, shop);
   const total = subtotal + delivery;
   // The database keeps totals as whole numbers up to INT_MAX. The pieces cap keeps real orders far below it;
   // this is the last guard, with a shopper's message instead of a database error.
@@ -168,7 +175,7 @@ export async function placeOrder(db: Db, raw: unknown, ip: string | null = null,
   }
 
   const message = orderMessage({ code, name: input.name, address: input.address, note: input.note, total, fullyPriced }, lines);
-  return { ok: true, code, whatsapp: shop?.whatsapp ? whatsappUrl(shop.whatsapp, message) : null };
+  return { ok: true, code, whatsapp: shop.whatsapp ? whatsappUrl(shop.whatsapp, message) : null };
 
   /** Saves the order under this code in one transaction, keeping its pieces. Throws Refused when stock ran out. */
   async function saveOrder(code: string) {
