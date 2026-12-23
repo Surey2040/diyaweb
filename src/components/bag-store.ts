@@ -4,37 +4,24 @@ import { useSyncExternalStore } from "react";
 import { dropGone, fetchCards } from "@/lib/card-refresh";
 import { BAG_FULL, MAX_PIECES, piecesIn } from "@/lib/order-rules";
 import type { ProductCard } from "@/lib/queries";
+import { cleanSavedBag, EMPTY_BAG, freeSizeCard, MAX_LIKES, tidyLines as tidy, type BagLine, type SavedBag as State } from "@/lib/saved-bag";
 
-export type BagLine = { id: number; size: string; qty: number };
-type State = { likes: number[]; bag: BagLine[]; cards: Record<number, ProductCard> };
-
-/**
- * A dress sold in one size for everybody (saree): its card lists no sizes while it is on sale. (A sized dress
- * whose sizes all sold out lists none either, but it is not on sale.)
- */
-export const freeSizeCard = (card: Pick<ProductCard, "sizes" | "inStock">) => card.inStock && card.sizes.length === 0;
+export { freeSizeCard, MAX_LIKES, type BagLine };
 
 const KEY = "diya-closet";
-const EMPTY: State = { likes: [], bag: [], cards: {} };
-/** Most dresses the likes keep. Adding more shows a message instead (nothing already liked is dropped). */
-export const MAX_LIKES = 200;
+const EMPTY = EMPTY_BAG;
 
 let state: State | undefined;
 const listeners = new Set<() => void>();
 
+/** The saved bag, checked and put right as it is read (see src/lib/saved-bag.ts). */
 function read(): State {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<State> | null;
-    if (saved && Array.isArray(saved.likes) && Array.isArray(saved.bag) && saved.cards) {
-      const { likes, bag, cards } = saved;
-      // A free-size dress (no sizes) once got a made-up size like "S" in the bag: such a line is free size again.
-      const lines = bag.filter((l) => cards[l.id] && l.qty > 0).map((l) => (freeSizeCard(cards[l.id]!) && l.size ? { ...l, size: "" } : l));
-      return { likes: likes.filter((id) => cards[id]), bag: tidy(lines), cards };
-    }
+    return cleanSavedBag(JSON.parse(localStorage.getItem(KEY) ?? "null"));
   } catch {
-    // Storage is blocked or damaged: start with an empty bag.
+    // Storage is blocked or the saved text is not JSON at all: start with an empty bag.
+    return EMPTY;
   }
-  return EMPTY;
 }
 const current = () => (state ??= read());
 
@@ -65,18 +52,6 @@ function subscribe(listener: () => void) {
 export const useBag = () => useSyncExternalStore(subscribe, current, () => EMPTY);
 
 const same = (a: BagLine, b: BagLine) => a.id === b.id && a.size === b.size;
-
-/** Joins lines with the same dress and size. */
-function tidy(bag: BagLine[]): BagLine[] {
-  const out: BagLine[] = [];
-  for (const line of bag) {
-    const i = out.findIndex((l) => same(l, line));
-    const found = out[i];
-    if (found) out[i] = { ...found, qty: Math.min(MAX_PIECES, found.qty + line.qty) };
-    else if (line.qty > 0) out.push(line);
-  }
-  return out;
-}
 
 /** Likes or unlikes a dress. Returns false when the likes are full (MAX_LIKES) and nothing changed. */
 export function toggleLike(card: ProductCard): boolean {
