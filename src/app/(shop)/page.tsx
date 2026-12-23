@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Catalogue } from "@/components/Catalogue";
 import { ArrivalsCarousel } from "@/components/ArrivalsCarousel";
 import { HeroSlider } from "@/components/HeroSlider";
@@ -7,6 +8,9 @@ import { InstagramSection } from "@/components/InstagramSection";
 import { getInstagramFeed } from "@/lib/instagram";
 import { photoUrl, whatsappUrl } from "@/lib/format";
 import { getArrivals, getCatalogueCards, getCollections, getGallery, getReviews, getSettings } from "@/lib/queries";
+
+// Title, text and link preview come from the root layout.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /** The admin's landing model photo, baked by /img (src/lib/hero-art.ts). `v` changes if the baking ever does. */
 const heroArtUrls = (id: string) => ({

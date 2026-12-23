@@ -66,7 +66,7 @@ export function AdPosters({ collections }: { collections: HeroCollection[] }) {
       <span className="adb-follow">Follow us &amp; get a<br />new collection</span>
       <span className="adb-btn">Shop now</span>
       <span className="adb-url">Order on WhatsApp</span>
-      <img className="adb-logo" src="/logo-lilac.png" alt="" draggable={false} loading="lazy" />
+      <img className="adb-logo" src="/logo-lilac-sm.webp" alt="" draggable={false} loading="lazy" />
     </Link>,
   );
 

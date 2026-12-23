@@ -1,0 +1,18 @@
+import type { MetadataRoute } from "next";
+import { getCollections, getShopProducts } from "@/lib/queries";
+import { SITE } from "@/lib/site";
+
+// Read from the database on every request, like the shop pages: a dress added in admin is listed at once.
+export const dynamic = "force-dynamic";
+
+/** /sitemap.xml: the home page, every collection and every dress the shop shows (hidden ones never). */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [groups, dresses] = await Promise.all([getCollections(), getShopProducts()]);
+  const at = (path: string) => new URL(path, SITE).href;
+  return [
+    { url: at("/"), changeFrequency: "daily", priority: 1 },
+    ...groups.map((c) => ({ url: at(`/collections/${encodeURIComponent(c.slug)}`), changeFrequency: "weekly" as const, priority: 0.8 })),
+    // No lastModified: dresses keep no "last edited" time, and the date added would be wrong after an edit.
+    ...dresses.map((p) => ({ url: at(`/dress/${p.id}`), changeFrequency: "weekly" as const, priority: 0.6 })),
+  ];
+}

@@ -10,14 +10,19 @@ import "@fontsource-variable/bodoni-moda/opsz.css";
 import "@fontsource-variable/bodoni-moda/opsz-italic.css";
 import "@fontsource-variable/caveat/wght.css";
 import "./globals.css";
+import { DEFAULT_OG_IMAGE, ogBase, SITE } from "@/lib/site";
 
-const host = process.env.SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+const TITLE = "Diya Closet | Sarees, kurtis, gowns and kidswear";
+const DESCRIPTION = "Sarees, kurtis, gowns and kidswear from Diya Closet. Pick what you like and order on WhatsApp.";
 
+// The tab icon is the D monogram: app/icon.png (512px) and app/apple-icon.png, found by Next on their own.
 export const metadata: Metadata = {
-  metadataBase: new URL(host),
-  title: { default: "Diya Closet | Sarees, kurtis, gowns and kidswear", template: "%s | Diya Closet" },
-  description: "Sarees, kurtis, gowns and kidswear from Diya Closet. Pick what you like and order on WhatsApp.",
-  icons: { icon: "/logo-plum.png" },
+  metadataBase: new URL(SITE),
+  title: { default: TITLE, template: "%s | Diya Closet" },
+  description: DESCRIPTION,
+  openGraph: { ...ogBase, title: TITLE, description: DESCRIPTION, images: [DEFAULT_OG_IMAGE] },
+  // X (Twitter) reads the Open Graph title, text and picture; this asks for the big picture card.
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = { themeColor: "#4b315c" };
 

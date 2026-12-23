@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CollectionBrowser } from "@/components/CollectionBrowser";
 import { BUILT_IN_SUBCATEGORIES } from "@/lib/collection-catalog";
-import { photoUrl } from "@/lib/format";
-import { getCollection, getCollectionSlides, getSubcategories } from "@/lib/queries";
+import { photoUrl, rupees } from "@/lib/format";
+import { priceToday, todayInIndia } from "@/lib/pricing";
+import { getCollection, getCollectionSlides, getShopProducts, getSubcategories } from "@/lib/queries";
+import { DEFAULT_OG_IMAGE, ogBase, ogPhoto } from "@/lib/site";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -15,7 +17,25 @@ const load = async (params: Props["params"]) => (await getCollection(decodeURICo
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await load(params);
-  return { title: c.name, description: `${c.name} from Diya Closet. Order on WhatsApp.` };
+  const today = todayInIndia();
+  const dresses = (await getShopProducts()).filter((p) => p.collectionId === c.id);
+  const prices = dresses.map((p) => priceToday(p, p.collection, today).price).filter((n) => n > 0);
+  const description = [
+    `${c.name} from Diya Closet`,
+    dresses.length ? `: ${dresses.length} ${dresses.length === 1 ? "dress" : "dresses"}${prices.length ? ` from ${rupees(Math.min(...prices))}` : ""}` : "",
+    ". Pick your size and order on WhatsApp.",
+  ].join("");
+  // The preview picture: the collection's own banner or photo, else its newest dress, else the shop's.
+  const stored = (id: string | null) => (id && !id.startsWith("/") ? id : null);
+  const photo = stored(c.banner) ?? stored(c.imageId) ?? dresses.find((p) => p.photos[0])?.photos[0]?.imageId ?? null;
+  const url = `/collections/${encodeURIComponent(c.slug)}`;
+  return {
+    title: c.name,
+    description,
+    // ?sub= variety filters show this same page: search engines are pointed at the plain collection address.
+    alternates: { canonical: url },
+    openGraph: { ...ogBase, url, title: `${c.name} | Diya Closet`, description, images: [photo ? ogPhoto(photo, c.name) : DEFAULT_OG_IMAGE] },
+  };
 }
 
 export default async function CollectionPage({ params, searchParams }: Props) {

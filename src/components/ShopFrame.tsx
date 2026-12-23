@@ -131,7 +131,7 @@ export function ShopFrame({
             </div>
             <Link className="nav-logo" href="/" aria-label="Diya Closet home">
               <span className="logo-spark" aria-hidden="true" />
-              <img className="logo-img" src="/logo-lilac.png" alt="Diya Closet" width={104} height={46} />
+              <img className="logo-img" src="/logo-lilac-sm.webp" alt="Diya Closet" width={108} height={48} />
               <span className="logo-spark" aria-hidden="true" />
             </Link>
             <div className="nav-links">

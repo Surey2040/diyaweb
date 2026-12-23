@@ -38,7 +38,7 @@ export function InstagramSection({
               {profile?.avatar ? (
                 <img className="ig-dp" src={profile.avatar} alt={cleanHandle} width={58} height={58} />
               ) : (
-                <img src="/logo-plum.png" alt="Diya Closet" width={48} height={22} />
+                <img src="/logo-plum-sm.webp" alt="Diya Closet" width={48} height={22} />
               )}
             </span>
           </a>
