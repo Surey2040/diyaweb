@@ -323,7 +323,7 @@ export function QuickViewSheet({
                 </div>
               )}
 
-              <p className="qv-desc">{slide.details ?? slide.description}</p>
+              {(slide.details || slide.description) && <p className="qv-desc">{slide.details || slide.description}</p>}
 
               {/* Size selector */}
               {sizes.length > 0 && (
@@ -445,7 +445,7 @@ export function QuickViewSheet({
                 <div className="qv-dossier-body" role="tabpanel" id={`${tabIds}-panel`} aria-labelledby={`${tabIds}-${infoTab}`} tabIndex={0}>
                   {infoTab === "details" && (
                     <div className="qv-dossier-pane">
-                      <p className="qv-dquote">“{slide.details ?? slide.description}”</p>
+                      {(slide.details || slide.description) && <p className="qv-dquote">“{slide.details || slide.description}”</p>}
                       <div className="qv-spec-grid">
                         {/* Only the dress's own facts (no "small-batch" claim made for every dress). */}
                         {slide.fabric && <div><small>Fabric</small><b>{slide.fabric}</b></div>}

@@ -107,7 +107,8 @@ export function slideFromCard(card: ProductCard & { description?: string }): Arr
     sizes: card.sizes,
     soldOut: !card.inStock,
     ...(card.fewLeft ? { fewLeft: card.fewLeft } : {}),
-    details: card.description || "Handpicked small-batch piece from Diya Closet.",
+    // Only the dress's own words: no claim made up for a dress without a description.
+    ...(card.description ? { details: card.description } : {}),
     views: fullSrc ? [{ label: "View", src: fullSrc, ...(thumb ? { thumb } : {}), full: true }] : [],
   };
 }
