@@ -876,13 +876,13 @@ main:has(> .arrivals) { overflow-x: clip; }
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 26px 0 0 26px;
+  border-radius: 0;
   background: transparent;
   color: var(--plum);
   overflow: visible;
 }
 .panel.has-edge-bag { width: min(88%, 416px); }
-.panel.left { inset: 0 auto 0 0; border-radius: 0 26px 26px 0; }
+.panel.left { inset: 0 auto 0 0; }
 .panel-surface {
   position: relative;
   z-index: 1;
@@ -914,8 +914,12 @@ main:has(> .arrivals) { overflow-x: clip; }
 .panel[open] { animation: from-right .38s cubic-bezier(.22, 1, .36, 1); }
 .panel.left[open] { animation-name: from-left; }
 .panel::backdrop { background: rgb(42 22 54 / .56); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.panel-head { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; margin: 0 -16px 14px; padding: 16px 16px 12px; background: rgb(225 205 233 / .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.panel-head { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; margin: 0 -16px 14px; padding: 16px 16px 12px; background: rgb(75 49 92 / .98); }
 .panel h2 { font-size: 22px; color: var(--plum); letter-spacing: -0.025em; }
+/* The head of a side panel wears the nav's plum, with square edges like the panel. */
+.panel-head h2 { color: #f4eef7; }
+.panel-head .icon-btn { background: rgb(244 238 247 / .12); border: 1px solid rgb(244 238 247 / .22); color: #f4eef7; }
+.panel-head .icon-btn:hover { background: rgb(244 238 247 / .2); }
 
 /* ========== UNIQUE BOUTIQUE BAG PANEL ========== */
 .bag-wrap { display: flex; flex-direction: column; gap: 14px; width: 100%; min-width: 0; }
@@ -1295,8 +1299,7 @@ main:has(> .arrivals) { overflow-x: clip; }
 .bag-done-label { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mauve); }
 .bag-done-code { font-family: var(--display); font-size: 30px; font-weight: 700; color: var(--plum); letter-spacing: -.02em; }
 .bag-done-text { max-width: 28ch; font-size: 13px; color: var(--mauve); line-height: 1.48; margin-bottom: 10px; }
-/* The menu: a plum panel with square edges, the links as a plain serif list. */
-.panel.left.dark, .panel.left.dark .panel-surface { border-radius: 0; }
+/* The menu: a plum panel, the links as a plain serif list. */
 .panel.dark .panel-surface {
   background:
     radial-gradient(120% 60% at 0% 0%, rgb(126 86 150 / .35), transparent 60%),
