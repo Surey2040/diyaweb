@@ -3046,3 +3046,29 @@ html:has(.qv-page) .m-dock { display: none; }
   .how-steps li { min-height: 230px; padding: 22px 20px 56px; }
   .how-steps li::after { font-size: 34px; right: 14px; bottom: 16px; transform: rotate(-5deg); opacity: .07; }
 }
+
+/* ========== MINIMAL SIZES: one quiet scale for laptops and phones (later rules win, so this block sits last) ========== */
+.title, .home-cols .sec-head .title { font-size: clamp(22px, 2.3vw, 32px); }
+.eyebrow { font-size: 11px; letter-spacing: .22em; }
+.btn { min-height: 42px; padding: 0 22px; font-size: 13.5px; }
+.btn.small { min-height: 36px; padding: 0 14px; font-size: 12.5px; }
+.pick-btn { min-height: 42px; padding: 0 12px 0 14px; border-radius: 12px; font-size: 14px; }
+.pick-plain .pick-btn { min-height: 40px; font-size: 13.5px; }
+.footer h2 { font-size: clamp(26px, 3.2vw, 40px); }
+.panel h2 { font-size: 19px; }
+.menu-label { font-size: 20px; }
+@media (min-width: 760px) {
+  /* Category cards: smaller tiles in the same rows. */
+  .rail { --g: clamp(150px, (min(100vw - 56px, 1000px) - (var(--per, 4) - 1) * var(--gap)) / var(--per, 4), 196px); }
+  .hang-name { font-size: 15px; }
+  /* New arrivals: the same width as a card of the five-to-a-row grid under it. */
+  .arrival-mobile-track { grid-auto-columns: clamp(190px, calc((100% - 4 * 16px) / 5), 320px); gap: 16px; }
+}
+/* Dress grids on wide screens: five to a row, so a card never grows big. */
+@media (min-width: 1400px) {
+  .home-grid.grid.wide, .collection-page .grid.wide { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 34px 16px; }
+}
+@media (max-width: 759px) {
+  .title, .home-cols .sec-head .title { font-size: 22px; }
+  .hb-cta { height: 36px; padding: 0 20px; font-size: 11.5px; }
+}
