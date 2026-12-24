@@ -2856,17 +2856,24 @@ html:has(.qv-page) .m-dock { display: none; }
 
 /* ========== SHOP ALL (/shop): every dress in a still grid, with collection, size, price and sort ========== */
 .shop-chips {
-  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
-  /* Bleeds to the screen edges on a phone (the .wrap's 20px), so chips scroll in from the side. */
+  display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none;
+  /* Bleeds to the screen edges on a phone (the .wrap's 20px), so the words scroll in from the side. */
   margin: 0 -20px 14px; padding: 2px 20px 6px;
 }
 .shop-chips::-webkit-scrollbar { display: none; }
+/* The collections as plain words: the chosen one darker, with a line under it. */
 .shop-chip {
-  flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px;
-  border: 1px solid rgb(126 96 139 / .22); background: var(--white); color: var(--plum);
-  font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  position: relative; flex: none; min-height: 40px; padding: 0 2px; border: 0; background: none;
+  color: rgb(75 49 92 / .58); font: inherit; font-size: 14.5px; font-weight: 600; letter-spacing: .01em; cursor: pointer;
+  transition: color .2s ease;
 }
-.shop-chip.on { background: var(--plum); border-color: var(--plum); color: var(--white); }
+.shop-chip::after {
+  content: ""; position: absolute; left: 2px; right: 2px; bottom: 4px; height: 2px; border-radius: 2px;
+  background: var(--plum); transform: scaleX(0); transition: transform .3s cubic-bezier(.22, 1, .36, 1);
+}
+.shop-chip:hover { color: var(--plum); }
+.shop-chip.on { color: var(--plum); }
+.shop-chip.on::after { transform: scaleX(1); }
 .shop-chip:focus-visible, .shop-clear:focus-visible { outline: 2px solid var(--plum); outline-offset: 2px; }
 /* Size and price side by side; the sort sits on the count line under them. */
 .shop-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
@@ -2925,12 +2932,15 @@ html:has(.qv-page) .m-dock { display: none; }
 
 /* ========== HOME: SHOP GRID, HOW ORDERING WORKS, QUESTIONS (src/app/(shop)/page.tsx) ========== */
 .home-shop, .home-how { padding-top: 48px; padding-bottom: 8px; }
-/* On big screens the dress cards fill the width, with only a little room at the sides. */
-.home-shop.wrap, .arrivals.wrap { max-width: 1840px; padding-left: clamp(20px, 4vw, 72px); padding-right: clamp(20px, 4vw, 72px); }
+/* On big screens the dress cards fill the width, with only a little room at the sides (home, /shop, collections). */
+.home-shop.wrap, .arrivals.wrap, .collection-page.wrap { max-width: 1840px; padding-left: clamp(20px, 4vw, 72px); padding-right: clamp(20px, 4vw, 72px); }
 .home-how { padding-bottom: 48px; }
 .home-shop .sec-head, .home-how .sec-head { margin-bottom: 22px; }
 .home-grid.grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; }
 @media (min-width: 760px) { .home-grid.grid.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 20px; } }
+/* /shop and the collection pages: big cards, three to a row on small laptops and four on wide screens. */
+@media (min-width: 760px) { .collection-page .grid.wide { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 20px; } }
+@media (min-width: 1100px) { .collection-page .grid.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .home-grid-more { display: flex; justify-content: center; margin-top: 26px; }
 .how-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 760px) { .how-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; } }
