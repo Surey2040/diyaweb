@@ -112,21 +112,35 @@ h1, h2 { font-weight: 400; }
 }
 
 /* ========== 1. LANDING: PICTURE SLIDER (src/components/HeroBanner.tsx) ========== */
-/* The shape of the first picture (2688x1310, ~2.05:1), under the plum nav and never taller than the screen
-   left below it (a picture then loses some of its bottom; --focus says which part stays). The 5:2 ones lose
-   only plain chiffon at their sides. */
+/* A 12:5 band on laptops (1280 wide -> 533 tall) and 4:5 on phones, the shape big Indian ethnic-wear shops use,
+   under the plum nav and never taller than the screen below it. */
 .hero-banner {
   position: relative;
   width: 100%;
-  aspect-ratio: 2688 / 1310;
+  aspect-ratio: 12 / 5;
   max-height: calc(100svh - var(--nav));
   overflow: hidden;
-  background: #d9cfe0;
+  /* With the slides ending 2px short (under the fade) and clipping their own zoom, this keeps the picture's
+     GPU layer from showing one row at the band's foot as a line at part-pixel heights. */
+  clip-path: inset(0);
+  background: var(--canvas);
   isolation: isolate;
   touch-action: pan-y;
 }
-.hb-slide { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.hb-slide { position: absolute; inset: 0 0 2px; overflow: hidden; opacity: 0; transition: opacity .9s ease; }
 .hb-slide.on { opacity: 1; z-index: 1; }
+/* The bottom melts into the page, as the landing did: a short fade, so the words on a picture stay clear. */
+.hero-banner::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  height: 12%;
+  background: linear-gradient(to bottom, rgb(250 247 243 / 0), rgb(250 247 243 / .4) 45%, rgb(250 247 243 / .9) 75%, var(--canvas) 88%);
+  pointer-events: none;
+}
 .hb-slide img {
   display: block;
   width: 100%;
@@ -169,7 +183,7 @@ h1, h2 { font-weight: 400; }
 .hb-dots {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: calc(12% + 4px);
   z-index: 3;
   display: inline-flex;
   align-items: center;
@@ -216,11 +230,12 @@ h1, h2 { font-weight: 400; }
 
 @media (max-width: 759px) {
   /* Without a phone picture: 16:9 (375 wide -> 211 tall); the 5:2 ones lose only plain chiffon at their sides. */
-  .hero-banner { aspect-ratio: 16 / 9; }
-  /* With one: the 9:16 phone picture under the nav (cut at the bottom if the screen is shorter), and only the slides that have one. */
-  .hero-banner.phone-art { aspect-ratio: 9 / 16; }
+  .hero-banner { height: auto; aspect-ratio: 16 / 9; max-height: calc(100svh - var(--nav)); }
+  /* With one: its phone picture at 4:5 (375 wide -> 469 tall, New arrivals shows below), and only the slides that have one. */
+  .hero-banner.phone-art { aspect-ratio: 4 / 5; }
   .hb-slide.desk-only, .hb-dots.solo-phone { display: none; }
-  .hb-slide.has-phone img { object-position: center top; }
+  /* The 9:16 phone picture loses its top and bottom at 4:5: keep her face and the embroidery. */
+  .hb-slide.has-phone img { object-position: 50% 28%; }
   html:has(.hero-banner.phone-art) .m-dock { background: rgb(56 35 70 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .hb-arrow { display: none; }
   .hb-dots { bottom: 6px; gap: 2px; padding: 0 4px; }
