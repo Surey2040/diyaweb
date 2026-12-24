@@ -560,7 +560,7 @@ main:has(> .arrivals) { overflow-x: clip; }
   .arrival-mobile { position: relative; margin-inline: 0; }
   .arrival-mobile-track {
     display: grid; grid-auto-flow: column; grid-template-columns: none;
-    grid-auto-columns: clamp(220px, calc((100% - 3 * 22px) / 4), 300px); gap: 22px;
+    grid-auto-columns: clamp(220px, calc((100% - 3 * 22px) / 4), 440px); gap: 22px;
     /* Fewer cards than fit (the home page shows four): they sit in the middle. */
     justify-content: safe center;
     overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
@@ -2920,6 +2920,8 @@ html:has(.qv-page) .m-dock { display: none; }
 
 /* ========== HOME: SHOP GRID, HOW ORDERING WORKS, QUESTIONS (src/app/(shop)/page.tsx) ========== */
 .home-shop, .home-how { padding-top: 48px; padding-bottom: 8px; }
+/* On big screens the dress cards fill the width, with only a little room at the sides. */
+.home-shop.wrap, .arrivals.wrap { max-width: 1840px; padding-left: clamp(20px, 4vw, 72px); padding-right: clamp(20px, 4vw, 72px); }
 .home-how { padding-bottom: 48px; }
 .home-shop .sec-head, .home-how .sec-head { margin-bottom: 22px; }
 .home-grid.grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; }
