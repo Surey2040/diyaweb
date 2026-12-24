@@ -60,8 +60,8 @@ export default async function HomePage() {
 
         <section className="collections home-cols wrap" id="collections">
           <header className="sec-head">
-            <h2 className="title">Shop by <em>categories</em></h2>
-            <p className="sec-sub">Select your style</p>
+            <p className="eyebrow">Shop by categories</p>
+            <h2 className="title">Select your <em>style.</em></h2>
           </header>
           <HomeCollections
             collections={arrange(groups).map((g, i) => ({
@@ -80,7 +80,10 @@ export default async function HomePage() {
               <h2 className="title">Draped in colour. Made for <em>you.</em></h2>
             </header>
             <ArrivalsCarousel slides={arrivals.slice(0, 4)} whatsapp={shop.whatsapp} />
-            <Link className="view-all" href="/shop?sort=newest">View all</Link>
+            <Link className="view-all" href="/shop?sort=newest">
+              View all
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </Link>
           </section>
         )}
         {grid.ids.length > 0 && (
