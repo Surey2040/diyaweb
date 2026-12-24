@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 export type PickOption = { value: string; label: string };
 
@@ -10,7 +10,7 @@ export type PickOption = { value: string; label: string };
  * letter). With `name` it also sends its value in a form, through a hidden input.
  */
 export function PickMenu({
-  label, value: given, defaultValue = "", options, onChange, name, variant = "box", align = "start", disabled = false, className = "",
+  label, value: given, defaultValue = "", options, onChange, name, variant = "box", align = "start", disabled = false, className = "", emptyLabel, icon,
 }: {
   /** What the menu picks, for screen readers ("Size"). */
   label: string;
@@ -20,11 +20,15 @@ export function PickMenu({
   options: PickOption[];
   onChange?: (value: string) => void;
   name?: string;
-  /** "box": a bordered field; "plain": words with an arrow (the sort on the count line). */
-  variant?: "box" | "plain";
+  /** "box": a bordered field; "plain": words with an arrow (the sort on the count line); "chip": a small pill. */
+  variant?: "box" | "plain" | "chip";
   align?: "start" | "end";
   disabled?: boolean;
   className?: string;
+  /** "chip": a small outlined pill (the filter row). With nothing picked ("" value) the button shows this instead. */
+  emptyLabel?: string;
+  /** Shown in the button in place of the words and arrow (an icon-only button; `label` names it). */
+  icon?: ReactNode;
 }) {
   const id = useId();
   const [own, setOwn] = useState(defaultValue);
@@ -93,7 +97,7 @@ export function PickMenu({
   };
 
   return (
-    <div ref={root} className={`pick pick-${variant}${open ? " is-open" : ""} ${className}`.trim()} data-align={align}>
+    <div ref={root} className={`pick pick-${variant}${open ? " is-open" : ""}${value !== "" && emptyLabel ? " is-set" : ""} ${className}`.trim()} data-align={align}>
       {name && <input type="hidden" name={name} value={value} />}
       <span id={`${id}-l`} className="sr-only">{label}</span>
       <button
@@ -107,8 +111,9 @@ export function PickMenu({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onButtonKey}
       >
-        <span id={`${id}-v`} className="pick-value">{current?.label ?? ""}</span>
-        <svg className="pick-arrow" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" /></svg>
+        {icon}
+        <span id={`${id}-v`} className={icon ? "sr-only" : "pick-value"}>{value === "" && emptyLabel ? emptyLabel : current?.label ?? ""}</span>
+        {!icon && <svg className="pick-arrow" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" /></svg>}
       </button>
       {open && (
         <ul

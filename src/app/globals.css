@@ -15,10 +15,10 @@
   --lilac-soft: #f3edf4;
   --white: #ffffff;
   --photo-bg: #f5f0f4;
-  /* Headings and dress names: Fraunces, a soft editorial serif. Everything else: Plus Jakarta Sans. */
-  --heading: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
-  --display: "Plus Jakarta Sans Variable", system-ui, "Segoe UI", Arial, sans-serif;
-  --sans: "Plus Jakarta Sans Variable", system-ui, "Segoe UI", Arial, sans-serif;
+  /* One quiet sans for headings, names and everything else: Mulish. */
+  --heading: "Mulish Variable", system-ui, "Segoe UI", Arial, sans-serif;
+  --display: "Mulish Variable", system-ui, "Segoe UI", Arial, sans-serif;
+  --sans: "Mulish Variable", system-ui, "Segoe UI", Arial, sans-serif;
   --nav: 60px;
 }
 
@@ -42,7 +42,7 @@ h1, h2 { font-weight: 400; }
 .title, .bento-name, .order-code, .footer h2, .panel h2, .review blockquote {
   font-family: var(--heading); font-weight: 500; letter-spacing: -0.02em;
 }
-/* The italic word in a heading: Fraunces italic, lighter and in mauve. */
+/* The italic word in a heading: italic, lighter and in mauve. */
 .title em { font-family: var(--heading); font-style: italic; font-weight: 350; letter-spacing: -0.01em; }
 .title { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; }
 
@@ -3095,3 +3095,110 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
   .qv-page .qv-actions { position: fixed; left: 0; right: 0; bottom: 0; box-shadow: 0 -8px 24px -16px rgb(54 32 68 / .35), 0 120px 0 0 #ffffff; }
   .qv-page .qv-added-bar { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ========== LIST PAGES (/shop, a collection): a phone bar, round chips, a filter row and plain cards ========== */
+/* Wide screens: just back, the name and the count (the shop's nav keeps search, likes and bag). */
+.page-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
+.page-bar-btn { display: none; }
+.page-bar-back { display: grid; place-items: center; width: 38px; height: 38px; margin-left: -8px; border-radius: 50%; color: var(--ink); }
+.page-bar-back:hover { background: var(--lilac-soft); }
+.page-bar-back .icon { width: 22px; height: 22px; stroke-width: 1.7; }
+.page-bar-title { display: flex; align-items: baseline; gap: 10px; }
+.page-bar-title strong { font-size: clamp(20px, 1.8vw, 26px); font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+.page-bar-title span { font-size: 13px; color: rgb(54 32 68 / .6); }
+/* The name lives in the bar now: no big landing card on list pages. */
+.collection-page .col-banner, .collection-page .col-meta:not(.shop-meta), .shop-meta:not(:has(.shop-clear)) { display: none; }
+@media (min-width: 760px) {
+  .collection-page .ajio-strip { gap: 18px; padding-bottom: 10px; margin-bottom: 8px; }
+  .collection-page .ajio-chip { width: 84px; }
+  .collection-page .ajio-circle { width: 76px; height: 76px; }
+}
+/* Filters: small outlined chips in one row; each names itself until something is picked. */
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid rgb(54 32 68 / .08); }
+.pick-chip .pick-btn {
+  width: auto; min-height: 38px; padding: 0 12px; gap: 6px; border: 1px solid rgb(54 32 68 / .18); border-radius: 10px;
+  background: #ffffff; box-shadow: none; color: var(--ink); font-size: 13.5px; font-weight: 600;
+}
+.pick-chip .pick-btn:hover { border-color: rgb(54 32 68 / .35); }
+.pick-chip.is-open .pick-btn { border-color: var(--plum); box-shadow: none; }
+.pick-chip.is-set .pick-btn { border-color: var(--plum); background: var(--lilac-soft); color: var(--plum); }
+.pick-chip .pick-arrow { width: 10px; height: 7px; }
+.pick-chip .pick-list { min-width: 190px; }
+.filter-sort .pick-btn { padding: 0 11px; }
+.filter-sort .icon { width: 20px; height: 20px; stroke-width: 1.8; }
+.filter-sort-word { display: none; }
+/* Cards: the photo, a small tag, the heart at its foot; then name, collection and price, left-aligned. */
+.col-card { gap: 8px; }
+.col-card-stage { aspect-ratio: 3 / 4; border-radius: 10px; border: 1px solid rgb(54 32 68 / .06); box-shadow: none; }
+.col-card-stage img { padding: 6px 4px; }
+.col-tag {
+  position: absolute; top: 8px; left: 8px; z-index: 2; padding: 2px 6px; border-radius: 3px;
+  background: rgb(30 20 36 / .86); color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.col-heart { top: auto; bottom: 8px; right: 8px; width: 34px; height: 34px; background: #ffffff; }
+.col-card-foot { align-items: flex-start; gap: 2px; padding: 0 2px; text-align: left; }
+.col-card-title, .col-card-sub { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-card-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+.col-card-sub { font-size: 13px; color: rgb(54 32 68 / .58); }
+.col-card-prices { flex-wrap: wrap; gap: 2px 6px; margin-top: 3px; }
+.col-card-prices b { font-size: 14px; font-weight: 700; color: var(--ink); }
+.col-card-prices s { font-size: 12.5px; color: rgb(54 32 68 / .5); opacity: 1; }
+.col-off { font-style: normal; font-size: 12.5px; font-weight: 700; color: #1f8a43; }
+@media (min-width: 760px) {
+  .filter-sort-word { display: inline; }
+}
+@media (max-width: 759px) {
+  /* The page's own bar replaces the shop's nav: back, name and count, search, likes, bag. */
+  html:has(.page-bar) .nav { display: none; }
+  .page-bar {
+    position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 2px; height: 56px;
+    margin: 0 -20px 4px; padding: 0 6px 0 4px; background: #ffffff; border-bottom: 1px solid rgb(54 32 68 / .08);
+  }
+  .page-bar-back, .page-bar-btn { margin: 0; border-radius: 0; position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink); }
+  .page-bar .icon { width: 24px; height: 24px; stroke-width: 1.6; }
+  .page-bar-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; line-height: 1.25; }
+  .page-bar-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 700; color: var(--ink); }
+  .page-bar-title span { font-size: 12px; color: rgb(54 32 68 / .6); }
+  .page-bar-count { position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--plum); color: #ffffff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+  /* The bar names the page and counts it: the wide-screen head, landing card and count line step aside. */
+  .collection-page { padding-top: 0; }
+  /* Round chips run off the edges and scroll sideways. */
+  .collection-page .ajio-strip { margin: 0 -20px 4px; padding: 10px 20px 12px; gap: 12px; }
+  .collection-page .ajio-chip { width: 68px; gap: 6px; }
+  .collection-page .ajio-circle { width: 62px; height: 62px; }
+  .collection-page .ajio-label { font-size: 11.5px; }
+  /* One row of filters on a phone: chips shrink before they wrap. */
+  .filter-row { flex-wrap: nowrap; gap: 6px; margin: 0 -20px 12px; padding: 2px 20px 12px; }
+  .filter-row { position: relative; }
+  .filter-row .pick { position: static; flex: 0 1 auto; min-width: 0; }
+  /* Whichever chip opens it, the list spans the row, so it never runs off the screen. */
+  .filter-row .pick-list, .filter-row .pick[data-align="end"] .pick-list { top: calc(100% - 6px); left: 20px; right: 20px; min-width: 0; transform-origin: top center; }
+  .filter-row .pick-chip .pick-btn { min-height: 36px; padding: 0 10px; font-size: 13px; }
+  .grid.wide { gap: 22px 12px; }
+}
+
+/* ========== MINIMAL PANELS (bag, likes, search): a slim head, quiet rows, small square-edged buttons ========== */
+.panel-head { padding: 12px 16px; margin-bottom: 6px; }
+.panel .panel-head h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; }
+.panel-head .icon-btn, .panel-head .icon-btn.lilac { width: 38px; height: 38px; background: none; border: 0; box-shadow: none; }
+.panel-head .icon-btn:hover { background: rgb(244 238 247 / .12); }
+.line { grid-template-columns: 64px 1fr; gap: 12px; padding: 14px 0; border-bottom-color: rgb(54 32 68 / .08); }
+.line > img, .line > .photo-blank { width: 64px; border-radius: 4px; }
+.line-main { gap: 8px; }
+.line-top { font-size: 14px; }
+.line-top a { font-weight: 600; color: var(--ink); text-decoration: none; }
+.line-top span:last-child { font-weight: 700; color: var(--ink); }
+.line .btn.small { min-height: 34px; height: 34px; padding: 0 14px; border-radius: 6px; font-size: 12.5px; }
+.line .size { min-width: 40px; height: 36px; border-radius: 6px; }
+.line .plain { min-height: 36px; font-size: 12.5px; color: rgb(54 32 68 / .65); }
+/* The bag: flat white blocks with a hairline, small corners, no shadows; buttons square-edged like the rest. */
+.bag-ship, .bag-upsell, .bag-card, .bag-bill { border-radius: 6px; box-shadow: none; border: 1px solid rgb(54 32 68 / .08); }
+.bag-card.needs-size { box-shadow: 0 0 0 2px rgb(126 96 139 / .44); }
+.bag-thumb { border-radius: 4px; }
+.bag-card-head strong { font-weight: 700; }
+.bag-price { color: var(--ink); }
+.bag-sizes button, .bag-upsell-sizes button { border-radius: 4px; }
+.bag-stepper { border-radius: 6px; }
+.bag-stepper button { border-radius: 4px; box-shadow: none; }
+.bag-bill-total strong { color: var(--ink); }
+.bag-cta { min-height: 46px; border-radius: 6px; background: var(--plum); }

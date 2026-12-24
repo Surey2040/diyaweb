@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import type { MouseEvent } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import { photoUrl, rupees } from "@/lib/format";
 import { cardFromSlide, coverOf, discountPercent, isPlainClick } from "@/lib/quick-view";
+import { filterShop, NO_FILTER, priceSteps, sizeOptions, SORTS, type ShopQuery, type ShopSort } from "@/lib/shop-filter";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { toggleLike, useBag } from "./bag-store";
-import { HeartIcon } from "./icons";
-import { QuickPick } from "./QuickPick";
+import { FilterIcon, HeartIcon } from "./icons";
+import { PageBar } from "./PageBar";
+import { PickMenu } from "./PickMenu";
 import { useQuickView } from "./ShopFrame";
 
 export type Variety = { slug: string; name: string; photo: string; banner?: string | null; bannerLine?: string };
@@ -52,7 +54,14 @@ export function CollectionBrowser({
     window.history.pushState(null, "", url);
   };
 
-  const shown = activeObj ? entries.filter((e) => e.subcategories?.includes(activeObj.slug)) : entries;
+  const inSub = useMemo(() => (activeObj ? entries.filter((e) => e.subcategories?.includes(activeObj.slug)) : entries), [entries, activeObj]);
+  // Size, price and sort, kept on this page only (the variety lives in the address).
+  const [q, setQ] = useState<ShopQuery>(NO_FILTER);
+  const sizes = useMemo(() => sizeOptions(inSub), [inSub]);
+  const steps = useMemo(() => priceSteps(inSub), [inSub]);
+  const size = sizes.includes(q.size) ? q.size : "";
+  const max = steps.includes(q.max) ? q.max : 0;
+  const shown = useMemo(() => filterShop(inSub, [], { ...q, size, max }), [inSub, q, size, max]);
   const totalCount = shown.length;
   // The picked variety's card photo: its own card photo, else its chip photo, else the collection's card.
   const cardPhoto = activeObj ? activeObj.banner ?? (activeObj.photo || card.photo) : card.photo;
@@ -60,6 +69,7 @@ export function CollectionBrowser({
 
   return (
     <>
+      <PageBar title={activeObj ? activeObj.name : collectionName} count={totalCount} back="/collections" />
       <section className="col-banner" aria-label={activeObj ? activeObj.name : collectionName}>
         {cardPhoto && <img key={cardPhoto} className="col-banner-photo" src={cardPhoto} alt="" fetchPriority="high" decoding="async" />}
         <div key={activeSub} className="col-banner-text">
@@ -104,6 +114,39 @@ export function CollectionBrowser({
         </div>
       )}
 
+      <div className="filter-row">
+        <PickMenu
+          label="Sort by"
+          variant="chip"
+          className="filter-sort"
+          icon={<><FilterIcon /><span className="filter-sort-word">{SORTS[q.sort]}</span></>}
+          value={q.sort}
+          options={Object.entries(SORTS).map(([value, label]) => ({ value, label }))}
+          onChange={(v) => setQ({ ...q, sort: v as ShopSort })}
+        />
+        {sizes.length > 0 && (
+          <PickMenu
+            label="Size"
+            variant="chip"
+            emptyLabel="Size & Fit"
+            value={size}
+            options={[{ value: "", label: "Any size" }, ...sizes.map((s) => ({ value: s, label: `Size ${s}` }))]}
+            onChange={(v) => setQ({ ...q, size: v })}
+          />
+        )}
+        {steps.length > 0 && (
+          <PickMenu
+            label="Price"
+            variant="chip"
+            emptyLabel="Price"
+            align="end"
+            value={max ? String(max) : ""}
+            options={[{ value: "", label: "Any price" }, ...steps.map((s) => ({ value: String(s), label: `Up to ${rupees(s)}` }))]}
+            onChange={(v) => setQ({ ...q, max: Number(v) || 0 })}
+          />
+        )}
+      </div>
+
       <div className="col-meta">
         <span>{activeObj ? activeObj.name : "All styles"}</span>
         <span>{totalCount} {totalCount === 1 ? "piece" : "pieces"}</span>
@@ -116,19 +159,22 @@ export function CollectionBrowser({
 
         </div>
       ) : (
-        <p className="empty">Nothing here right now. Try another variety above or check back soon.</p>
+        <p className="empty">{size || max ? "No dress matches these filters right now." : "Nothing here right now. Try another variety above or check back soon."}</p>
       )}
     </>
   );
 }
 
-/** One dress in a shop grid: photo with badge, heart and "+", then name and price. Tapping opens its details popup. */
+/**
+ * One dress in a shop grid: the photo (a New or Sold out tag, the heart at its foot), then the name, its collection
+ * and the price with the old price and the saving. Tapping opens its details popup.
+ */
 export function ColCard({ item }: { item: ArrivalSlide }) {
   const openQuickView = useQuickView();
   const { likes } = useBag();
   const cover = coverOf(item);
   const off = discountPercent(item.price, item.mrp);
-  const pillText = item.soldOut ? "Sold out" : off > 0 ? `−${off}%` : item.badge;
+  const tag = item.soldOut ? "Sold out" : item.badge && !/%/.test(item.badge) ? item.badge : "";
   const pCard = cardFromSlide(item);
   const liked = likes.includes(pCard.id);
 
@@ -146,7 +192,7 @@ export function ColCard({ item }: { item: ArrivalSlide }) {
         <Link href={item.href} className="col-card-link" tabIndex={-1} aria-hidden="true" draggable={false} onClick={open}>
           {cover && <img src={cover} alt={item.title} loading="lazy" decoding="async" />}
         </Link>
-        {pillText && <span className="col-badge">{pillText}</span>}
+        {tag && <span className="col-tag">{tag}</span>}
         <button
           type="button"
           className={`card-heart col-heart${liked ? " on" : ""}`}
@@ -156,13 +202,14 @@ export function ColCard({ item }: { item: ArrivalSlide }) {
         >
           <HeartIcon />
         </button>
-        <QuickPick card={pCard} className="col-plus" onOpen={() => openQuickView(item)} />
       </div>
       <Link href={item.href} className="col-card-foot" onClick={open}>
         <strong className="col-card-title">{item.title}</strong>
+        {item.collectionName && <span className="col-card-sub">{item.collectionName}</span>}
         <span className="col-card-prices">
           {item.price ? <b>{rupees(item.price)}</b> : <b>Ask price</b>}
           {item.mrp && item.price && item.mrp > item.price ? <s>{rupees(item.mrp)}</s> : null}
+          {off > 0 && <em className="col-off">{off}% off</em>}
         </span>
       </Link>
     </article>

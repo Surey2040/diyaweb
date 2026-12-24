@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-// Fraunces for headings and dress names (a soft editorial serif), Plus Jakarta Sans for everything else.
-import "@fontsource-variable/fraunces/opsz.css";
-import "@fontsource-variable/fraunces/opsz-italic.css";
-import "@fontsource-variable/plus-jakarta-sans/wght.css";
-import "@fontsource-variable/plus-jakarta-sans/wght-italic.css";
+// Mulish for every word: a clean, quiet sans (open source, SIL Open Font License), served from the site itself.
+import "@fontsource-variable/mulish/wght.css";
+import "@fontsource-variable/mulish/wght-italic.css";
 import "./globals.css";
 import { DEFAULT_OG_IMAGE, ogBase, SITE } from "@/lib/site";
 

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CollectionBrowser } from "@/components/CollectionBrowser";
 import { BUILT_IN_SUBCATEGORIES } from "@/lib/collection-catalog";
@@ -64,11 +63,8 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   };
   return (
     <main className="collection-page wrap">
-      <div className="col-head">
-        <Link className="col-back" href="/collections">← Collections</Link>
-        {/* The landing card below shows the name big. */}
-        <h1 className="sr-only">{c.name}</h1>
-      </div>
+      {/* The page bar (in CollectionBrowser) shows the name with back and the count. */}
+      <h1 className="sr-only">{c.name}</h1>
       <CollectionBrowser
         key={c.slug}
         collectionSlug={c.slug}

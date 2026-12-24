@@ -2,19 +2,22 @@
 
 import { useMemo, useState } from "react";
 import { rupees } from "@/lib/format";
+import { coverOf } from "@/lib/quick-view";
 import { filterShop, NO_FILTER, priceSteps, shopQueryString, sizeOptions, SORTS, type ShopQuery, type ShopSort } from "@/lib/shop-filter";
 import { ColCard } from "./CollectionBrowser";
+import { FilterIcon } from "./icons";
+import { PageBar } from "./PageBar";
 import { PickMenu } from "./PickMenu";
 import { useShopCatalog } from "./ShopFrame";
 
 /**
- * Every dress, standing still in a grid, to compare and pick: collection, size, price and sort.
- * The dresses come from the layout's catalog; the server only sends the recommended order.
+ * Every dress, standing still in a grid, to compare and pick: the collections as round chips, then a row of small
+ * filters (sort, category, size, price). The dresses come from the layout's catalog; the server sends the order.
  */
 export function ShopAll({ ranked, collections, initial }: {
   ranked: number[];
-  /** Collections that have a dress, in the admin's order. */
-  collections: { slug: string; name: string }[];
+  /** Collections that have a dress, in the admin's order, with the photo set in admin for their chip. */
+  collections: { slug: string; name: string; photo: string | null }[];
   initial: ShopQuery;
 }) {
   const catalog = useShopCatalog();
@@ -24,6 +27,10 @@ export function ShopAll({ ranked, collections, initial }: {
   const steps = useMemo(() => priceSteps(inCollection), [inCollection]);
   const shown = useMemo(() => filterShop(catalog, ranked, q), [catalog, ranked, q]);
   const filtered = q.collection || q.size || q.max;
+  // A chip without an admin photo shows its first dress.
+  const firstOf = (slug: string) => { const s = slug ? catalog.find((i) => i.collection === slug) : catalog[0]; return s ? coverOf(s) : null; };
+  const chips = [{ slug: "", name: "All", photo: firstOf("") }, ...collections.map((c) => ({ ...c, photo: c.photo ?? firstOf(c.slug) }))];
+  const picked = collections.find((c) => c.slug === q.collection);
 
   const change = (next: Partial<ShopQuery>) => {
     const merged = { ...q, ...next };
@@ -42,24 +49,52 @@ export function ShopAll({ ranked, collections, initial }: {
 
   return (
     <>
-      <div className="shop-chips" role="group" aria-label="Collections">
-        {[{ slug: "", name: "All" }, ...collections].map((c) => (
-          <button key={c.slug || "all"} type="button" className={`shop-chip${q.collection === c.slug ? " on" : ""}`} aria-pressed={q.collection === c.slug} onClick={() => pickCollection(c.slug)}>
-            {c.name}
-          </button>
-        ))}
+      <PageBar title={picked?.name ?? "All dresses"} count={shown.length} back="/" />
+
+      <div className="ajio-strip shop-circles" role="group" aria-label="Collections">
+        {chips.map((c) => {
+          const on = q.collection === c.slug;
+          return (
+            <button key={c.slug || "all"} type="button" className={`ajio-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => pickCollection(c.slug)}>
+              <span className="ajio-circle">{c.photo && <img src={c.photo} alt="" loading="eager" decoding="async" />}</span>
+              <span className="ajio-label">{c.name}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* The options name themselves ("Any size", "Size M"), so the labels are for screen readers only. */}
-      <div className="shop-tools">
+      {/* A row of small filters; each names itself until something is picked. */}
+      <div className="filter-row">
+        <PickMenu
+          label="Sort by"
+          variant="chip"
+          className="filter-sort"
+          icon={<><FilterIcon /><span className="filter-sort-word">{SORTS[q.sort]}</span></>}
+          value={q.sort}
+          options={Object.entries(SORTS).map(([value, label]) => ({ value, label }))}
+          onChange={(v) => change({ sort: v as ShopSort })}
+        />
+        <PickMenu
+          label="Category"
+          variant="chip"
+          emptyLabel="Category"
+          value={q.collection}
+          options={[{ value: "", label: "All categories" }, ...collections.map((c) => ({ value: c.slug, label: c.name }))]}
+          onChange={pickCollection}
+        />
         <PickMenu
           label="Size"
+          variant="chip"
+          emptyLabel="Size & Fit"
           value={q.size}
           options={[{ value: "", label: "Any size" }, ...sizes.map((s) => ({ value: s, label: `Size ${s}` }))]}
           onChange={(v) => change({ size: v })}
         />
         <PickMenu
           label="Price"
+          variant="chip"
+          emptyLabel="Price"
+          align="end"
           value={q.max ? String(q.max) : ""}
           options={[{ value: "", label: "Any price" }, ...steps.map((s) => ({ value: String(s), label: `Up to ${rupees(s)}` }))]}
           onChange={(v) => change({ max: Number(v) || 0 })}
@@ -71,14 +106,6 @@ export function ShopAll({ ranked, collections, initial }: {
           {shown.length} {shown.length === 1 ? "piece" : "pieces"}
           {filtered ? <> · <button type="button" className="shop-clear" onClick={() => change({ ...NO_FILTER, sort: q.sort })}>Clear filters</button></> : null}
         </span>
-        <PickMenu
-          label="Sort by"
-          variant="plain"
-          align="end"
-          value={q.sort}
-          options={Object.entries(SORTS).map(([value, label]) => ({ value, label }))}
-          onChange={(v) => change({ sort: v as ShopSort })}
-        />
       </div>
       {shown.length > 0 ? (
         <div className="grid wide">{shown.map((item) => <ColCard key={item.key} item={item} />)}</div>

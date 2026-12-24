@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ShopAll } from "@/components/ShopAll";
+import { photoUrl } from "@/lib/format";
 import { getCollections, getRankedShopIds, getShopProducts } from "@/lib/queries";
 import { parseShopQuery } from "@/lib/shop-filter";
 import { DEFAULT_OG_IMAGE, ogBase } from "@/lib/site";
@@ -19,13 +19,12 @@ export const metadata: Metadata = {
 
 export default async function ShopPage({ searchParams }: Props) {
   const [ranked, groups, all, params] = await Promise.all([getRankedShopIds(), getCollections(), getShopProducts(), searchParams]);
-  const withDresses = groups.filter((g) => all.some((p) => p.collectionId === g.id)).map((g) => ({ slug: g.slug, name: g.name }));
+  // The photo for its round chip: the one set in admin, else (in the browser) its first dress.
+  const withDresses = groups.filter((g) => all.some((p) => p.collectionId === g.id)).map((g) => ({ slug: g.slug, name: g.name, photo: photoUrl(g.imageId, "thumb") ?? null }));
   return (
     <main className="collection-page shop-page wrap">
-      <div className="col-head">
-        <Link className="col-back" href="/">← Home</Link>
-        <h1 className="title">All dresses</h1>
-      </div>
+      {/* The page bar (in ShopAll) shows the name with back and the count. */}
+      <h1 className="sr-only">All dresses</h1>
       <ShopAll ranked={ranked} collections={withDresses} initial={parseShopQuery(params)} />
     </main>
   );

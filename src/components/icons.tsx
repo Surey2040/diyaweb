@@ -13,6 +13,8 @@ export const UserIcon = icon(<><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const CrossIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
 export const ChevronLeftIcon = icon(<path d="M14.5 6l-6 6l6 6" />);
+export const ArrowLeftIcon = icon(<path d="M19 12H5M11 6l-6 6l6 6" />);
+export const FilterIcon = icon(<path d="M4 7h16M7 12h10M10 17h4" />);
 export const ChevronRightIcon = icon(<path d="M9.5 6l6 6l-6 6" />);
 export const ChevronDownIcon = icon(<path d="M6 9.5l6 6l6-6" />);
 export const PauseIcon = icon(<path d="M9 6v12M15 6v12" />);
