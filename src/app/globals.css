@@ -120,7 +120,7 @@ h1, h2 { font-weight: 400; }
   aspect-ratio: 12 / 5;
   max-height: 100svh;
   overflow: hidden;
-  /* With the slides ending 2px short (under the fade) and clipping their own zoom, this keeps the picture's
+  /* With the slides ending 2px short and clipping their own zoom, this keeps the picture's
      GPU layer from showing one row at the band's foot as a line at part-pixel heights. */
   clip-path: inset(0);
   background: var(--canvas);
@@ -130,18 +130,6 @@ h1, h2 { font-weight: 400; }
 .hb-slide { position: absolute; inset: 0 0 2px; overflow: hidden; opacity: 0; transition: opacity .9s ease; }
 .hb-slide.on { opacity: 1; z-index: 1; }
 .hb-slide > picture { display: block; height: 100%; }
-/* The bottom melts into the page, as the landing did: a short fade, so the words on a picture stay clear. */
-.hero-banner::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
-  height: 12%;
-  background: linear-gradient(to bottom, rgb(250 247 243 / 0), rgb(250 247 243 / .4) 45%, rgb(250 247 243 / .9) 75%, var(--canvas) 88%);
-  pointer-events: none;
-}
 .hb-slide img {
   display: block;
   width: 100%;
@@ -184,7 +172,7 @@ h1, h2 { font-weight: 400; }
 .hb-dots {
   position: absolute;
   left: 50%;
-  bottom: calc(12% + 4px);
+  bottom: 16px;
   z-index: 3;
   display: inline-flex;
   align-items: center;

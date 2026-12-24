@@ -21,8 +21,8 @@ const HERO: BannerSlide[] = [
     alt: "New arrivals: Anarkali. Shop now",
   },
   {
-    wide: "/hero/slides/anarkali-2400.webp", small: "/hero/slides/anarkali-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/anarkali-green-phone.webp",
-    alt: "Anarkali, the festive collection: gold embroidery and a sheer dupatta. Shop now",
+    wide: "/hero/slides/anarkali-olive-2400.webp", small: "/hero/slides/anarkali-olive-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/anarkali-olive-phone.webp",
+    alt: "Anarkali: a black anarkali with gold embroidery and an olive dupatta. Shop now",
   },
   { wide: "/hero/slides/purple-2400.webp", small: "/hero/slides/purple-1200.webp", width: 2400, height: 960, alt: "Diya Closet: a purple kurti with gold embroidery and a sheer dupatta" },
   { wide: "/hero/slides/black-2400.webp", small: "/hero/slides/black-1200.webp", width: 2400, height: 960, alt: "Diya Closet: a black kurti with gold embroidery and a sheer dupatta" },
