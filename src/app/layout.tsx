@@ -20,7 +20,9 @@ export const metadata: Metadata = {
   // X (Twitter) reads the Open Graph title, text and picture; this asks for the big picture card.
   twitter: { card: "summary_large_image" },
 };
-export const viewport: Viewport = { themeColor: "#4b315c" };
+// cover: the page runs to the screen's edges on iPhones, so bars fixed at the bottom reach the very bottom
+// (their padding adds the home-bar gap through env(safe-area-inset-bottom)).
+export const viewport: Viewport = { themeColor: "#4b315c", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   // suppressHydrationWarning: some browsers (Chrome on iPhone) add their own attributes to <html> before React loads.
