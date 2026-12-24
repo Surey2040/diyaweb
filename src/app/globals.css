@@ -113,12 +113,12 @@ h1, h2 { font-weight: 400; }
 
 /* ========== 1. LANDING: PICTURE SLIDER (src/components/HeroBanner.tsx) ========== */
 /* A 12:5 band on laptops (1280 wide -> 533 tall) and 4:5 on phones, the shape big Indian ethnic-wear shops use,
-   under the plum nav and never taller than the screen below it. */
+   from the top of the page (the nav floats over it) and never taller than the screen. */
 .hero-banner {
   position: relative;
   width: 100%;
   aspect-ratio: 12 / 5;
-  max-height: calc(100svh - var(--nav));
+  max-height: 100svh;
   overflow: hidden;
   /* With the slides ending 2px short (under the fade) and clipping their own zoom, this keeps the picture's
      GPU layer from showing one row at the band's foot as a line at part-pixel heights. */
@@ -224,6 +224,20 @@ h1, h2 { font-weight: 400; }
 .hb-dot.on b { animation: hero-progress var(--every, 5000ms) linear forwards; }
 .hb-dot.on.paused b { animation-play-state: paused; }
 @keyframes hero-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* Home: the nav floats over the banner, see-through at the top, plum as soon as the page moves (ShopFrame sets
+   is-solid past 8px). A soft shadow keeps its white words and icons readable on a light picture. */
+html:has(.hero-banner) .nav {
+  margin-bottom: calc(-1 * var(--nav));
+  background: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: background .3s ease, border-color .3s ease, box-shadow .3s ease, transform .28s cubic-bezier(.2, .7, .2, 1);
+}
+html:has(.hero-banner) .nav:not(.is-solid) { text-shadow: 0 1px 6px rgb(30 12 40 / .45); }
+html:has(.hero-banner) .nav:not(.is-solid) :is(.icon-btn, .nav-logo img) { filter: drop-shadow(0 1px 4px rgb(30 12 40 / .45)); }
+html:has(.hero-banner) .nav.is-solid { background: rgb(75 49 92 / .98); border-bottom-color: rgb(126 96 139 / .38); box-shadow: 0 6px 20px -12px rgb(26 12 36 / .55); }
 @media (prefers-reduced-motion: reduce) {
   .hb-slide { transition: none; }
   .hb-slide.on img, .hb-dot.on b { animation: none; }
@@ -231,7 +245,7 @@ h1, h2 { font-weight: 400; }
 
 @media (max-width: 759px) {
   /* Without a phone picture: 16:9 (375 wide -> 211 tall); the 5:2 ones lose only plain chiffon at their sides. */
-  .hero-banner { height: auto; aspect-ratio: 16 / 9; max-height: calc(100svh - var(--nav)); }
+  .hero-banner { height: auto; aspect-ratio: 16 / 9; max-height: 100svh; }
   /* With one: its phone picture at 4:5 (375 wide -> 469 tall, New arrivals shows below), and only the slides that have one. */
   .hero-banner.phone-art { aspect-ratio: 4 / 5; }
   .hb-slide.desk-only, .hb-dots.solo-phone { display: none; }
