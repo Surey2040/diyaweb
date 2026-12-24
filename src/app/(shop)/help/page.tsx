@@ -40,7 +40,6 @@ export default async function HelpPage() {
       <Link className="col-back" href="/">← Home</Link>
 
       <header className="hp-hero">
-        <span className="hp-hero-lotus" aria-hidden="true" />
         <p className="hp-eyebrow">Help desk</p>
         <h1 className="hp-title">Ordering, made <em>simple.</em></h1>
         <p className="hp-lead">How to order, what delivery costs and when you pay, in plain words.</p>

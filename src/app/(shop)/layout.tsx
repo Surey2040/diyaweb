@@ -37,12 +37,13 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       <NavMemory />
       {children}
       <footer className="footer" id="contact">
-        <span className="footer-watermark" aria-hidden="true">Diya <em>Closet</em></span>
+        <span className="footer-watermark" aria-hidden="true" />
         <div className="wrap">
           <h2>Like one?<br />Say hi.</h2>
           {chatUrl && <a className="btn light" href={chatUrl} target="_blank" rel="noopener">Chat on WhatsApp</a>}
-          {(shop.whatsapp || shop.address || shop.hours) && (
-            <p className="contact-lines">{[shop.whatsapp && `+${shop.whatsapp}`, shop.address, shop.hours].filter(Boolean).join("\n")}</p>
+          {/* No phone number here: the WhatsApp button above reaches the shop. */}
+          {(shop.address || shop.hours) && (
+            <p className="contact-lines">{[shop.address, shop.hours].filter(Boolean).join("\n")}</p>
           )}
           <nav className="footer-links" aria-label="Footer">
             {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
