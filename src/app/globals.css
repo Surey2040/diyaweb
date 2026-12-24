@@ -129,6 +129,7 @@ h1, h2 { font-weight: 400; }
 }
 .hb-slide { position: absolute; inset: 0 0 2px; overflow: hidden; opacity: 0; transition: opacity .9s ease; }
 .hb-slide.on { opacity: 1; z-index: 1; }
+.hb-slide > picture { display: block; height: 100%; }
 /* The bottom melts into the page, as the landing did: a short fade, so the words on a picture stay clear. */
 .hero-banner::after {
   content: "";
@@ -234,6 +235,8 @@ h1, h2 { font-weight: 400; }
   /* With one: its phone picture at 4:5 (375 wide -> 469 tall, New arrivals shows below), and only the slides that have one. */
   .hero-banner.phone-art { aspect-ratio: 4 / 5; }
   .hb-slide.desk-only, .hb-dots.solo-phone { display: none; }
+  /* One phone picture: it shows at once, before the script has picked the slides a phone shows. */
+  .hero-banner.solo-phone .hb-slide.has-phone { opacity: 1; z-index: 1; }
   /* The 9:16 phone picture loses its top and bottom at 4:5: keep her face and the embroidery. */
   .hb-slide.has-phone img { object-position: 50% 28%; }
   html:has(.hero-banner.phone-art) .m-dock { background: rgb(56 35 70 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; }

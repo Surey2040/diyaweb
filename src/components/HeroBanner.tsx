@@ -15,6 +15,8 @@ export type BannerSlide = {
   focus?: string;
   /** A 9:16 picture made for phones. Once any slide has one, phones show only the slides that do. */
   phone?: string;
+  /** Where a tap on the picture goes (for a picture with a button drawn on it). */
+  href?: string;
 };
 
 /** How long each picture stays, in ms. */
@@ -55,10 +57,12 @@ export function HeroBanner({ slides }: { slides: BannerSlide[] }) {
   }, [pos, paused, count, go]);
 
   const phoneCount = slides.filter((s) => s.phone).length;
+  // A phone's first picture, asked for at once like the laptop's (before this script runs, CSS picks it).
+  const firstPhone = slides.findIndex((s) => s.phone);
 
   return (
     <header
-      className={`hero-banner${phoneArt ? " phone-art" : ""}`}
+      className={`hero-banner${phoneArt ? " phone-art" : ""}${phoneArt && phoneCount < 2 ? " solo-phone" : ""}`}
       style={{ "--every": `${EVERY}ms` } as CSSProperties}
       aria-roledescription="carousel"
       aria-label="Diya Closet looks"
@@ -76,35 +80,41 @@ export function HeroBanner({ slides }: { slides: BannerSlide[] }) {
       }}
     >
       <h1 className="sr-only">Diya Closet</h1>
-      {slides.map((s, i) => (
-        <picture
-          key={s.wide}
-          className={[
-            "hb-slide",
-
-            s.focus && "focused",
-            s.phone && "has-phone",
-            phoneArt && !s.phone && "desk-only",
-            i === active && "on",
-          ].filter(Boolean).join(" ")}
-          style={s.focus ? ({ "--focus": s.focus } as CSSProperties) : undefined}
-          aria-hidden={i !== active || undefined}
-        >
-          <source media={PHONE} srcSet={s.phone ?? s.small} />
-          {/* The first picture is what a visitor sees first: asked for at once; the others when the page is idle. */}
-          <img
-            src={s.wide}
-            alt={s.alt}
-            width={s.width}
-            height={s.height}
-            draggable={false}
-            fetchPriority={i === 0 ? "high" : "low"}
-            loading={i === 0 ? "eager" : "lazy"}
-            decoding={i === 0 ? "sync" : "async"}
-          />
-        </picture>
-      ))}
-
+      {slides.map((s, i) => {
+        const className = [
+          "hb-slide",
+          s.focus && "focused",
+          s.phone && "has-phone",
+          phoneArt && !s.phone && "desk-only",
+          i === active && "on",
+        ].filter(Boolean).join(" ");
+        const style = s.focus ? ({ "--focus": s.focus } as CSSProperties) : undefined;
+        const urgent = i === 0 || i === firstPhone;
+        const picture = (
+          <picture>
+            <source media={PHONE} srcSet={s.phone ?? s.small} />
+            {/* The first picture is what a visitor sees first: asked for at once; the others when the page is idle. */}
+            <img
+              src={s.wide}
+              alt={s.alt}
+              width={s.width}
+              height={s.height}
+              draggable={false}
+              fetchPriority={urgent ? "high" : "low"}
+              loading={urgent ? "eager" : "lazy"}
+              decoding={urgent ? "sync" : "async"}
+            />
+          </picture>
+        );
+        // A picture with a button drawn on it is itself the link, so a tap anywhere on it works.
+        return s.href ? (
+          <a key={s.wide} className={className} style={style} href={s.href} aria-hidden={i !== active || undefined} tabIndex={i === active ? undefined : -1}>
+            {picture}
+          </a>
+        ) : (
+          <div key={s.wide} className={className} style={style} aria-hidden={i !== active || undefined}>{picture}</div>
+        );
+      })}
       {slides.length > 1 && (
         <>
           <button type="button" className="hb-arrow prev" aria-label="Previous look" onClick={() => go(pos - 1)}><ChevronLeftIcon /></button>
