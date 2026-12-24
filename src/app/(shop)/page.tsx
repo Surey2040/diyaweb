@@ -17,7 +17,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 /** The hero's pictures, in order (public/hero/slides: 2400px for laptops, 1200px for phones). */
 const HERO: BannerSlide[] = [
   {
-    wide: "/hero/slides/new-arrivals-2400.webp", small: "/hero/slides/new-arrivals-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/anarkali-purple-phone.webp",
+    wide: "/hero/slides/new-arrivals-2400.webp", small: "/hero/slides/new-arrivals-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/new-arrivals-phone.webp",
     alt: "New arrivals: Anarkali. Shop now",
   },
   {
