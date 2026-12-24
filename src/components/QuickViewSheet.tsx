@@ -1,33 +1,26 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { rupees, whatsappUrl } from "@/lib/format";
 import { freeDeliveryText, shortDate } from "@/lib/pricing";
 import { cardFromSlide, careTiles, coverOf, DEFAULT_SIZES, discountPercent, fabricCareDetails, fewLeftFor, isFreeSize, relatedItems, sizeChartFor } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
-import { addToBag, startBuyNow, toggleLike, useBag } from "./bag-store";
+import { ColCard } from "./CollectionBrowser";
+import { addToBag, toggleLike, useBag } from "./bag-store";
 import { flyToBag } from "./QuickPick";
 import {
+  BagIcon,
   CrossIcon,
   HeartIcon,
-  MessageIcon,
   PinIcon,
-  PlusIcon,
   RefreshIcon,
+  ShareIcon,
   ShieldIcon,
-  SizeIcon,
   TruckIcon,
   VideoIcon,
 } from "./icons";
 import { useDeliveryRules, useOpenPanel, useShopCatalog, useShopWhatsapp, type ShopReviewItem } from "./ShopFrame";
-
-/** The outfit guide's tabs, in order. */
-const INFO_TABS = [
-  { id: "details", mark: "✦", label: "Details" },
-  { id: "fabric", mark: "🌿", label: "Fabric" },
-  { id: "care", mark: "🫧", label: "Care" },
-] as const;
-type InfoTab = (typeof INFO_TABS)[number]["id"];
 
 export function QuickViewSheet({
   slide,
@@ -53,7 +46,7 @@ export function QuickViewSheet({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const sizeBlockRef = useRef<HTMLDivElement>(null);
+  const sizeBlockRef = useRef<HTMLElement>(null);
   const scrollFrame = useRef(0);
   const programmatic = useRef(false);
   const openPanel = useOpenPanel();
@@ -75,18 +68,7 @@ export function QuickViewSheet({
   const [chartOpen, setChartOpen] = useState(false);
   const [sizePrompt, setSizePrompt] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
-  const [infoTab, setInfoTab] = useState<InfoTab>("details");
-  const tabIds = useId();
-  // Arrow keys, Home and End move between the guide's tabs (and open the one reached), as tabs should.
-  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const at = INFO_TABS.findIndex((t) => t.id === infoTab);
-    const to = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? INFO_TABS.length - 1 : null;
-    if (to === null) return;
-    e.preventDefault();
-    const next = INFO_TABS[(to + INFO_TABS.length) % INFO_TABS.length]!;
-    setInfoTab(next.id);
-    document.getElementById(`${tabIds}-${next.id}`)?.focus();
-  };
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   // Reset only when another dress opens: the full details arriving for the same dress keep the view as it is.
   const openDress = slide ? (slide.productId ?? slide.key) : null;
@@ -98,7 +80,7 @@ export function QuickViewSheet({
       setChartOpen(false);
       setSizePrompt(false);
       setAddedToast(null);
-      setInfoTab("details");
+      setShareNote(null);
       if (trackRef.current) trackRef.current.scrollLeft = 0;
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
       if (!dialog.open) dialog.showModal();
@@ -108,6 +90,12 @@ export function QuickViewSheet({
   }, [openDress]);
 
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
+
+  useEffect(() => {
+    if (!shareNote) return;
+    const t = setTimeout(() => setShareNote(null), 2500);
+    return () => clearTimeout(t);
+  }, [shareNote]);
 
   useEffect(() => {
     if (!addedToast) return;
@@ -163,6 +151,23 @@ export function QuickViewSheet({
   const fabricInfo = fabricCareDetails(slide?.fabric);
   const careItems = slide?.care?.length ? careTiles(slide.care) : fabricInfo.careItems;
   const more = slide ? relatedItems(slide, catalog, 4) : { heading: "", items: [] };
+  // Every colour of this dress (admin: Colour group), this one included, in the order they were added.
+  const colours = slide?.colourGroup
+    ? [...catalog.filter((i) => i.colourGroup === slide.colourGroup && i.productId !== slide.productId), slide]
+        .sort((a, b) => (a.productId ?? 0) - (b.productId ?? 0))
+    : [];
+  // The dress's own facts for Product Details: only what admin holds for it.
+  const facts = slide
+    ? [
+        { label: "Fabric", value: slide.fabric ?? "" },
+        { label: "Wash care", value: careItems.map((c) => c.label).join(", ") },
+        { label: "Collection", value: slide.collectionName ?? "" },
+        { label: "Colour", value: slide.colourName ?? "" },
+        { label: "Style", value: slide.tags?.[0] ?? "" },
+        { label: "Detail", value: slide.tags?.slice(1).join(", ") ?? "" },
+        { label: "Sizes", value: freeSize ? "Free size" : sizes.join(", ") },
+      ].filter((f) => f.value)
+    : [];
   const soldOutDress = Boolean(slide?.soldOut);
 
   const guideToSize = () => {
@@ -183,18 +188,6 @@ export function QuickViewSheet({
     const stage = trackRef.current?.getBoundingClientRect();
     if (photo && stage) flyToBag(photo, stage, button);
     setAddedToast(selectedSize ? `Added Size ${selectedSize} to bag` : "Added to your bag");
-  };
-
-  // Buy now: this one dress goes through the order form (saved, pieces kept, then WhatsApp); the bag is left alone.
-  const onBuyNow = () => {
-    if (!card || !slide || soldOutDress) return;
-    if (needsSize) {
-      guideToSize();
-      return;
-    }
-    startBuyNow(card, selectedSize);
-    onClose();
-    openPanel("bag");
   };
 
   // The dress's own page, so the shop sees exactly which piece (WhatsApp also shows its photo preview).
@@ -228,6 +221,21 @@ export function QuickViewSheet({
   const keepUrl = few > 0 && whatsapp && slide
     ? whatsappUrl(whatsapp, [`Hi Diya Closet! I'd like this dress (only ${few} left on the site):`, "", ...dressDetails, "", `Could you keep it for me?`].join("\n"))
     : null;
+
+  // Share: the phone's share sheet where there is one, else the link is copied.
+  const onShare = async () => {
+    if (!dressLink || !slide) return;
+    if (navigator.share) {
+      try { await navigator.share({ title: slide.title, url: dressLink }); } catch { /* closed by the shopper */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(dressLink);
+      setShareNote("Link copied");
+    } catch {
+      setShareNote("Could not copy the link");
+    }
+  };
 
   const Title = asPage ? "h1" : "h2";
   const content = slide && card && (
@@ -296,63 +304,58 @@ export function QuickViewSheet({
             </div>
 
             <div className="qv-body">
-              <div className="qv-head">
+              {/* Name and price, the way big shops set them: the collection on top, the dress below, then the saving. */}
+              <section className="qv-sec qv-head">
                 <div className="qv-title-wrap">
-                  <span className="qv-fabric">
-                    {slide.accent && <i className="qv-swatch" aria-hidden="true" />}
-                    {slide.fabric ?? "Boutique Edit"}
-                  </span>
+                  {slide.collectionName && <span className="qv-brand">{slide.collectionName}</span>}
                   <Title className="qv-title">{slide.title}</Title>
                 </div>
-                <button
-                  type="button"
-                  className={`qv-heart${liked ? " on" : ""}`}
-                  aria-pressed={liked}
-                  aria-label={liked ? `Remove ${slide.title} from likes` : `Save ${slide.title} to likes`}
-                  onClick={() => toggleLike(card)}
-                >
-                  <HeartIcon />
-                </button>
-              </div>
-
-              {price > 0 && (
                 <div className="qv-prices">
-                  <strong>{rupees(price)}</strong>
-                  {mrp > price && <s>{rupees(mrp)}</s>}
-                  {saved > 0 && <small className="qv-save">Save {rupees(saved)}</small>}
-                  {slide.offerEnds && <small className="qv-offer-end">Offer till {shortDate(slide.offerEnds)}</small>}
+                  <strong>{price > 0 ? rupees(price) : "Ask price"}</strong>
+                  {mrp > price && price > 0 && <span className="qv-mrp">MRP <s>{rupees(mrp)}</s></span>}
+                  {off > 0 && <span className="qv-off-text">{off}% off</span>}
                 </div>
-              )}
+                {slide.offerEnds && <small className="qv-offer-end">Offer till {shortDate(slide.offerEnds)}</small>}
+              </section>
 
-              {(slide.details || slide.description) && <p className="qv-desc">{slide.details || slide.description}</p>}
+              {/* The same dress in its other colours (admin: Colour group), each opening its own page. */}
+              {colours.length > 1 && (
+                <section className="qv-sec qv-colours" aria-label="Colour">
+                  <h3 className="qv-sec-title">Colour</h3>
+                  <div className="qv-colour-row">
+                    {colours.map((c) => {
+                      const on = c.productId === slide.productId;
+                      const cover = coverOf(c);
+                      const tile = (
+                        <>
+                          <span className={`qv-colour-img${c.fit === "cover" ? " is-full" : ""}`}>{cover && <img src={cover} alt="" loading="lazy" decoding="async" />}</span>
+                          <span className="qv-colour-name">{c.colourName || c.title}</span>
+                        </>
+                      );
+                      if (on) return <span key={c.key} className="qv-colour on" aria-current="true">{tile}</span>;
+                      return asPage
+                        ? <Link key={c.key} href={c.href} className="qv-colour">{tile}</Link>
+                        : <button key={c.key} type="button" className="qv-colour" onClick={() => onSelectSlide?.(c)}>{tile}</button>;
+                    })}
+                  </div>
+                </section>
+              )}
 
               {/* Size selector */}
               {sizes.length > 0 && (
-                <div ref={sizeBlockRef} className={`qv-size-block${sizePrompt ? " is-gentle" : ""}`}>
+                <section ref={sizeBlockRef} className={`qv-sec qv-size-block${sizePrompt ? " is-gentle" : ""}`}>
                   <div className="qv-size-head">
-                    <span>
-                      {sizePrompt ? (
-                        <b className="qv-gentle">Choose your size below ✨</b>
-                      ) : selectedSize ? (
-                        <>Size <b>{selectedSize}</b>{bustFit && <em className="qv-fit-note"> · {bustFit} bust</em>}</>
-                      ) : (
-                        chart ? "Choose your size (Bust)" : "Choose your size"
-                      )}
-                    </span>
+                    <h3 className="qv-sec-title">{sizePrompt ? <b className="qv-gentle">Pick a size first</b> : "Select Size"}</h3>
                     {chart ? (
-                      <button type="button" className="qv-guide-btn" aria-expanded={chartOpen} onClick={() => setChartOpen((o) => !o)}>
-                        <SizeIcon />
-                        <span>{chartOpen ? "Hide guide" : "Size guide"}</span>
+                      <button type="button" className="qv-chart-link" aria-expanded={chartOpen} onClick={() => setChartOpen((o) => !o)}>
+                        {chartOpen ? "Hide chart" : "Size chart"}
                       </button>
                     ) : sizeHelpUrl && (
-                      <a className="qv-guide-btn" href={sizeHelpUrl} target="_blank" rel="noopener">
-                        <SizeIcon />
-                        <span>Ask us your size</span>
-                      </a>
+                      <a className="qv-chart-link" href={sizeHelpUrl} target="_blank" rel="noopener">Ask your size</a>
                     )}
                   </div>
 
-                  <div className="qv-seg" role="group" aria-label="Choose a size" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(sizes.length, 3), 6)}, minmax(0, 1fr))` }}>
+                  <div className="qv-seg" role="group" aria-label="Choose a size">
                     {sizes.map((sz) => {
                       const out = soldOut.has(sz);
                       const picked = selectedSize === sz;
@@ -376,6 +379,7 @@ export function QuickViewSheet({
                       );
                     })}
                   </div>
+                  {selectedSize && bustFit && <p className="qv-fit-line">Size {selectedSize} fits a {bustFit} bust</p>}
 
                   {chart && chartOpen && (
                     <div className="qv-chart">
@@ -389,110 +393,61 @@ export function QuickViewSheet({
                       ))}
                     </div>
                   )}
-                </div>
+                </section>
               )}
               {/* One size for everybody (a saree): nothing to pick. */}
               {freeSize && (
-                <p className="qv-free-size"><b>Free size</b> · one size fits all, nothing to pick</p>
+                <p className="qv-sec qv-free-size"><b>Free size</b> · one size fits all, nothing to pick</p>
               )}
 
               {/* Direct WhatsApp Dress & Fit Enquiry Card — only when the shop has a WhatsApp number */}
               {dressInquiryUrl && (
-                <a className="qv-wa-card" href={dressInquiryUrl} target="_blank" rel="noopener" aria-label={`Chat on WhatsApp about ${slide.title}`}>
-                  <div className="qv-wa-copy">
-                    <strong>Unsure about the <em>fit?</em></strong>
-                    <span>Chat with <b>Diya</b> about this</span>
-                  </div>
-                  <span className="qv-wa-btn" aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
-                      <path className="qv-wa-bubble" d="M12 3.4a8.6 8.6 0 0 0-7.4 13L3.4 20.6l4.3-1.1A8.6 8.6 0 1 0 12 3.4z" />
-                      <path className="qv-wa-phone" d="M9.1 8.2c.2-.4.5-.4.7-.4h.5c.2 0 .4 0 .5.4l.7 1.6c.1.2 0 .4-.1.6l-.5.6c-.1.1-.1.3 0 .5c.5.9 1.3 1.7 2.3 2.2c.2.1.4.1.5-.1l.6-.7c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5c0 .5-.2 1.2-.7 1.5c-.6.4-1.4.5-2.3.2c-1.3-.4-2.6-1.3-3.6-2.4c-.9-1-1.6-2.2-1.8-3.3c-.1-.8.1-1.5.7-1.9z" />
-                    </svg>
-                  </span>
-                </a>
+                <div className="qv-sec qv-wa-sec">
+                  <a className="qv-wa-card" href={dressInquiryUrl} target="_blank" rel="noopener" aria-label={`Chat on WhatsApp about ${slide.title}`}>
+                    <div className="qv-wa-copy">
+                      <strong>Unsure about the <em>fit?</em></strong>
+                      <span>Chat with <b>Diya</b> about this</span>
+                    </div>
+                    <span className="qv-wa-btn" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <path className="qv-wa-bubble" d="M12 3.4a8.6 8.6 0 0 0-7.4 13L3.4 20.6l4.3-1.1A8.6 8.6 0 1 0 12 3.4z" />
+                        <path className="qv-wa-phone" d="M9.1 8.2c.2-.4.5-.4.7-.4h.5c.2 0 .4 0 .5.4l.7 1.6c.1.2 0 .4-.1.6l-.5.6c-.1.1-.1.3 0 .5c.5.9 1.3 1.7 2.3 2.2c.2.1.4.1.5-.1l.6-.7c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5c0 .5-.2 1.2-.7 1.5c-.6.4-1.4.5-2.3.2c-1.3-.4-2.6-1.3-3.6-2.4c-.9-1-1.6-2.2-1.8-3.3c-.1-.8.1-1.5.7-1.9z" />
+                      </svg>
+                    </span>
+                  </a>
+                </div>
               )}
 
               {/* The shop's promises: set in admin (Shop details), never written into the code. */}
-              <div className="qv-trust" aria-label="Our promises" data-count={promises.length}>
-                {promises.map((p) => (
-                  <div className="qv-trust-item" key={p.text}>
-                    {p.icon}
-                    <span>{p.text}</span>
-                  </div>
-                ))}
-              </div>
-              <a className="qv-help-link" href="/help">Delivery, payment and ordering help</a>
+              <section className="qv-sec qv-delivery" aria-label="Delivery details">
+                <h3 className="qv-sec-title">Delivery Details</h3>
+                {promises.length > 0 && (
+                  <ul className="qv-promise-list">
+                    {promises.map((p) => (
+                      <li key={p.text}><span className="qv-promise-icon">{p.icon}</span><span>{p.text}</span></li>
+                    ))}
+                  </ul>
+                )}
+                <a className="qv-help-link" href="/help">Delivery, payment and ordering help</a>
+              </section>
 
-              {/* Boutique Atelier Dossier Switcher: Story, Fabric, Wash Care */}
-              <div className="qv-dossier">
-                {/* Real tabs: each controls the panel below; only the open one is in the Tab order, arrows move between them. */}
-                <div className="qv-dossier-tabs" role="tablist" aria-label="Outfit guide" onKeyDown={onTabKey}>
-                  {INFO_TABS.map((t) => (
-                    <button
-                      key={t.id}
-                      id={`${tabIds}-${t.id}`}
-                      type="button"
-                      role="tab"
-                      className={`qv-dtab${infoTab === t.id ? " on" : ""}`}
-                      aria-selected={infoTab === t.id}
-                      aria-controls={`${tabIds}-panel`}
-                      tabIndex={infoTab === t.id ? 0 : -1}
-                      onClick={() => setInfoTab(t.id)}
-                    >
-                      <span aria-hidden="true">{t.mark}</span> {t.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="qv-dossier-body" role="tabpanel" id={`${tabIds}-panel`} aria-labelledby={`${tabIds}-${infoTab}`} tabIndex={0}>
-                  {infoTab === "details" && (
-                    <div className="qv-dossier-pane">
-                      {(slide.details || slide.description) && <p className="qv-dquote">“{slide.details || slide.description}”</p>}
-                      <div className="qv-spec-grid">
-                        {/* Only the dress's own facts (no "small-batch" claim made for every dress). */}
-                        {slide.fabric && <div><small>Fabric</small><b>{slide.fabric}</b></div>}
-                        <div><small>Silhouette</small><b>{slide.tags?.[0] ?? "Boutique fit"}</b></div>
-                        {slide.tags?.[1] && <div><small>Detail</small><b>{slide.tags[1]}</b></div>}
-                      </div>
-                    </div>
-                  )}
-
-                  {infoTab === "fabric" && (
-                    <div className="qv-dossier-pane">
-                      <span className="qv-dhead">{fabricInfo.headline}</span>
-                      <p>{fabricInfo.fabricCopy}</p>
-                      <div className="qv-mood-row">
-                        {fabricInfo.fabricMoods.map((m) => (
-                          <span key={m.label} className="qv-mood-chip">
-                            <i aria-hidden="true">{m.emoji}</i>
-                            {m.label}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {infoTab === "care" && (
-                    <div className="qv-dossier-pane">
-                      <div className="qv-care-grid">
-                        {careItems.map((c) => (
-                          <div key={c.label} className="qv-care-tile">
-                            <span aria-hidden="true">{c.emoji}</span>
-                            <b>{c.label}</b>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+              {/* Only this dress's own facts, two to a row. */}
+              <section className="qv-sec qv-product-details" aria-label="Product details">
+                <h3 className="qv-sec-title">Product Details</h3>
+                {(slide.details || slide.description) && <p className="qv-desc">{slide.details || slide.description}</p>}
+                {facts.length > 0 && (
+                  <dl className="qv-facts">
+                    {facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+                  </dl>
+                )}
+              </section>
 
               {/* Real Community Reviews from Diya Closet DB */}
               {reviews.length > 0 && (
                 <section className="qv-reviews" aria-label="Customer loves">
                   <div className="qv-sec-head">
                     {/* Shop-wide notes from customers, not reviews of this one piece. */}
-                    <h3>From our shoppers</h3>
+                    <h3 className="qv-sec-title">From our shoppers</h3>
                   </div>
                   <div className="qv-rev-row">
                     {reviews.map((r) => (
@@ -509,51 +464,10 @@ export function QuickViewSheet({
               {more.items.length > 0 && (
                 <section className="qv-more" aria-label={more.heading}>
                   <div className="qv-sec-head">
-                    <h3>{more.heading}</h3>
+                    <h3 className="qv-sec-title">{more.heading}</h3>
                   </div>
-                  <div className="qv-more-grid">
-                    {more.items.map((item) => {
-                      const cover = coverOf(item);
-                      const mCard = cardFromSlide(item);
-                      const mLiked = likes.includes(mCard.id);
-                      const mOff = discountPercent(item.price, item.mrp);
-                      const switchToItem = () => onSelectSlide?.(item);
-                      return (
-                        <article className="qv-more-card" key={item.key}>
-                          <div
-                            className={`qv-more-stage${item.fit === "cover" ? " is-full" : ""}`}
-                            onClick={switchToItem}
-                          >
-                            {cover && <img src={cover} alt={item.title} loading="lazy" decoding="async" />}
-                            {mOff > 0 && <span className="col-badge">−{mOff}%</span>}
-                            <button
-                              type="button"
-                              className={`card-heart qv-more-heart${mLiked ? " on" : ""}`}
-                              aria-pressed={mLiked}
-                              aria-label={mLiked ? `Remove ${item.title} from likes` : `Save ${item.title} to likes`}
-                              onClick={(e) => { e.stopPropagation(); toggleLike(mCard); }}
-                            >
-                              <HeartIcon />
-                            </button>
-                            <button
-                              type="button"
-                              className="qv-more-plus"
-                              aria-label={`View ${item.title}`}
-                              onClick={(e) => { e.stopPropagation(); switchToItem(); }}
-                            >
-                              <PlusIcon />
-                            </button>
-                          </div>
-                          <button type="button" className="qv-more-foot" onClick={switchToItem}>
-                            <strong>{item.title}</strong>
-                            <span>
-                              {item.price ? <b>{rupees(item.price)}</b> : <b>Ask price</b>}
-                              {item.mrp && item.price && item.mrp > item.price ? <s>{rupees(item.mrp)}</s> : null}
-                            </span>
-                          </button>
-                        </article>
-                      );
-                    })}
+                  <div className="qv-more-grid grid wide">
+                    {more.items.map((item) => <ColCard key={item.key} item={item} />)}
                   </div>
                 </section>
               )}
@@ -575,13 +489,22 @@ export function QuickViewSheet({
             </div>
           )}
 
+          {shareNote && <div className="qv-share-note" role="status">{shareNote}</div>}
+
+          {/* Share, like, add: small square boxes and one wide button, as big shops set them. */}
           <div className="qv-actions">
-            {/* Ask on WhatsApp, always one tap away beside the buy buttons. */}
-            {dressInquiryUrl && (
-              <a className="qv-heart qv-act-wa" href={dressInquiryUrl} target="_blank" rel="noopener" aria-label={`Ask about ${slide.title} on WhatsApp`}>
-                <MessageIcon />
-              </a>
-            )}
+            <button type="button" className="qv-box-btn" aria-label={`Share ${slide.title}`} onClick={onShare}>
+              <ShareIcon />
+            </button>
+            <button
+              type="button"
+              className={`qv-box-btn qv-box-heart${liked ? " on" : ""}`}
+              aria-pressed={liked}
+              aria-label={liked ? `Remove ${slide.title} from likes` : `Save ${slide.title} to likes`}
+              onClick={() => toggleLike(card)}
+            >
+              <HeartIcon />
+            </button>
             {soldOutDress ? (
               <button type="button" className="qv-primary qv-sold" disabled>Sold out</button>
             ) : keepUrl ? (
@@ -589,19 +512,10 @@ export function QuickViewSheet({
                 Only {few} left · Ask on WhatsApp <span aria-hidden="true">↗</span>
               </a>
             ) : (
-              <>
-              <button
-                type="button"
-                className="qv-outline"
-                onClick={(e) => onAddToBag(e.currentTarget)}
-              >
-                {addedToast ? "Add +1 more" : "Add to bag"}
+              <button type="button" className="qv-primary" onClick={(e) => onAddToBag(e.currentTarget)}>
+                <BagIcon />
+                {addedToast ? "Add 1 more" : "Add to Bag"}
               </button>
-
-              <button type="button" className="qv-primary" onClick={onBuyNow}>
-                {price > 0 ? `Buy now · ${rupees(price)}` : "Buy now"}
-              </button>
-              </>
             )}
           </div>
         </div>

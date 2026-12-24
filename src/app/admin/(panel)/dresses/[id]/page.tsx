@@ -6,7 +6,7 @@ import { CollectionFields } from "@/components/admin/CollectionFields";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { PhotoSlots } from "@/components/admin/PhotoSlots";
 import { SizeEditor } from "@/components/admin/SizeEditor";
-import { getCollections, getProduct, getSubcategories } from "@/lib/queries";
+import { getAllProducts, getCollections, getProduct, getSubcategories } from "@/lib/queries";
 import { requireAdmin } from "@/lib/session";
 import { deleteProduct, saveProduct } from "../../../actions";
 
@@ -23,7 +23,9 @@ export default async function DressFormPage({ params, searchParams }: {
   const id = Number(raw);
   const p = raw !== "new" && Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await getProduct(id) : undefined;
   if (raw !== "new" && !p) notFound();
-  const [collectionRows, varieties] = await Promise.all([getCollections(), getSubcategories()]);
+  const [collectionRows, varieties, everyDress] = await Promise.all([getCollections(), getSubcategories(), getAllProducts()]);
+  // Group words already in use, offered as you type.
+  const colourGroups = [...new Set(everyDress.map((d) => d.colourGroup).filter(Boolean))].sort();
   const groups = collectionRows.map((g) => ({
     id: g.id, name: g.name, subs: varieties.filter((v) => v.collectionId === g.id).map((v) => ({ slug: v.slug, name: v.name })),
   }));
@@ -86,6 +88,15 @@ export default async function DressFormPage({ params, searchParams }: {
           {tick("inCatalogue", "Shown first in the home page's shop grid", p?.inCatalogue ?? false)}
         </fieldset>
         <label>Colour dot beside the name<input name="accent" type="color" defaultValue={p?.accent || "#5b3a6e"} /></label>
+
+        <fieldset><legend>Same dress in other colours</legend>
+          <div className="pair">
+            <label>This colour<input name="colourName" maxLength={30} defaultValue={p?.colourName} placeholder="Black" /></label>
+            <label>Colour group<input name="colourGroup" maxLength={40} list="colour-groups" defaultValue={p?.colourGroup} placeholder="anarkali-01" /></label>
+          </div>
+          <datalist id="colour-groups">{colourGroups.map((g) => <option key={g} value={g} />)}</datalist>
+          <small>Give every colour of one dress the same group word. The dress page then shows them side by side, each with its photo and colour name. Leave both empty for a dress with one colour.</small>
+        </fieldset>
 
         <fieldset><legend>Status</legend>
           {tick("inStock", "In stock", p?.inStock ?? true, "Ignored when pieces are counted: the count decides.")}

@@ -87,6 +87,8 @@ export function toSlide(p: ProductRow, today = todayInIndia()): ArrivalSlide {
     fit: p.fullPhotos ? "cover" : "contain",
     bg: p.fullPhotos ? "#f7f4f1" : "#ffffff",
     ...(p.accent ? { accent: p.accent } : {}),
+    ...(p.colourName ? { colourName: p.colourName } : {}),
+    ...(p.colourGroup ? { colourGroup: p.colourGroup } : {}),
     price,
     mrp,
     ...(offerEnds ? { offerEnds } : {}),

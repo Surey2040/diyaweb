@@ -162,6 +162,9 @@ const productForm = z.object({
   tags: commaList(4, 24),
   collectionId: z.literal("").or(id),
   accent: z.string().trim().default("").refine((v) => v === "" || /^#[0-9a-f]{6}$/i.test(v), "Pick the colour again."),
+  colourName: text(30).default(""),
+  // One word per dress shape, matched without regard to case or spaces.
+  colourGroup: text(40).default("").transform((v) => v.toLowerCase().replace(/\s+/g, "-")),
   photo_front: photoSlot,
   photo_back: photoSlot,
   photo_side: photoSlot,

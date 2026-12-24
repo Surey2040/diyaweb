@@ -82,6 +82,10 @@ export const products = pgTable(
     fullPhotos: boolean("full_photos").notNull().default(false),
     /** The colour dot beside the name, like #27496d. Empty for none. */
     accent: text().notNull().default(""),
+    /** This dress's colour in words, like "Black". Empty for none. */
+    colourName: text("colour_name").notNull().default(""),
+    /** The same word on every colour of one dress, like "anarkali-01": the dress page shows them side by side. Empty for none. */
+    colourGroup: text("colour_group").notNull().default(""),
     isNew: boolean("is_new").notNull().default(false),
     /** Order in the New arrivals carousel, smallest first. */
     newPosition: integer("new_position").notNull().default(0),

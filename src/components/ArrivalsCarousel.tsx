@@ -35,6 +35,9 @@ export type ArrivalSlide = {
   bg?: string;
   /** Optional jewel-tone color swatch shown beside the title on mobile cards. */
   accent?: string;
+  /** This dress's colour in words ("Black"), and the word shared by every colour of the same dress. */
+  colourName?: string;
+  colourGroup?: string;
   /** Short 1–2 word craft tags rendered as borderless tinted chips. */
   tags?: string[];
   /** Optional quick-view pricing, fabric, and details. `price` is today's price, `mrp` the crossed-out one. */

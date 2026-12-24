@@ -27,7 +27,8 @@ describe("database rules (migration 0011)", () => {
     await migrate(db, { migrationsFolder: before });
 
     const [img] = await db.insert(images).values({ full: Buffer.from("x"), thumb: Buffer.from("x") }).returning({ id: images.id });
-    const [dress] = await db.insert(products).values({ name: "Old dress" }).returning({ id: products.id });
+    // Plain SQL: the schema in code has columns (like colour_name) that this older database does not have yet.
+    const [dress] = (await db.execute<{ id: number }>(sql`insert into products (name) values ('Old dress') returning id`)).rows;
     await db.insert(productPhotos).values([0, 0, 1].map((position) => ({ productId: dress!.id, imageId: img!.id, position })));
     await db.insert(gallery).values([3, 3, 7].map((position) => ({ place: "instagram" as const, imageId: img!.id, position })));
     await db.insert(collections).values({ slug: "x", name: "X", discountPercent: 150 });

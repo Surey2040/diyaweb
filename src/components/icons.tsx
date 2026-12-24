@@ -14,6 +14,7 @@ export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const CrossIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
 export const ChevronLeftIcon = icon(<path d="M14.5 6l-6 6l6 6" />);
 export const ArrowLeftIcon = icon(<path d="M19 12H5M11 6l-6 6l6 6" />);
+export const ShareIcon = icon(<path d="M12 15V4M8 8l4-4l4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" />);
 export const FilterIcon = icon(<path d="M4 7h16M7 12h10M10 17h4" />);
 export const ChevronRightIcon = icon(<path d="M9.5 6l6 6l-6 6" />);
 export const ChevronDownIcon = icon(<path d="M6 9.5l6 6l6-6" />);
