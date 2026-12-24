@@ -17,11 +17,11 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 /** The hero's pictures, in order (public/hero/slides: 2400px for laptops, 1200px for phones). */
 const HERO: BannerSlide[] = [
   {
-    wide: "/hero/slides/new-arrivals-2400.webp", small: "/hero/slides/new-arrivals-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/new-arrivals-phone.webp",
+    wide: "/hero/slides/new-arrivals-2400.webp", small: "/hero/slides/new-arrivals-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/new-arrivals-phone.webp", cta: "50% 64.3%", phoneCta: "50% 28.5%",
     alt: "New arrivals: Anarkali. Shop now",
   },
   {
-    wide: "/hero/slides/anarkali-olive-2400.webp", small: "/hero/slides/anarkali-olive-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/anarkali-olive-phone.webp",
+    wide: "/hero/slides/anarkali-olive-2400.webp", small: "/hero/slides/anarkali-olive-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/anarkali-olive-phone.webp", cta: "35% 62.5%", phoneCta: "50% 24.8%",
     alt: "Anarkali: a black anarkali with gold embroidery and an olive dupatta. Shop now",
   },
 ];

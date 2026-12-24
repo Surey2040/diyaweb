@@ -15,8 +15,11 @@ export type BannerSlide = {
   focus?: string;
   /** A 4:5 picture made for phones. Once any slide has one, phones show only the slides that do. */
   phone?: string;
-  /** Where a tap on the picture goes (for a picture with a button drawn on it). */
+  /** Where a tap on the picture goes; with it, a Shop now button shows on the picture. */
   href?: string;
+  /** The button's centre on the laptop picture and on the phone one, as "left top" in %, e.g. "50% 64%". */
+  cta?: string;
+  phoneCta?: string;
 };
 
 /** How long each picture stays, in ms. */
@@ -89,6 +92,9 @@ export function HeroBanner({ slides }: { slides: BannerSlide[] }) {
           i === active && "on",
         ].filter(Boolean).join(" ");
         const style = s.focus ? ({ "--focus": s.focus } as CSSProperties) : undefined;
+        const [x = "50%", y = "64%"] = (s.cta ?? "").split(" ").filter(Boolean);
+        const [px = x, py = y] = (s.phoneCta ?? "").split(" ").filter(Boolean);
+        const cta = { "--x": x, "--y": y, "--px": px, "--py": py } as CSSProperties;
         const urgent = i === 0 || i === firstPhone;
         const picture = (
           <picture>
@@ -106,10 +112,11 @@ export function HeroBanner({ slides }: { slides: BannerSlide[] }) {
             />
           </picture>
         );
-        // A picture with a button drawn on it is itself the link, so a tap anywhere on it works.
+        // A picture with a link is itself the link, so a tap anywhere on it works; the button shows where it goes.
         return s.href ? (
           <a key={s.wide} className={className} style={style} href={s.href} aria-hidden={i !== active || undefined} tabIndex={i === active ? undefined : -1}>
             {picture}
+            <span className="hb-cta" style={cta}>Shop now</span>
           </a>
         ) : (
           <div key={s.wide} className={className} style={style} aria-hidden={i !== active || undefined}>{picture}</div>

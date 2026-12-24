@@ -206,18 +206,12 @@ export function ShopFrame({
             <nav className="menu-links" aria-label="Shop">
               {links.map((l, i) => (
                 <Link key={l.href} href={l.href} onClick={close} style={{ "--i": i } as CSSProperties}>
-                  <span className="menu-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                   <span className="menu-label">{l.label}</span>
                   <span className="menu-go"><MenuArrow /></span>
                 </Link>
               ))}
             </nav>
-            {chatUrl && (
-              <a className="menu-chat" href={chatUrl} target="_blank" rel="noopener" style={{ "--i": links.length } as CSSProperties}>
-                <MessageIcon /> Chat with us on WhatsApp
-              </a>
-            )}
-            <p className="menu-note" style={{ "--i": links.length + 1 } as CSSProperties}>
+            <p className="menu-note" style={{ "--i": links.length } as CSSProperties}>
               Order in a few taps · You pay only after we confirm
             </p>
           </Panel>

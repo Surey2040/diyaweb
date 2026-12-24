@@ -144,6 +144,33 @@ h1, h2 { font-weight: 400; }
    (a cropped picture stays still: its words sit close to the edge and must not be pushed past it). */
 .hb-slide.on:not(.focused) img { animation: hb-drift var(--every, 5000ms) ease-out both; }
 @keyframes hb-drift { from { transform: scale(1.035); } to { transform: scale(1); } }
+/* Shop now: a real button where the picture's words leave room for it, sized with the band. */
+.hb-cta {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 14.5vw;
+  height: 3.3vw;
+  min-height: 40px;
+  border: 1.5px solid rgb(255 255 255 / .92);
+  border-radius: 999px;
+  background: rgb(58 33 73 / .22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: clamp(12px, 1.05vw, 20px);
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background .25s ease, color .25s ease;
+}
+.hb-slide:hover .hb-cta, .hb-slide:focus-visible .hb-cta { background: #fff; color: #3a2149; }
 
 .hb-arrow {
   position: absolute;
@@ -247,6 +274,7 @@ html:has(.hero-banner) .nav.is-solid { background: rgb(75 49 92 / .98); border-b
   .hero-banner.phone-art { max-height: calc(100svh - var(--nav)); }
   html:has(.hero-banner.phone-art) .m-dock { background: rgb(56 35 70 / .97); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .hb-arrow { display: none; }
+  .hb-cta { left: var(--px); top: var(--py); width: auto; height: 40px; padding: 0 24px; font-size: 12px; }
   .hb-dots { bottom: 6px; gap: 2px; padding: 0 4px; }
   .hb-dot { height: 18px; width: 18px; }
   .hb-dot.on { width: 32px; }
@@ -1248,7 +1276,8 @@ main:has(> .arrivals) { overflow-x: clip; }
 .bag-done-label { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mauve); }
 .bag-done-code { font-family: var(--display); font-size: 30px; font-weight: 700; color: var(--plum); letter-spacing: -.02em; }
 .bag-done-text { max-width: 28ch; font-size: 13px; color: var(--mauve); line-height: 1.48; margin-bottom: 10px; }
-/* The menu: a plum panel, the links as a numbered list with hairlines. */
+/* The menu: a plum panel with square edges, the links as a plain serif list. */
+.panel.left.dark, .panel.left.dark .panel-surface { border-radius: 0; }
 .panel.dark .panel-surface {
   background:
     radial-gradient(120% 60% at 0% 0%, rgb(126 86 150 / .35), transparent 60%),
@@ -1261,61 +1290,24 @@ main:has(> .arrivals) { overflow-x: clip; }
 .panel.dark .panel-head .icon-btn { background: transparent; border: 1px solid rgb(244 238 247 / .22); color: #f4eef7; }
 .panel.dark .panel-head .icon-btn:hover { background: rgb(244 238 247 / .1); }
 
-.menu-links { display: grid; margin: 10px 0 24px; border-top: 1px solid rgb(244 238 247 / .12); }
+.menu-links { display: grid; gap: 2px; margin: 14px 0 28px; }
 .menu-links a {
-  position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 16px;
-  padding: 15px 4px 14px;
-  border-bottom: 1px solid rgb(244 238 247 / .12);
+  padding: 13px 4px;
   text-decoration: none;
   color: #f4eef7;
 }
-/* A fine line draws itself under the row the pointer is on. */
-.menu-links a::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1px;
-  background: linear-gradient(90deg, #e5cdee, rgb(229 205 238 / 0));
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform .45s cubic-bezier(.22, 1, .36, 1);
-}
-.menu-links a:hover::after, .menu-links a:focus-visible::after { transform: scaleX(1); }
-.menu-num { flex: none; width: 22px; font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .08em; color: rgb(229 205 238 / .55); font-variant-numeric: tabular-nums; }
-.menu-label { flex: 1; min-width: 0; font-family: var(--heading); font-size: 23px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; transition: transform .35s cubic-bezier(.22, 1, .36, 1), color .2s; }
-.menu-go { align-self: center; display: grid; place-items: center; color: #e5cdee; opacity: .35; transition: transform .35s cubic-bezier(.22, 1, .36, 1), opacity .2s; }
+.menu-label { flex: 1; min-width: 0; font-family: var(--heading); font-size: 24px; font-weight: 500; letter-spacing: -.005em; line-height: 1.2; transition: transform .35s cubic-bezier(.22, 1, .36, 1), color .2s; }
+.menu-go { display: grid; place-items: center; color: #e5cdee; opacity: .35; transition: transform .35s cubic-bezier(.22, 1, .36, 1), opacity .2s; }
 .menu-links a:hover .menu-label, .menu-links a:focus-visible .menu-label { transform: translateX(6px); color: #fff; }
 .menu-links a:hover .menu-go, .menu-links a:focus-visible .menu-go { transform: translateX(4px); opacity: 1; }
-.menu-links a:hover .menu-num, .menu-links a:focus-visible .menu-num { color: #e5cdee; }
 .menu-links a:active .menu-label { transform: translateX(3px) scale(.99); }
-
-.menu-chat {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 52px;
-  border-radius: 999px;
-  background: #f6eff8;
-  color: #3a2149;
-  font-weight: 600;
-  font-size: 15px;
-  text-decoration: none;
-  box-shadow: 0 14px 30px -18px rgb(0 0 0 / .7);
-  transition: transform .2s ease, background .2s;
-}
-.menu-chat:hover { background: #fff; transform: translateY(-1px); }
-.menu-chat:active { transform: scale(.98); }
-.menu-chat svg { width: 19px; height: 19px; }
-.menu-note { margin: 16px 0 0; text-align: center; font-size: 11.5px; letter-spacing: .04em; color: rgb(244 238 247 / .55); }
+.menu-note { margin: 0; padding: 0 4px; font-size: 11.5px; letter-spacing: .04em; color: rgb(244 238 247 / .55); }
 /* Opening the menu: every part rises in a beat after the one above it (--i is its place). */
 @media (prefers-reduced-motion: no-preference) {
-  .panel[open] .menu-links a, .panel[open] .menu-chat, .panel[open] .menu-note { animation: menu-in .6s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(90ms + var(--i, 0) * 50ms); }
+  .panel[open] .menu-links a, .panel[open] .menu-note { animation: menu-in .6s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(90ms + var(--i, 0) * 50ms); }
 }
 @keyframes menu-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .line { display: grid; grid-template-columns: 72px 1fr; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--lilac); }
