@@ -17,12 +17,12 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 /** The hero's pictures, in order (public/hero/slides: 2400px for laptops, 1200px for phones). */
 const HERO: BannerSlide[] = [
   {
-    wide: "/hero/slides/new-arrivals-wide.webp", small: "/hero/slides/new-arrivals-1200.webp", width: 1459, height: 608, href: "/#arrivals",
+    wide: "/hero/slides/new-arrivals-wide.webp", small: "/hero/slides/new-arrivals-1200.webp", width: 1459, height: 608, href: "/#arrivals", phone: "/hero/slides/anarkali-purple-phone.webp",
     alt: "New arrivals: Anarkali. Shop now",
   },
   {
-    wide: "/hero/slides/anarkali-2400.webp", small: "/hero/slides/anarkali-1200.webp", width: 2400, height: 1000, phone: "/hero/slides/anarkali-phone.webp",
-    alt: "New arrivals: Anarkali, the festive collection. A purple anarkali with gold embroidery and a sheer dupatta",
+    wide: "/hero/slides/anarkali-2400.webp", small: "/hero/slides/anarkali-1200.webp", width: 2400, height: 1000, href: "/#arrivals", phone: "/hero/slides/anarkali-green-phone.webp",
+    alt: "Anarkali, the festive collection: gold embroidery and a sheer dupatta. Shop now",
   },
   { wide: "/hero/slides/purple-2400.webp", small: "/hero/slides/purple-1200.webp", width: 2400, height: 960, alt: "Diya Closet: a purple kurti with gold embroidery and a sheer dupatta" },
   { wide: "/hero/slides/black-2400.webp", small: "/hero/slides/black-1200.webp", width: 2400, height: 960, alt: "Diya Closet: a black kurti with gold embroidery and a sheer dupatta" },

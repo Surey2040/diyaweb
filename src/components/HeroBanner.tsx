@@ -13,7 +13,7 @@ export type BannerSlide = {
   height: number;
   /** Which part stays in view when the picture is not 5:2 (CSS object-position), e.g. "50% 34%". */
   focus?: string;
-  /** A 9:16 picture made for phones. Once any slide has one, phones show only the slides that do. */
+  /** A 4:5 picture made for phones. Once any slide has one, phones show only the slides that do. */
   phone?: string;
   /** Where a tap on the picture goes (for a picture with a button drawn on it). */
   href?: string;
