@@ -252,6 +252,8 @@ html:has(.hero-banner) .nav {
 }
 html:has(.hero-banner) .nav:not(.is-solid) { text-shadow: 0 1px 6px rgb(30 12 40 / .45); }
 html:has(.hero-banner) .nav:not(.is-solid) :is(.icon-btn, .nav-logo img) { filter: drop-shadow(0 1px 4px rgb(30 12 40 / .45)); }
+/* Over the picture the logo turns white like the words beside it (its lilac is lost on a coloured picture). */
+html:has(.hero-banner) .nav:not(.is-solid) .nav-logo :is(img, .logo-spark) { filter: brightness(0) invert(1) drop-shadow(0 1px 4px rgb(30 12 40 / .45)); }
 html:has(.hero-banner) .nav.is-solid { background: rgb(75 49 92 / .98); border-bottom-color: rgb(126 96 139 / .38); box-shadow: 0 6px 20px -12px rgb(26 12 36 / .55); }
 @media (prefers-reduced-motion: reduce) {
   .hb-slide { transition: none; }
