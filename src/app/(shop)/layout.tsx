@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { NavMemory } from "@/components/PageBar";
 import { ShopFrame, type NavLink } from "@/components/ShopFrame";
 import { whatsappUrl } from "@/lib/format";
 import { todayInIndia } from "@/lib/pricing";
@@ -33,6 +34,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
 
   return (
     <ShopFrame links={links} chatUrl={chatUrl} whatsapp={shop.whatsapp} reviews={reviewList} catalog={catalog} delivery={delivery}>
+      <NavMemory />
       {children}
       <footer className="footer" id="contact">
         <span className="footer-watermark" aria-hidden="true">Diya <em>Closet</em></span>

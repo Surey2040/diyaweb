@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageBar } from "@/components/PageBar";
 import { photoUrl, rupees } from "@/lib/format";
 import { priceToday, todayInIndia } from "@/lib/pricing";
 import { getCollections, getShopProducts } from "@/lib/queries";
@@ -30,15 +31,13 @@ export default async function CollectionsPage() {
       from: prices.length ? Math.min(...prices) : 0,
     };
   });
-  // Collections with dresses first; a new, still empty one keeps its card at the end.
-  const shown = [...cards.filter((c) => c.count), ...cards.filter((c) => !c.count)];
+  // A new, still empty collection stays out of the shop until it has a dress (admin still lists it).
+  const shown = cards.filter((c) => c.count);
 
   return (
-    <main className="collections-index wrap">
-      <div className="col-head">
-        <Link className="col-back" href="/">← Home</Link>
-        <h1 className="title">Collections</h1>
-      </div>
+    <main className="collection-page collections-index wrap">
+      <h1 className="sr-only">Collections</h1>
+      <PageBar title="Collections" count={shown.length} back="/" unit="collection" />
       {shown.length ? (
         <ul className="ci-grid">
           {shown.map((c) => (
@@ -47,7 +46,7 @@ export default async function CollectionsPage() {
                 <span className="ci-photo">{c.photo && <img src={c.photo} alt="" loading="lazy" decoding="async" />}</span>
                 <span className="ci-name">{c.name}</span>
                 <span className="ci-meta">
-                  {c.count ? `${c.count} ${c.count === 1 ? "dress" : "dresses"}${c.from ? ` · from ${rupees(c.from)}` : ""}` : "No dresses yet"}
+                  {c.count} {c.count === 1 ? "dress" : "dresses"}{c.from ? ` · from ${rupees(c.from)}` : ""}
                 </span>
               </Link>
             </li>

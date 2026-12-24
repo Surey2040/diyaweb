@@ -9,7 +9,7 @@ import { getInstagramFeed } from "@/lib/instagram";
 import { photoUrl } from "@/lib/format";
 import { orderSteps } from "@/lib/help-content";
 import { deliveryRuleText } from "@/lib/pricing";
-import { getArrivals, getCollections, getGallery, getHomeGrid, getReviews, getSettings } from "@/lib/queries";
+import { getArrivals, getCollections, getGallery, getHomeGrid, getReviews, getSettings, getShopProducts } from "@/lib/queries";
 
 // Title, text and link preview come from the root layout.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -49,6 +49,9 @@ export default async function HomePage() {
     getCollections(), getReviews(), getArrivals(), getHomeGrid(),
   ]);
   const igFeed = await getInstagramFeed(instagram, shop.instagram);
+  // Only collections with a dress to show: a new, empty one would open onto nothing.
+  const listed = await getShopProducts();
+  const withDresses = groups.filter((g) => listed.some((p) => p.collectionId === g.id));
 
   // After the hero: what can be bought first (the categories, four new arrivals, the shop grid), then how ordering
   // works, real reviews and Instagram; the footer holds the contact.
@@ -64,7 +67,7 @@ export default async function HomePage() {
             <h2 className="title">Select your <em>style.</em></h2>
           </header>
           <HomeCollections
-            collections={arrange(groups).map((g, i) => ({
+            collections={arrange(withDresses).map((g, i) => ({
               slug: g.slug,
               name: g.name,
               photo: photoUrl(g.imageId, "thumb") ?? COVERS[g.slug] ?? COVERS_SPARE[i % COVERS_SPARE.length] ?? null,

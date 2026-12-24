@@ -3202,3 +3202,12 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
 .bag-stepper button { border-radius: 4px; box-shadow: none; }
 .bag-bill-total strong { color: var(--ink); }
 .bag-cta { min-height: 46px; border-radius: 6px; background: var(--plum); }
+/* Collections page: the same quiet cards as the dress grids (small corners, a bold name, grey count). */
+.collections-index .ci-grid { gap: 22px 12px; }
+@media (min-width: 760px) { .collections-index .ci-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 18px; } }
+@media (min-width: 1100px) { .collections-index .ci-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .collections-index .ci-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.collections-index .ci-photo { aspect-ratio: 3 / 4; border-radius: 10px; background: var(--photo-bg); }
+.collections-index .ci-name { margin-top: 8px; font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.collections-index .ci-meta { font-size: 13px; color: rgb(54 32 68 / .58); }
+@media (max-width: 759px) { .collections-index .ci-grid { padding-top: 12px; } }
