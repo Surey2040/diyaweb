@@ -359,6 +359,24 @@ main:has(> .arrivals) { overflow-x: clip; }
 /* Section heading: a small spaced-out label over one line of copy. */
 .sec-head { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 8px; text-align: center; }
 .sec-head .title { margin: 0; font-weight: 450; letter-spacing: -.02em; text-wrap: balance; }
+/* A quiet line under a section's title. */
+.sec-sub { margin-top: -2px; font-size: 12px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--mauve); }
+/* Under a short list: the way to the rest. */
+.view-all {
+  display: table;
+  margin: 26px auto 0;
+  padding: 12px 34px;
+  border: 1px solid var(--plum);
+  border-radius: 999px;
+  color: var(--plum);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background .2s ease, color .2s ease;
+}
+.view-all:hover, .view-all:focus-visible { background: var(--plum); color: #fff; }
 .eyebrow { display: inline-flex; align-items: center; gap: 10px; margin: 0; color: var(--mauve); font-size: 12px; font-weight: 650; letter-spacing: .2em; text-transform: uppercase; }
 
 /* Phones: crisp minimal 2-column grid matching the clean lookbook card style. */
@@ -544,6 +562,8 @@ main:has(> .arrivals) { overflow-x: clip; }
   .arrival-mobile-track {
     display: grid; grid-auto-flow: column; grid-template-columns: none;
     grid-auto-columns: clamp(190px, calc((100% - 4 * 18px) / 5), 250px); gap: 18px;
+    /* Fewer cards than fit (the home page shows four): they sit in the middle. */
+    justify-content: safe center;
     overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
     padding: 4px 2px 10px;
   }

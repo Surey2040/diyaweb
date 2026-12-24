@@ -50,27 +50,18 @@ export default async function HomePage() {
   ]);
   const igFeed = await getInstagramFeed(instagram, shop.instagram);
 
-  // After the hero: what can be bought first (new arrivals, collections, the shop grid), then how ordering
+  // After the hero: what can be bought first (the categories, four new arrivals, the shop grid), then how ordering
   // works, real reviews and Instagram; the footer holds the contact.
   return (
     <>
       <HeroBanner slides={HERO} />
 
       <main>
-        {arrivals.length > 0 && (
-          <section className="arrivals wrap" id="arrivals">
-            <header className="sec-head">
-              <p className="eyebrow">New arrivals</p>
-              <h2 className="title">Draped in colour. Made for <em>you.</em></h2>
-            </header>
-            <ArrivalsCarousel slides={arrivals} whatsapp={shop.whatsapp} />
-          </section>
-        )}
 
         <section className="collections home-cols wrap" id="collections">
           <header className="sec-head">
-            <p className="eyebrow">Shop by collection</p>
-            <h2 className="title">Find your style, one <em>drape</em> at a time.</h2>
+            <h2 className="title">Shop by <em>categories</em></h2>
+            <p className="sec-sub">Select your style</p>
           </header>
           <HomeCollections
             collections={arrange(groups).map((g, i) => ({
@@ -81,6 +72,17 @@ export default async function HomePage() {
           />
         </section>
 
+        {/* The four newest on the page; the rest are a tap away in the shop, newest first. */}
+        {arrivals.length > 0 && (
+          <section className="arrivals wrap" id="arrivals">
+            <header className="sec-head">
+              <p className="eyebrow">New arrivals</p>
+              <h2 className="title">Draped in colour. Made for <em>you.</em></h2>
+            </header>
+            <ArrivalsCarousel slides={arrivals.slice(0, 4)} whatsapp={shop.whatsapp} />
+            <Link className="view-all" href="/shop?sort=newest">View all</Link>
+          </section>
+        )}
         {grid.ids.length > 0 && (
           <section className="home-shop wrap" id="shop-all">
             <header className="sec-head">
