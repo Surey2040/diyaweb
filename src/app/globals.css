@@ -3664,12 +3664,12 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
 }
 @media (min-width: 1400px) { .collection-page .shop-main .grid.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 1700px) { .collection-page .shop-main .grid.wide { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-/* Filter sidebar, fixed: it stays in place on the left, as tall as its filters, while only the dresses scroll
+/* Filter sidebar, fixed: it stays in place as a full-height column on the left while only the dresses scroll
    (a long list scrolls inside it); the collection circles sit over the dresses, on the right. */
 @media (min-width: 1100px) {
   .shop-layout { margin-top: 4px; }
   .filter-side {
-    top: calc(var(--nav, 72px) + 12px); height: auto; max-height: calc(100vh - var(--nav, 72px) - 24px);
+    top: calc(var(--nav, 72px) + 12px); height: calc(100vh - var(--nav, 72px) - 24px); max-height: none;
     gap: 14px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(75 49 92 / .25) transparent;
   }
   .filter-side-list button { min-height: 30px; font-size: 13.5px; }
