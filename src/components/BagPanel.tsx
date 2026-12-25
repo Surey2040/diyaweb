@@ -9,7 +9,7 @@ import { discountPercent, fewLeftFor } from "@/lib/quick-view";
 import { BAG_FULL, MAX_PIECES } from "@/lib/order-rules";
 import { changeLine, freeSizeCard, removeOrdered, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
 import { ArrowLeftIcon, ChevronDownIcon, CrossIcon, HeartIcon, SparkleIcon, TrashIcon, TruckIcon } from "./icons";
-import { BagPick } from "./BagPick";
+import { QtyStepper, SizeTags } from "./BagPick";
 import { forgetDetails, saveDetails, useSavedDetails } from "./device-store";
 import { hasDetails } from "@/lib/device-memory";
 import { rememberMyOrder } from "./my-orders";
@@ -365,9 +365,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
                     {sub && <span className="bagp-name">{sub}</span>}
                     <div className="bagp-picks">
                       {card.sizes.length > 0 ? (
-                        <BagPick
-                          title="Select Size"
-                          label={`Size: ${line.size || "Pick"}`}
+                        <SizeTags
                           value={line.size}
                           wanted={needsPick}
                           // Every size of the dress, the sold-out ones crossed out (the card holds only those on sale).
@@ -381,14 +379,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
                       ) : freeSizeCard(card) ? (
                         <span className="bagp-pick is-fixed"><span>Size: Free size</span></span>
                       ) : null}
-                      <BagPick
-                        title="Select Quantity"
-                        label={`Qty: ${line.qty}`}
-                        value={String(line.qty)}
-                        round
-                        options={Array.from({ length: maxQty }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
-                        onChange={(qty) => changeLine(line, { qty: Number(qty) })}
-                      />
+                      <QtyStepper value={line.qty} max={maxQty} onChange={(qty) => changeLine(line, { qty })} />
                     </div>
                     {card.inStock ? (
                       <p className="bagp-price">

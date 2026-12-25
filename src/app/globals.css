@@ -3776,44 +3776,66 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
 .back-tag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #1f7a4d; color: #fff; font-size: 12px; font-weight: 600; vertical-align: middle; }
 .alert-row.is-back { border-color: #1f7a4d; }
 .alert-row .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-/* ========== BAG: Size and Qty pickers (the shop's own, not the browser's list) ========== */
+/* ========== BAG: Size as hang tags in place, Qty as − 2 + (no popup) ========== */
 button.bagp-pick { font-family: inherit; color: var(--ink); line-height: 1; }
 button.bagp-pick:focus-visible { border-color: var(--plum); outline: 2px solid rgb(75 49 92 / .2); }
 button.bagp-pick:hover { border-color: rgb(75 49 92 / .5); }
-.bpick {
-  position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ink);
-  overflow: visible;
+.bsize-pill .icon { transition: transform .2s ease; }
+.bsize-pill.is-open { border-color: var(--plum); background: var(--lilac-soft); }
+.bsize-pill.is-open .icon { transform: rotate(180deg); }
+.bsize-pill.is-wanted.is-open { border-color: #c2410c; background: #fff4ed; }
+
+/* The row of tags opens on its own line under the pills. */
+.btag-row {
+  order: 9; flex: 1 0 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 2px; padding: 10px 12px 12px;
+  border-radius: 12px; background: var(--canvas); box-shadow: inset 0 0 0 1px rgb(75 49 92 / .1);
+  animation: btag-row-in .22s ease-out;
 }
-.bpick::backdrop { background: rgb(26 16 33 / .45); }
-.bpick-card {
-  position: relative; padding: 10px 20px calc(18px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: #ffffff;
-  box-shadow: 0 -12px 40px -16px rgb(38 22 47 / .35);
+.btag-row.is-wanted { background: #fff4ed; box-shadow: inset 0 0 0 1px rgb(194 65 12 / .3); }
+.btag-hint { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--mauve); }
+.btag-row.is-wanted .btag-hint { color: #c2410c; }
+.btag-list { display: flex; flex-wrap: wrap; gap: 10px 8px; padding: 2px 0 0 2px; }
+
+/* One tag: pointed on the left with a little hole, as tied to a dress; the tags hang a little crooked. */
+.btag {
+  position: relative; height: 34px; min-width: 50px; padding: 0 12px 0 22px; border: 0; border-radius: 0 8px 8px 0;
+  clip-path: polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%);
+  background: var(--mauve-soft); font-family: inherit; font-size: 14px; font-weight: 800; letter-spacing: .02em; color: var(--ink);
+  transform: rotate(-2deg); transition: transform .18s ease, background .15s ease, color .15s ease;
 }
-.bpick-grip { display: block; width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 4px; background: rgb(54 32 68 / .16); }
-.bpick-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid rgb(54 32 68 / .08); }
-.bpick-head h3 { margin: 0; font-family: var(--sans); font-size: 16px; font-weight: 800; letter-spacing: 0; color: #1a1a1a; }
-.bpick-x { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--lilac-soft); color: var(--ink); }
-.bpick-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.bpick-opts { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
-.bpick-opt {
-  min-width: 54px; height: 46px; padding: 0 14px; border: 1px solid rgb(54 32 68 / .22); border-radius: 10px; background: #ffffff;
-  font-family: inherit; font-size: 15px; font-weight: 700; color: var(--ink); transition: border-color .15s ease, background .15s ease, color .15s ease;
+.btag:nth-child(even) { transform: rotate(1.8deg); }
+.btag::before {
+  content: ""; position: absolute; left: 9px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
+  background: var(--canvas); box-shadow: inset 0 1px 1px rgb(38 22 47 / .25);
 }
-.bpick-opts.is-round .bpick-opt { min-width: 0; width: 46px; padding: 0; border-radius: 50%; }
-.bpick-opt:hover:not(:disabled) { border-color: var(--plum); }
-.bpick-opt.on { border-color: var(--plum); background: var(--plum); color: #ffffff; }
-.bpick-opt:disabled { border-style: dashed; color: rgb(54 32 68 / .32); text-decoration: line-through; cursor: not-allowed; }
-.bpick-opt:focus-visible { outline: 2px solid rgb(75 49 92 / .35); outline-offset: 2px; }
-.bpick-done {
-  display: block; width: 100%; height: 48px; border: 0; border-radius: 12px; background: var(--plum); color: #ffffff;
-  font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: .02em;
+.btag-row.is-wanted .btag::before { background: #fff4ed; }
+.btag:hover:not(:disabled) { background: var(--lilac); transform: rotate(0) translateY(-2px); }
+.btag.on { background: var(--plum); color: #ffffff; transform: rotate(0) translateY(-2px); }
+.btag.on::before { background: #e3c27a; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .55); }
+.btag:disabled { background: rgb(54 32 68 / .06); color: rgb(54 32 68 / .34); text-decoration: line-through; cursor: not-allowed; }
+.btag:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--plum), inset 0 0 0 4px #ffffff; }
+.btag.on:focus-visible { box-shadow: inset 0 0 0 2px #e3c27a; }
+
+/* Qty: one less, the number, one more. */
+.bqty {
+  display: inline-flex; align-items: center; gap: 1px; height: 32px; padding: 0 3px 0 7px;
+  border: 1px solid rgb(54 32 68 / .22); border-radius: 999px; background: #ffffff;
 }
-.bpick-done:disabled { opacity: .45; }
-/* Laptops: a small card in the middle of the screen. */
-@media (min-width: 760px) {
-  .bpick { inset: 0; width: min(420px, calc(100vw - 40px)); height: fit-content; margin: auto; }
-  .bpick-card { padding: 20px 24px 22px; border-radius: 16px; box-shadow: 0 24px 60px -20px rgb(38 22 47 / .45); }
-  .bpick-grip { display: none; }
+.bqty-label { margin-right: 2px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mauve); }
+.bqty-btn {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--lilac-soft); color: var(--ink); transition: background .15s ease;
+}
+.bqty-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.bqty-btn:hover:not(:disabled) { background: var(--mauve-soft); }
+.bqty-btn:disabled { opacity: .35; cursor: not-allowed; }
+.bqty-btn:focus-visible { outline: 2px solid rgb(75 49 92 / .35); outline-offset: 1px; }
+.bqty-num { min-width: 20px; text-align: center; font-size: 14.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+@keyframes btag-row-in { from { transform: translateY(-4px); opacity: .5; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .btag-row { animation: none; }
+  .btag, .bsize-pill .icon { transition: none; }
 }
 
 /* ========== LAPTOP SEARCH: a bar from the top with word suggestions ========== */
