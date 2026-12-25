@@ -9,7 +9,7 @@ import { getInstagramFeed } from "@/lib/instagram";
 import { photoUrl } from "@/lib/format";
 import { orderSteps } from "@/lib/help-content";
 import { deliveryRuleText } from "@/lib/pricing";
-import { getArrivals, getCollections, getGallery, getHomeGrid, getReviews, getSettings, getShopProducts } from "@/lib/queries";
+import { getArrivals, getCollections, getHomeGrid, getReviews, getSettings, getShopProducts } from "@/lib/queries";
 
 // Title, text and link preview come from the root layout.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -44,11 +44,11 @@ const arrange = <T extends { slug: string }>(list: T[]) => {
 const COVERS_SPARE = ["/arrivals/02-peacock-blue.webp", "/arrivals/08-rust-lotus.webp", "/arrivals/06-indigo-coin.webp", "/arrivals/03-emerald-a-line.webp"];
 
 export default async function HomePage() {
-  const [shop, instagram, groups, reviews, arrivals, grid] = await Promise.all([
-    getSettings(), getGallery("instagram"),
+  const [shop, groups, reviews, arrivals, grid] = await Promise.all([
+    getSettings(),
     getCollections(), getReviews(), getArrivals(), getHomeGrid(),
   ]);
-  const igFeed = await getInstagramFeed(instagram, shop.instagram);
+  const igFeed = await getInstagramFeed(shop.instagram);
   // Only collections with a dress to show: a new, empty one would open onto nothing.
   const listed = await getShopProducts();
   const withDresses = groups.filter((g) => listed.some((p) => p.collectionId === g.id));

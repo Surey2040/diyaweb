@@ -10,6 +10,15 @@ import { getReviews, getSettings, getShopProducts, toCatalogItem } from "@/lib/q
 
 export const dynamic = "force-dynamic"; // always today's prices and stock
 
+/** The footer's quick links: the shop's policies, the shopper's own page and how to reach the shop. */
+const FOOTER_LINKS = [
+  { href: "/privacy", label: "Privacy Policy" },
+  { href: "/terms", label: "Terms and Conditions" },
+  { href: "/returns", label: "Return & Refund Policy" },
+  { href: "/account", label: "My Account" },
+  { href: "/contact", label: "Contact Us" },
+];
+
 export default async function ShopLayout({ children }: { children: ReactNode }) {
   // The page below asks for the same lists: each is read once per page view (React cache).
   const [shop, reviews, all] = await Promise.all([getSettings(), getReviews(), getShopProducts()]);
@@ -72,7 +81,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
             <h2 className="footer-head">Quick links</h2>
             <span className="footer-rule" aria-hidden="true" />
             <ul className="footer-quick">
-              {links.map((l) => <li key={l.href}><Link href={l.href}>{l.label}<ArrowRightIcon /></Link></li>)}
+              {FOOTER_LINKS.map((l) => <li key={l.href}><Link href={l.href}>{l.label}<ArrowRightIcon /></Link></li>)}
             </ul>
           </nav>
         </div>

@@ -32,7 +32,7 @@ describe("database rules (migration 0011)", () => {
     await db.insert(productPhotos).values([0, 0, 1].map((position) => ({ productId: dress!.id, imageId: img!.id, position })));
     await db.insert(gallery).values([3, 3, 7].map((position) => ({ place: "instagram" as const, imageId: img!.id, position })));
     await db.insert(collections).values({ slug: "x", name: "X", discountPercent: 150 });
-    await db.insert(settings).values({ deliveryFee: -5 }).onConflictDoNothing();
+    await db.execute(sql`insert into settings (delivery_fee) values (-5) on conflict do nothing`);
     await db.update(settings).set({ deliveryFee: -5 });
 
     await migrate(db, { migrationsFolder: "drizzle" });

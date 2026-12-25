@@ -15,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: at("/shop"), changeFrequency: "daily", priority: 0.9 },
     { url: at("/collections"), changeFrequency: "weekly", priority: 0.8 },
     { url: at("/help"), changeFrequency: "monthly", priority: 0.4 },
+    ...["/contact", "/returns", "/terms", "/privacy"].map((p) => ({ url: at(p), changeFrequency: "monthly" as const, priority: 0.3 })),
     ...groups.map((c) => ({ url: at(`/collections/${encodeURIComponent(c.slug)}`), changeFrequency: "weekly" as const, priority: 0.8 })),
     // No lastModified: dresses keep no "last edited" time, and the date added would be wrong after an edit.
     ...dresses.map((p) => ({ url: at(dressPath(p.id, p.name)), changeFrequency: "weekly" as const, priority: 0.6 })),

@@ -224,6 +224,8 @@ export const settings = pgTable(
     sizeSwap: text("size_swap").notNull().default(""),
     dispatchTime: text("dispatch_time").notNull().default(""),
     packingPhoto: text("packing_photo").notNull().default(""),
+    /** The owner's own return and refund policy, shown on /returns. Empty: that page states only what ordering itself does. */
+    returnPolicy: text("return_policy").notNull().default(""),
     /** True once the dresses that used to be built into the code were copied into the database. */
     showcaseImported: boolean("showcase_imported").notNull().default(false),
     /** True once the varieties that used to be built into the code were copied into the database. */

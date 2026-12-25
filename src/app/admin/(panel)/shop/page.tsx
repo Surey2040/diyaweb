@@ -35,6 +35,7 @@ export default async function ShopPage() {
           <label>Dispatch time<input name="dispatchTime" maxLength={60} placeholder="Ships in 2 to 3 days" defaultValue={s.dispatchTime} /></label>
           <label>Packing photo<input name="packingPhoto" maxLength={60} placeholder="Photo of your parcel before it ships" defaultValue={s.packingPhoto} /></label>
         </fieldset>
+        <label>Return &amp; refund policy<textarea name="returnPolicy" rows={6} maxLength={3000} defaultValue={s.returnPolicy} placeholder={"Returns accepted within … days of delivery for …\nRefunds are sent by … within … days."} /><small>Shown on the Return &amp; Refund Policy page, in your words. Leave it empty and that page says only what ordering itself does (nothing is paid before we confirm).</small></label>
       </ActionForm>
     </div>
   );

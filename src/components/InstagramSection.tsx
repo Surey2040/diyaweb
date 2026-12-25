@@ -62,8 +62,8 @@ export function InstagramSection({
           </a>
         </div>
 
-        {/* 3 per row on phones; one row of up to 6 on wider screens. Any count fills the grid evenly. */}
-        <div className="ig-posts" style={{ "--ig-cols": Math.min(Math.max(posts.length, 1), 6) } as CSSProperties}>
+        {/* 3 per row on phones; one row of up to 6 on wider screens. Any count fills the grid evenly. Only real posts (Behold). */}
+        {posts.length > 0 && <div className="ig-posts" style={{ "--ig-cols": Math.min(Math.max(posts.length, 1), 6) } as CSSProperties}>
           {posts.map((post, i) => (
             <a
               key={post.id}
@@ -95,7 +95,7 @@ export function InstagramSection({
               </span>
             </a>
           ))}
-        </div>
+        </div>}
       </div>
     </section>
   );

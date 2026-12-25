@@ -39,7 +39,6 @@ describe("admin forms naming something that is gone", () => {
   it("say a deleted photo is gone", async () => {
     const result = await actions.saveProduct({}, dress({ photo_front: "00000000-0000-4000-8000-000000000000" }));
     expect(result.error).toMatch(/photo you picked is no longer there/);
-    expect((await actions.saveGallery({}, form({ place: "instagram", photos: "00000000-0000-4000-8000-000000000000" }))).error).toMatch(/no longer there/);
     expect((await actions.saveCollection({}, form({ id: "", name: "New", position: "0", photos: "00000000-0000-4000-8000-000000000000" }))).error).toMatch(/no longer there/);
   });
 
@@ -59,7 +58,6 @@ describe("admin buttons sent with wrong values", () => {
       await expect(run(form({ id: "abc", inStock: "maybe", dir: "sideways", on: "?" }))).resolves.toBeUndefined();
     }
     expect(await actions.setOrderStatus(form({ id: "1", status: "lost" }))).toEqual({ error: "Refresh the page and try again." });
-    expect((await actions.saveGallery({}, form({ place: "landing" }))).error).toMatch(/Refresh/);
     expect(await holder.db!.select().from(orders)).toHaveLength(0);
   });
 });

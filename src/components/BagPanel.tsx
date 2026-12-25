@@ -9,6 +9,7 @@ import { cardFromSlide, availableSizesOf, coverOf, fewLeftFor, isFreeSize } from
 import { BAG_FULL, MAX_PIECES } from "@/lib/order-rules";
 import { addToBag, changeLine, freeSizeCard, removeOrdered, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
 import { HeartIcon, SparkleIcon } from "./icons";
+import { rememberMyOrder } from "./my-orders";
 import { Photo } from "./Photo";
 import { useDeliveryRules, useQuickView, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
 
@@ -181,6 +182,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
         });
         if (!result.ok) return setError(result.error);
         setPlaced(result);
+        rememberMyOrder(result);
         forgetCheckoutKey();
         // Only what was ordered leaves the bag (a Buy now leaves it alone); a dress added in another tab stays.
         if (!buyNow) removeOrdered(items);

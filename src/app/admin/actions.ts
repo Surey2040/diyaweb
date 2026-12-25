@@ -443,34 +443,6 @@ export async function deleteVariety(form: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-/* ---------- Instagram photos ---------- */
-
-export async function saveGallery(_: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
-  const where = z.literal("instagram").safeParse(form.get("place"));
-  if (!where.success) return failed("Refresh the page and try again.");
-  const place = where.data;
-  const photos = photoIds.safeParse(form.getAll("photos"));
-  if (!photos.success) return failed("12 photos is the most.");
-
-  const db = await getDb();
-  const old = await db.select().from(gallery).where(eq(gallery.place, place));
-  try {
-    const ok = await db.transaction(async (tx) => {
-      if (!(await photosExist(tx, photos.data))) return false;
-      await tx.delete(gallery).where(eq(gallery.place, place));
-      if (photos.data.length) await tx.insert(gallery).values(photos.data.map((imageId, position) => ({ place, imageId, position })));
-      return true;
-    });
-    if (!ok) return failed(PHOTO_GONE);
-  } catch (e) {
-    if (isMissingReference(e)) return failed(PHOTO_GONE);
-    throw e;
-  }
-  await dropUnusedPhotos(old.map((g) => g.imageId).filter((i) => !photos.data.includes(i)));
-  return saved();
-}
-
 /* ---------- Reviews ---------- */
 
 export async function addReview(_: FormState, form: FormData): Promise<FormState> {
@@ -515,6 +487,7 @@ const settingsForm = z.object({
   sizeSwap: text(60),
   dispatchTime: text(60),
   packingPhoto: text(60),
+  returnPolicy: text(3000),
 });
 
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
