@@ -13,7 +13,7 @@ const payWords = (shop: ShopWords) => (shop.paymentMethods ? ` by ${shop.payment
 export function orderSteps(shop: ShopWords): { lead: string; text: string }[] {
   return [
     { lead: "Pick your dress and size.", text: "Kurtis have a size guide on the dress; for anything else, ask us your size." },
-    { lead: "Add to bag, or Buy now.", text: "Then give your name and phone number." },
+    { lead: "Add it to your bag.", text: "Then give your name and phone number." },
     { lead: "Your order is saved.", text: "You get an order number, and the pieces are kept for you." },
     { lead: shop.whatsapp ? "Send it on WhatsApp." : "We call you.", text: "We confirm the stock and your delivery." },
     { lead: `Pay${payWords(shop)} after we confirm.`, text: "Nothing is paid before that." },

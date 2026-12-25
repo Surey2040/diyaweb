@@ -59,7 +59,8 @@ export function parseShopQuery(params: Record<string, string | string[] | undefi
     collection: one("collection"),
     size: one("size"),
     max: Number.isInteger(max) && max > 0 && max < 1_000_000 ? max : 0,
-    sort: sort in SORTS ? (sort as ShopSort) : "recommended",
+    // Object.hasOwn, not `in`: `in` also says yes to "__proto__" and "toString", which every object has.
+    sort: Object.hasOwn(SORTS, sort) ? (sort as ShopSort) : "recommended",
   };
 }
 

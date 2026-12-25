@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { isAdmin } from "@/lib/session";
 import { login } from "../actions";
 
-export const metadata: Metadata = { title: "Admin login" };
+export const metadata: Metadata = { title: "Admin login", robots: { index: false } };
 
 export default async function LoginPage() {
   if (await isAdmin()) redirect("/admin");
