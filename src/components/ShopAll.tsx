@@ -27,7 +27,7 @@ export function ShopAll({ ranked, collections, initial }: {
   const sizes = useMemo(() => sizeOptions(inCollection), [inCollection]);
   const steps = useMemo(() => priceSteps(inCollection), [inCollection]);
   const shown = useMemo(() => filterShop(catalog, ranked, q), [catalog, ranked, q]);
-  const filtered = q.collection || q.size || q.max;
+  const filtered = q.collection || q.size || q.max || q.q;
   // A chip without an admin photo shows its first dress.
   const firstOf = (slug: string) => { const s = slug ? catalog.find((i) => i.collection === slug) : catalog[0]; return s ? coverOf(s) : null; };
   const chips = [{ slug: "", name: "All", photo: firstOf("") }, ...collections.map((c) => ({ ...c, photo: c.photo ?? firstOf(c.slug) }))];
@@ -54,7 +54,7 @@ export function ShopAll({ ranked, collections, initial }: {
 
   return (
     <>
-      <PageBar title={picked?.name ?? "All dresses"} count={shown.length} back="/" />
+      <PageBar title={q.q ? `“${q.q}”` : picked?.name ?? "All dresses"} count={shown.length} back="/" />
 
       <div className="shop-layout">
       <FilterSidebar
@@ -120,6 +120,16 @@ export function ShopAll({ ranked, collections, initial }: {
         />
       </div>
 
+      {/* A typed search, from the search bar: what it looked for, with a cross to see everything again. */}
+      {q.q && (
+        <p className="shop-search-line">
+          Results for <b>&ldquo;{q.q}&rdquo;</b>
+          <button type="button" className="shop-search-x" aria-label={`Clear the search for ${q.q}`} onClick={() => change({ q: "" })}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
+        </p>
+      )}
+
       <div className="col-meta shop-meta">
         <span aria-live="polite">
           {shown.length} {shown.length === 1 ? "piece" : "pieces"}
@@ -130,7 +140,7 @@ export function ShopAll({ ranked, collections, initial }: {
         <div className="grid wide">{shown.map((item) => <ColCard key={item.key} item={item} />)}</div>
       ) : (
         <div className="empty">
-          <p>No dress matches all of these right now.</p>
+          <p>{q.q ? <>Nothing matches &ldquo;{q.q}&rdquo; yet. Try a colour, fabric or collection.</> : "No dress matches all of these right now."}</p>
           <button type="button" className="btn small" onClick={clear}>Show all dresses</button>
         </div>
       )}

@@ -3,6 +3,7 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { rupees } from "@/lib/format";
 import { coverOf } from "@/lib/quick-view";
+import { matchesSearch } from "@/lib/search";
 import { useQuickView, useShopCatalog } from "./ShopFrame";
 
 /** Finds a dress by name, collection, fabric or tag; tapping one opens its details popup. */
@@ -19,12 +20,8 @@ export function SearchPanel() {
   const q = useDeferredValue(query.trim().toLowerCase());
 
   const words = q.split(/\s+/).filter(Boolean);
-  const found = words.length
-    ? catalog.filter((s) => {
-        const text = [s.title, s.collectionName, s.fabric, s.description, ...(s.tags ?? [])].join(" ").toLowerCase();
-        return words.every((w) => text.includes(w));
-      })
-    : catalog.slice(0, 6);
+  // Forgiving spellings ("kurthis" finds Kurtis), the same as the laptop search (src/lib/search.ts).
+  const found = words.length ? catalog.filter((s) => matchesSearch(s, q)) : catalog.slice(0, 6);
 
   return (
     <div className="search">

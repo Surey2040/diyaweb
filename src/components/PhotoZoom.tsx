@@ -152,8 +152,10 @@ export function PhotoZoom({ views, start, title, onClose }: { views: ZoomView[];
       ref={dialogRef}
       className="zoom"
       aria-label={`${title} photos`}
-      onClose={onClose}
-      onKeyDown={onKey}
+      // React passes a dialog's close and cancel on to the dialog around it (the quick view): stop them here.
+      onClose={(e) => { e.stopPropagation(); onClose(); }}
+      onCancel={(e) => e.stopPropagation()}
+      onKeyDown={(e) => { e.stopPropagation(); onKey(e); }}
     >
       <div className="zoom-bar">
         <button type="button" className="zoom-btn" aria-label="Close photos" onClick={() => dialogRef.current?.close()}><CrossIcon /></button>

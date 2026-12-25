@@ -136,7 +136,7 @@ describe("priceSteps", () => {
 describe("parseShopQuery never trusts the address bar", () => {
   it.each([
     [{}, NO_FILTER],
-    [{ collection: "kurtis", size: "M", max: "1000", sort: "price-asc" }, { collection: "kurtis", size: "M", max: 1000, sort: "price-asc" }],
+    [{ collection: "kurtis", size: "M", max: "1000", sort: "price-asc" }, { collection: "kurtis", size: "M", max: 1000, sort: "price-asc", q: "" }],
     [{ sort: "hacker" }, NO_FILTER],
     [{ sort: "__proto__" }, NO_FILTER],
     [{ sort: "toString" }, NO_FILTER],

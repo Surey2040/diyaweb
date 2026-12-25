@@ -47,7 +47,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   const reviewList = reviews.map((r) => ({ id: r.id, text: r.text, name: r.name }));
 
   return (
-    <ShopFrame links={links} chatUrl={chatUrl} whatsapp={shop.whatsapp} reviews={reviewList} catalog={catalog} delivery={delivery}>
+    <ShopFrame links={links} whatsapp={shop.whatsapp} reviews={reviewList} catalog={catalog} delivery={delivery}>
       <NavMemory />
       {children}
       <footer className="footer" id="contact">

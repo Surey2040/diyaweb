@@ -81,11 +81,9 @@ h1, h2 { font-weight: 400; }
 .nav .count { top: 5px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ffffff; color: var(--plum); font-size: 10px; line-height: 16px; box-shadow: 0 2px 6px -2px rgb(22 10 30 / .45); }
 .nav .bag-btn { transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
 .nav .bag-btn:active { transform: scale(.9); }
-.nav-wa { gap: 7px; text-decoration: none; }
-.nav-wa-label { display: none; font-size: 13.5px; font-weight: 600; letter-spacing: .01em; }
 .nav .d-only { display: none; }
 @media (min-width: 760px) { .nav .d-only { display: inline-flex; } .nav .m-only { display: none; } }
-/* Phones: Likes is in the bottom dock, so WhatsApp takes the heart's place beside the bag. */
+/* Phones: Likes is in the bottom dock, so the bag stands alone on the right. */
 @media (max-width: 759px) { .nav .nav-like { display: none; } }
 
 @media (max-width: 759px) {
@@ -930,17 +928,9 @@ main:has(> .arrivals) { overflow-x: clip; }
   gap: 12px;
   padding: 46px 14px 24px;
 }
-.bag-empty-halo {
-  display: grid;
-  place-items: center;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--white) 40%, var(--mist) 100%);
-  box-shadow: 0 18px 34px -16px rgb(75 49 92 / .32);
-  margin-bottom: 6px;
-}
-.bag-empty-halo img { height: 74px; width: auto; object-fit: contain; }
+/* Just the bag, no round background behind it. */
+.bag-empty-halo { display: grid; place-items: center; margin-bottom: 6px; }
+.bag-empty-halo img { height: 96px; width: auto; object-fit: contain; }
 .bag-empty h3 { font-family: var(--heading); font-size: 22px; font-weight: 500; color: var(--ink); letter-spacing: -0.02em; }
 .bag-empty p { max-width: 28ch; font-size: 13.5px; color: var(--mauve); line-height: 1.45; margin-bottom: 8px; }
 
@@ -1816,12 +1806,15 @@ legend { padding: 0; font-weight: 500; }
   .nav-menu { display: inline-flex; }
   /* The main links beside the menu button; the menu keeps the full list. */
   .nav-links { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
-  .nav-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; color: #f4eef7; font-size: 14px; font-weight: 600; letter-spacing: .01em; text-decoration: none; }
-  .nav-links a:hover { background: rgb(255 255 255 / .1); }
+  .nav-links a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; color: #f4eef7; font-size: 14px; font-weight: 600; letter-spacing: .01em; text-decoration: none; }
+  /* No round background: a line under the word, while hovered and on the page you are on. */
+  .nav-links a::after {
+    content: ""; position: absolute; left: 10px; right: 10px; bottom: 7px; height: 2px; border-radius: 2px; background: currentColor;
+    transform: scaleX(0); transition: transform .22s ease;
+  }
+  .nav-links a:hover::after, .nav-links a[aria-current="page"]::after { transform: scaleX(1); }
+  @media (prefers-reduced-motion: reduce) { .nav-links a::after { transition: none; } }
   .nav-links a:focus-visible { outline: 2px solid #f4eef7; outline-offset: -2px; }
-  /* WhatsApp says its name on wide screens. */
-  .nav .nav-wa { width: auto; padding: 0 14px; border-radius: 999px; background: rgb(255 255 255 / .1); }
-  .nav-wa-label { display: inline; }
   .nav-logo { justify-self: center; gap: 10px; }
   .nav-logo img { width: 108px; }
   .nav-logo .logo-spark { display: block; width: 8px; height: 8px; }
@@ -3783,3 +3776,96 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
 .back-tag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #1f7a4d; color: #fff; font-size: 12px; font-weight: 600; vertical-align: middle; }
 .alert-row.is-back { border-color: #1f7a4d; }
 .alert-row .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+/* ========== BAG: Size and Qty pickers (the shop's own, not the browser's list) ========== */
+button.bagp-pick { font-family: inherit; color: var(--ink); line-height: 1; }
+button.bagp-pick:focus-visible { border-color: var(--plum); outline: 2px solid rgb(75 49 92 / .2); }
+button.bagp-pick:hover { border-color: rgb(75 49 92 / .5); }
+.bpick {
+  position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ink);
+  overflow: visible;
+}
+.bpick::backdrop { background: rgb(26 16 33 / .45); }
+.bpick-card {
+  position: relative; padding: 10px 20px calc(18px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: #ffffff;
+  box-shadow: 0 -12px 40px -16px rgb(38 22 47 / .35);
+}
+.bpick-grip { display: block; width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 4px; background: rgb(54 32 68 / .16); }
+.bpick-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid rgb(54 32 68 / .08); }
+.bpick-head h3 { margin: 0; font-family: var(--sans); font-size: 16px; font-weight: 800; letter-spacing: 0; color: #1a1a1a; }
+.bpick-x { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--lilac-soft); color: var(--ink); }
+.bpick-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.bpick-opts { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.bpick-opt {
+  min-width: 54px; height: 46px; padding: 0 14px; border: 1px solid rgb(54 32 68 / .22); border-radius: 10px; background: #ffffff;
+  font-family: inherit; font-size: 15px; font-weight: 700; color: var(--ink); transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.bpick-opts.is-round .bpick-opt { min-width: 0; width: 46px; padding: 0; border-radius: 50%; }
+.bpick-opt:hover:not(:disabled) { border-color: var(--plum); }
+.bpick-opt.on { border-color: var(--plum); background: var(--plum); color: #ffffff; }
+.bpick-opt:disabled { border-style: dashed; color: rgb(54 32 68 / .32); text-decoration: line-through; cursor: not-allowed; }
+.bpick-opt:focus-visible { outline: 2px solid rgb(75 49 92 / .35); outline-offset: 2px; }
+.bpick-done {
+  display: block; width: 100%; height: 48px; border: 0; border-radius: 12px; background: var(--plum); color: #ffffff;
+  font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: .02em;
+}
+.bpick-done:disabled { opacity: .45; }
+/* Laptops: a small card in the middle of the screen. */
+@media (min-width: 760px) {
+  .bpick { inset: 0; width: min(420px, calc(100vw - 40px)); height: fit-content; margin: auto; }
+  .bpick-card { padding: 20px 24px 22px; border-radius: 16px; box-shadow: 0 24px 60px -20px rgb(38 22 47 / .45); }
+  .bpick-grip { display: none; }
+}
+
+/* ========== LAPTOP SEARCH: a bar from the top with word suggestions ========== */
+.dsearch {
+  position: fixed; inset: 0 0 auto 0; width: 100%; max-width: none; max-height: 100dvh; margin: 0; padding: 0; border: 0;
+  background: transparent; color: var(--ink); overflow: visible;
+}
+.dsearch::backdrop { background: rgb(26 16 33 / .5); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.dsearch-card {
+  padding: 18px 24px 26px; background: #ffffff; border-radius: 0 0 22px 22px; box-shadow: 0 24px 60px -24px rgb(38 22 47 / .5);
+}
+.dsearch-card > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+.dsearch-box {
+  display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 8px 0 18px;
+  border: 1.5px solid rgb(75 49 92 / .22); border-radius: 999px; background: var(--canvas); transition: border-color .15s ease, box-shadow .15s ease;
+}
+.dsearch-box:focus-within { border-color: var(--plum); box-shadow: 0 0 0 4px rgb(75 49 92 / .1); background: #ffffff; }
+.dsearch-icon { flex: none; width: 21px; height: 21px; fill: none; stroke: var(--mauve); stroke-width: 1.9; stroke-linecap: round; }
+.dsearch-box input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; font-family: inherit; font-size: 17px; color: var(--ink); }
+.dsearch-box input::-webkit-search-cancel-button { display: none; }
+.dsearch-box input::placeholder { color: #9a8fa3; }
+.dsearch-clear { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--lilac-soft); color: var(--ink); }
+.dsearch-clear svg, .shop-search-x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.dsearch-close { height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; font-family: inherit; font-size: 14px; font-weight: 700; color: var(--plum); }
+.dsearch-close:hover { background: var(--lilac-soft); }
+
+.dsearch-list { list-style: none; margin: 12px auto 0; padding: 0; }
+.dsearch-row {
+  display: grid; grid-template-columns: 20px 1fr auto auto; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 12px; cursor: pointer;
+  font-size: 15.5px; color: #3d3346;
+}
+.dsearch-row.on { background: var(--lilac-soft); }
+.dsearch-row-icon { width: 17px; height: 17px; fill: none; stroke: #a99db2; stroke-width: 1.9; stroke-linecap: round; }
+.dsearch-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsearch-text b { font-weight: 800; color: var(--ink); }
+.dsearch-kind { font-size: 12.5px; font-weight: 600; color: var(--mauve); }
+.dsearch-count { min-width: 76px; text-align: right; font-size: 12.5px; font-weight: 700; color: #8a7f93; }
+.dsearch-none { margin: 18px auto 0; padding: 0 16px; font-size: 14.5px; color: #6f6577; }
+
+.dsearch-start { display: flex; flex-direction: column; gap: 18px; margin-top: 20px; }
+.dsearch-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.dsearch-head h3 { margin: 0; font-family: var(--sans); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--mauve); }
+.dsearch-link { padding: 0; border: 0; background: none; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--plum); text-decoration: underline; text-underline-offset: 3px; }
+.dsearch-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsearch-chip {
+  display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border: 1px solid rgb(75 49 92 / .18); border-radius: 999px;
+  background: #ffffff; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--ink); transition: border-color .15s ease, background .15s ease;
+}
+.dsearch-chip:hover { border-color: var(--plum); background: var(--lilac-soft); }
+.dsearch-chip svg { width: 15px; height: 15px; fill: none; stroke: #a99db2; stroke-width: 1.8; stroke-linecap: round; }
+
+/* The shop page after a search: what it looked for, with a cross. */
+.shop-search-line { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-size: 15px; color: #444444; }
+.shop-search-line b { color: #1a1a1a; }
+.shop-search-x { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--lilac-soft); color: var(--ink); }

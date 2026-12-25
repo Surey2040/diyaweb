@@ -9,6 +9,7 @@ import { discountPercent, fewLeftFor } from "@/lib/quick-view";
 import { BAG_FULL, MAX_PIECES } from "@/lib/order-rules";
 import { changeLine, freeSizeCard, removeOrdered, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
 import { ArrowLeftIcon, ChevronDownIcon, CrossIcon, HeartIcon, SparkleIcon, TrashIcon, TruckIcon } from "./icons";
+import { BagPick } from "./BagPick";
 import { forgetDetails, saveDetails, useSavedDetails } from "./device-store";
 import { hasDetails } from "@/lib/device-memory";
 import { rememberMyOrder } from "./my-orders";
@@ -364,32 +365,30 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
                     {sub && <span className="bagp-name">{sub}</span>}
                     <div className="bagp-picks">
                       {card.sizes.length > 0 ? (
-                        <label className={`bagp-pick${needsPick ? " is-wanted" : ""}`}>
-                          <span>Size: {line.size || "Pick"}</span>
-                          <ChevronDownIcon />
-                          <select
-                            value={line.size}
-                            aria-label={`Size for ${card.name}`}
-                            onChange={(e) => {
-                              setError("");
-                              setUnsizedId(null);
-                              changeLine(line, { size: e.target.value });
-                            }}
-                          >
-                            {!line.size && <option value="">Pick a size</option>}
-                            {card.sizes.map((sz) => <option key={sz} value={sz}>{sz}</option>)}
-                          </select>
-                        </label>
+                        <BagPick
+                          title="Select Size"
+                          label={`Size: ${line.size || "Pick"}`}
+                          value={line.size}
+                          wanted={needsPick}
+                          // Every size of the dress, the sold-out ones crossed out (the card holds only those on sale).
+                          options={(slide?.sizes?.length ? slide.sizes : card.sizes).map((sz) => ({ value: sz, label: sz, disabled: !card.sizes.includes(sz) }))}
+                          onChange={(size) => {
+                            setError("");
+                            setUnsizedId(null);
+                            changeLine(line, { size });
+                          }}
+                        />
                       ) : freeSizeCard(card) ? (
                         <span className="bagp-pick is-fixed"><span>Size: Free size</span></span>
                       ) : null}
-                      <label className="bagp-pick">
-                        <span>Qty: {line.qty}</span>
-                        <ChevronDownIcon />
-                        <select value={line.qty} aria-label={`Quantity for ${card.name}`} onChange={(e) => changeLine(line, { qty: Number(e.target.value) })}>
-                          {Array.from({ length: maxQty }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-                        </select>
-                      </label>
+                      <BagPick
+                        title="Select Quantity"
+                        label={`Qty: ${line.qty}`}
+                        value={String(line.qty)}
+                        round
+                        options={Array.from({ length: maxQty }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
+                        onChange={(qty) => changeLine(line, { qty: Number(qty) })}
+                      />
                     </div>
                     {card.inStock ? (
                       <p className="bagp-price">

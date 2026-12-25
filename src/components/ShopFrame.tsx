@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createContext, startTransition, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { DeliveryRules } from "@/lib/pricing";
 import { hasFullDetails } from "@/lib/quick-view";
@@ -9,7 +10,7 @@ import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { endBuyNow, refreshCards, useBag, useBuyNow } from "./bag-store";
 import { BagNotice } from "./BagNotice";
 import {
-  BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, MessageIcon, SearchIcon,
+  BagIcon, GridIcon, HeartIcon, HomeIcon, MenuIcon, SearchIcon,
 } from "./icons";
 import { Panel } from "./Panel";
 
@@ -19,6 +20,8 @@ import { Panel } from "./Panel";
 const loadBag = () => import("./BagPanel");
 const loadLikes = () => import("./LikesPanel");
 const loadSearch = () => import("./SearchPanel");
+const loadNavSearch = () => import("./NavSearch");
+const NavSearch = dynamic(() => loadNavSearch().then((m) => m.NavSearch));
 const loadQuickView = () => import("./QuickViewSheet");
 const BagPanel = dynamic(() => loadBag().then((m) => m.BagPanel));
 const LikesPanel = dynamic(() => loadLikes().then((m) => m.LikesPanel));
@@ -55,7 +58,6 @@ export type ShopReviewItem = { id: number; text: string; name: string };
 
 export function ShopFrame({
   links,
-  chatUrl,
   whatsapp = "",
   reviews = [],
   catalog,
@@ -63,7 +65,6 @@ export function ShopFrame({
   children,
 }: {
   links: NavLink[];
-  chatUrl: string | null;
   whatsapp?: string;
   reviews?: ShopReviewItem[];
   catalog: ArrivalSlide[];
@@ -77,6 +78,8 @@ export function ShopFrame({
   const { likes, bag } = useBag();
   const buyNow = useBuyNow();
   const pieces = bag.reduce((sum, l) => sum + l.qty, 0);
+  const pathname = usePathname() ?? "";
+  const [deskSearch, setDeskSearch] = useState(false);
   // The nav bar's short list, in the order a shopper looks: what's new, everything, by collection, then help.
   const mainLinks = [
     ...(links.some((l) => l.href === "/#arrivals") ? [{ href: "/#arrivals", label: "New" }] : []),
@@ -146,7 +149,11 @@ export function ShopFrame({
               <button type="button" className="icon-btn nav-menu" aria-label="Open menu" onClick={() => setPanel("menu")}><MenuIcon /></button>
               <button type="button" className="icon-btn nav-search m-only" aria-label="Search dresses" onClick={() => setPanel("search")} {...warm(loadSearch)}><SearchIcon /></button>
               <div className="nav-links">
-                {mainLinks.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+                {/* The page you are on keeps its line under the word; another one shows it while hovered. */}
+                {mainLinks.map((l) => {
+                  const here = !l.href.includes("#") && (pathname === l.href || pathname.startsWith(`${l.href}/`));
+                  return <Link key={l.href} href={l.href} aria-current={here ? "page" : undefined}>{l.label}</Link>;
+                })}
               </div>
             </div>
             <Link className="nav-logo" href="/" aria-label="Diya Closet home">
@@ -155,12 +162,8 @@ export function ShopFrame({
               <span className="logo-spark" aria-hidden="true" />
             </Link>
             <div className="nav-right">
-              <button type="button" className="icon-btn nav-search d-only" aria-label="Search dresses" onClick={() => setPanel("search")} {...warm(loadSearch)}><SearchIcon /></button>
-              {chatUrl && (
-                <a className="icon-btn nav-wa" href={chatUrl} target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
-                  <MessageIcon /><span className="nav-wa-label" aria-hidden="true">WhatsApp</span>
-                </a>
-              )}
+              {/* Laptops: the search bar that drops from the top, with word suggestions (phones keep the search panel). */}
+              <button type="button" className="icon-btn nav-search d-only" aria-label="Search dresses" onClick={() => setDeskSearch(true)} {...warm(loadNavSearch)}><SearchIcon /></button>
               <button type="button" className="icon-btn nav-like" aria-label={`Open likes, ${likes.length} saved`} onClick={() => setPanel("likes")} {...warm(loadLikes)}>
                 <HeartIcon /><span className="count">{likes.length}</span>
               </button>
@@ -215,6 +218,7 @@ export function ShopFrame({
               Order in a few taps · You pay only after we confirm
             </p>
           </Panel>
+          {deskSearch && <NavSearch onClose={() => setDeskSearch(false)} />}
           <Panel title="Search" open={panel === "search"} onClose={close}>{panel === "search" && <SearchPanel />}</Panel>
           <Panel title="Your likes" open={panel === "likes"} onClose={close}><LikesPanel /></Panel>
           <Panel title={buyNow ? "Buy now" : "Your bag"} full open={panel === "bag"} onClose={close}><BagPanel onClose={close} /></Panel>

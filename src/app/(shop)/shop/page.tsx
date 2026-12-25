@@ -20,12 +20,14 @@ export const metadata: Metadata = {
 export default async function ShopPage({ searchParams }: Props) {
   const [ranked, groups, all, params] = await Promise.all([getRankedShopIds(), getCollections(), getShopProducts(), searchParams]);
   // The photo for its round chip: the one set in admin, else (in the browser) its first dress.
-  const withDresses = groups.filter((g) => all.some((p) => p.collectionId === g.id)).map((g) => ({ slug: g.slug, name: g.name, photo: photoUrl(g.imageId, "thumb") ?? null }));
+  const initial = parseShopQuery(params);
+  const withDresses =groups.filter((g) => all.some((p) => p.collectionId === g.id)).map((g) => ({ slug: g.slug, name: g.name, photo: photoUrl(g.imageId, "thumb") ?? null }));
   return (
     <main className="collection-page shop-page wrap">
       {/* The page bar (in ShopAll) shows the name with back and the count. */}
       <h1 className="sr-only">All dresses</h1>
-      <ShopAll ranked={ranked} collections={withDresses} initial={parseShopQuery(params)} />
+      {/* Keyed by the search: a new search from the search bar starts the list afresh. */}
+      <ShopAll key={initial.q} ranked={ranked} collections={withDresses} initial={initial} />
     </main>
   );
 }

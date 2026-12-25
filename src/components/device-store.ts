@@ -47,6 +47,15 @@ export const useSavedDetails = details.use;
 export const saveDetails = (d: SavedDetails) => details.set(cleanDetails(d));
 export const forgetDetails = () => details.set(null);
 
+/** The last few searches, newest first. */
+const cleanSearches = (raw: unknown): string[] =>
+  Array.isArray(raw) ? [...new Set(raw.filter((s): s is string => typeof s === "string").map((s) => s.trim().slice(0, 60)).filter(Boolean))].slice(0, 6) : [];
+const NO_SEARCHES: string[] = [];
+const searches = storedValue("diya-searches", cleanSearches, NO_SEARCHES);
+export const useRecentSearches = searches.use;
+export const rememberSearch = (text: string) => searches.set(cleanSearches([text, ...searches.get().filter((s) => s.toLowerCase() !== text.trim().toLowerCase())]));
+export const forgetSearches = () => searches.set(null);
+
 const pincode = storedValue("diya-pincode", (raw) => (typeof raw === "string" && /^\d{6}$/.test(raw) ? raw : ""), "");
 export const useSavedPincode = pincode.use;
 export const savePincode = (pin: string) => pincode.set(pin);

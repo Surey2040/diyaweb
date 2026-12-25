@@ -1,5 +1,7 @@
+import { matchesSearch, type Searchable } from "./search";
+
 /** What the /shop page filters and sorts on: the short catalog slide carries all of it. */
-export type ShopItem = {
+export type ShopItem = Searchable & {
   productId?: number;
   price?: number;
   sizes?: string[];
@@ -24,9 +26,11 @@ export type ShopQuery = {
   /** Highest price in rupees, or 0 for any. */
   max: number;
   sort: ShopSort;
+  /** Typed search words (see src/lib/search.ts), or "" for none. */
+  q: string;
 };
 
-export const NO_FILTER: ShopQuery = { collection: "", size: "", max: 0, sort: "recommended" };
+export const NO_FILTER: ShopQuery = { collection: "", size: "", max: 0, sort: "recommended", q: "" };
 
 /** Sizes still on sale (not sold out). */
 export const sizesLeft = (i: ShopItem) => (i.soldOut ? [] : (i.sizes ?? []).filter((s) => !i.soldOutSizes?.includes(s)));
@@ -61,12 +65,14 @@ export function parseShopQuery(params: Record<string, string | string[] | undefi
     max: Number.isInteger(max) && max > 0 && max < 1_000_000 ? max : 0,
     // Object.hasOwn, not `in`: `in` also says yes to "__proto__" and "toString", which every object has.
     sort: Object.hasOwn(SORTS, sort) ? (sort as ShopSort) : "recommended",
+    q: one("q").replace(/\s+/g, " ").trim(),
   };
 }
 
 /** The address bar's query for `q` ("" when nothing is picked), so a filtered list can be shared. */
 export function shopQueryString(q: ShopQuery): string {
   const p = new URLSearchParams();
+  if (q.q) p.set("q", q.q);
   if (q.collection) p.set("collection", q.collection);
   if (q.size) p.set("size", q.size);
   if (q.max) p.set("max", String(q.max));
@@ -87,7 +93,8 @@ export function filterShop<T extends ShopItem>(items: T[], ranked: number[], q: 
   const shown = items.filter((i) =>
     (!q.collection || i.collection === q.collection)
     && (!q.size || sizesLeft(i).includes(q.size))
-    && (!q.max || ((i.price ?? 0) > 0 && i.price! <= q.max)));
+    && (!q.max || ((i.price ?? 0) > 0 && i.price! <= q.max))
+    && matchesSearch(i, q.q));
   const priced = (i: T) => (i.price ?? 0) > 0;
   const by: Record<ShopSort, (a: T, b: T) => number> = {
     recommended: (a, b) => rankOf(a) - rankOf(b),

@@ -38,7 +38,7 @@ describe("/shop filters and sorts", () => {
 
   it("reads and writes the address bar, ignoring junk", () => {
     const q = parseShopQuery({ collection: "kurtis", size: "M", max: "1000", sort: "price-asc" });
-    expect(q).toEqual({ collection: "kurtis", size: "M", max: 1000, sort: "price-asc" });
+    expect(q).toEqual({ collection: "kurtis", size: "M", max: 1000, sort: "price-asc", q: "" });
     expect(shopQueryString(q)).toBe("?collection=kurtis&size=M&max=1000&sort=price-asc");
     expect(parseShopQuery({ max: "-5", sort: "evil", size: ["a", "b"] })).toEqual(NO_FILTER);
     expect(shopQueryString(NO_FILTER)).toBe("");
