@@ -56,17 +56,6 @@ export function ShopAll({ ranked, collections, initial }: {
     <>
       <PageBar title={picked?.name ?? "All dresses"} count={shown.length} back="/" />
 
-      <div className="shop-layout">
-      <FilterSidebar
-        canClear={Boolean(filtered)}
-        onClear={clear}
-        groups={[
-          { title: "Category", value: q.collection, options: categoryOptions, onChange: pickCollection },
-          { title: "Size", value: q.size, options: sizeChoices, onChange: (v) => change({ size: v }), boxes: true },
-          { title: "Price", value: q.max ? String(q.max) : "", options: priceChoices, onChange: (v) => change({ max: Number(v) || 0 }) },
-        ]}
-      />
-      <div className="shop-main">
       <div className="ajio-strip shop-circles" role="group" aria-label="Collections">
         {chips.map((c) => {
           const on = q.collection === c.slug;
@@ -79,6 +68,17 @@ export function ShopAll({ ranked, collections, initial }: {
         })}
       </div>
 
+      <div className="shop-layout">
+      <FilterSidebar
+        canClear={Boolean(filtered)}
+        onClear={clear}
+        groups={[
+          { title: "Category", value: q.collection, options: categoryOptions, onChange: pickCollection },
+          { title: "Size", value: q.size, options: sizeChoices, onChange: (v) => change({ size: v }), boxes: true },
+          { title: "Price", value: q.max ? String(q.max) : "", options: priceChoices, onChange: (v) => change({ max: Number(v) || 0 }) },
+        ]}
+      />
+      <div className="shop-main">
       {/* A row of small filters; each names itself until something is picked. Laptops keep only the sort here. */}
       <div className="filter-row">
         <PickMenu

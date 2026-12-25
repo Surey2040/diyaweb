@@ -3664,15 +3664,5 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
 }
 @media (min-width: 1400px) { .collection-page .shop-main .grid.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 1700px) { .collection-page .shop-main .grid.wide { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-/* Filter sidebar, fixed: it stays in place as a full-height column on the left while only the dresses scroll
-   (a long list scrolls inside it); the collection circles sit over the dresses, on the right. */
-@media (min-width: 1100px) {
-  .shop-layout { margin-top: 4px; }
-  .filter-side {
-    top: calc(var(--nav, 72px) + 12px); height: calc(100vh - var(--nav, 72px) - 24px); max-height: none;
-    gap: 14px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(75 49 92 / .25) transparent;
-  }
-  .filter-side-list button { min-height: 30px; font-size: 13.5px; }
-  .filter-side-boxes button { height: 34px; min-width: 42px; }
-  .shop-main .ajio-strip { margin-top: 0; padding-top: 6px; }
-}
+/* Short laptop screens: the sidebar scrolls with the page instead of in a box of its own. */
+@media (min-width: 1100px) and (max-height: 900px) { .filter-side { position: static; max-height: none; overflow: visible; } }
