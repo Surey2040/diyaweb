@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArrowRightIcon, ClockIcon, InstagramIcon, MailIcon, MessageIcon, PinIcon } from "@/components/icons";
 import { NavMemory } from "@/components/PageBar";
 import { ShopFrame, type NavLink } from "@/components/ShopFrame";
 import { whatsappUrl } from "@/lib/format";
 import { todayInIndia } from "@/lib/pricing";
+import { SHOP_EMAIL } from "@/lib/site";
 import { getReviews, getSettings, getShopProducts, toCatalogItem } from "@/lib/queries";
 
 export const dynamic = "force-dynamic"; // always today's prices and stock
@@ -30,6 +32,8 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
     { href: "/help", label: "Help & delivery" },
   ];
 
+  // The Instagram name as typed in admin: a bare handle, @handle or the profile's address.
+  const igHandle = shop.instagram.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
   const reviewList = reviews.map((r) => ({ id: r.id, text: r.text, name: r.name }));
 
   return (
@@ -38,20 +42,50 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       {children}
       <footer className="footer" id="contact">
         <span className="footer-watermark" aria-hidden="true" />
-        <div className="wrap">
-          <h2>Like one?<br />Say hi.</h2>
-          {chatUrl && <a className="btn light" href={chatUrl} target="_blank" rel="noopener">Chat on WhatsApp</a>}
-          {/* No phone number here: the WhatsApp button above reaches the shop. */}
-          {(shop.address || shop.hours) && (
-            <p className="contact-lines">{[shop.address, shop.hours].filter(Boolean).join("\n")}</p>
-          )}
-          <nav className="footer-links" aria-label="Footer">
-            {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+        <div className="wrap footer-grid">
+          <div className="footer-brand">
+            <span className="footer-logo"><img src="/logo-plum.png" alt="Diya Closet" width={120} height={54} loading="lazy" decoding="async" /></span>
+            <span className="footer-rule" aria-hidden="true" />
+            {/* The owner's own words from admin (Shop details), then what the order steps themselves do. */}
+            <p className="footer-about">
+              {[shop.headline, shop.tagline].filter(Boolean).join(" ")} Kurtis, sarees and more: order on WhatsApp, and we check the stock before you pay.
+            </p>
+          </div>
+
+          <div className="footer-col">
+            <h2 className="footer-head">Contact us</h2>
+            <span className="footer-rule" aria-hidden="true" />
+            <ul className="footer-contact">
+              {chatUrl && (
+                <li><a href={chatUrl} target="_blank" rel="noopener"><span className="footer-ring"><MessageIcon /></span>Chat on WhatsApp</a></li>
+              )}
+              <li><a href={`mailto:${SHOP_EMAIL}`}><span className="footer-ring"><MailIcon /></span>{SHOP_EMAIL}</a></li>
+              {igHandle && (
+                <li><a href={`https://www.instagram.com/${encodeURIComponent(igHandle)}/`} target="_blank" rel="noopener"><span className="footer-ring"><InstagramIcon /></span>@{igHandle}</a></li>
+              )}
+              {shop.address && <li><span className="footer-ring"><PinIcon /></span><span className="footer-text">{shop.address}</span></li>}
+              {shop.hours && <li><span className="footer-ring"><ClockIcon /></span><span className="footer-text">{shop.hours}</span></li>}
+            </ul>
+          </div>
+
+          <nav className="footer-col" aria-label="Footer">
+            <h2 className="footer-head">Quick links</h2>
+            <span className="footer-rule" aria-hidden="true" />
+            <ul className="footer-quick">
+              {links.map((l) => <li key={l.href}><Link href={l.href}>{l.label}<ArrowRightIcon /></Link></li>)}
+            </ul>
           </nav>
-          {/* The shop owner's way in (asks for the username and password); kept out of the shoppers' nav bar. */}
-          <Link className="footer-owner" href="/admin" prefetch={false}>Shop owner login</Link>
         </div>
-      </footer>
-    </ShopFrame>
+        <div className="footer-bottom">
+          <div className="wrap footer-bottom-in">
+            <p className="footer-copy">
+              Copyright © {todayInIndia().slice(0, 4)} – <b>Diya Closet.</b> All Rights Reserved.
+              {/* The shop owner's way in (asks for the username and password); kept out of the shoppers' nav bar. */}
+              <Link className="footer-owner" href="/admin" prefetch={false}>Shop owner login</Link>
+            </p>
+            <p className="footer-credit">Developed by Elzion Tech.</p>
+          </div>
+        </div>
+      </footer>    </ShopFrame>
   );
 }

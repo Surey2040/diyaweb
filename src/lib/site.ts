@@ -52,3 +52,6 @@ export function shortText(text: string, max = 160) {
   const cut = line.slice(0, max - 1);
   return `${cut.slice(0, cut.lastIndexOf(" ") > max * 0.6 ? cut.lastIndexOf(" ") : cut.length).replace(/[\s,.;:–-]+$/, "")}…`;
 }
+
+/** The shop's email, shown under Contact us in the footer. */
+export const SHOP_EMAIL = "diyaclosetoffical@gmail.com";
