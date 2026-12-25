@@ -22,8 +22,11 @@ function secrets() {
 }
 
 export async function isAdmin(): Promise<boolean> {
+  // Cookies first: that marks the page as made per visit, so `next build` does not render it and does not need
+  // the admin settings (a host can build the shop before they are set).
+  const token = (await cookies()).get(COOKIE)?.value;
   const { signWith, secret } = secrets();
-  return isValidToken((await cookies()).get(COOKIE)?.value, secret, signWith);
+  return isValidToken(token, secret, signWith);
 }
 
 /** Every admin page and every admin action calls this first. */
