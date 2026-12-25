@@ -5,6 +5,7 @@ import { rupees } from "@/lib/format";
 import { coverOf } from "@/lib/quick-view";
 import { filterShop, NO_FILTER, priceSteps, shopQueryString, sizeOptions, SORTS, type ShopQuery, type ShopSort } from "@/lib/shop-filter";
 import { ColCard } from "./CollectionBrowser";
+import { FilterSidebar } from "./FilterSidebar";
 import { FilterIcon } from "./icons";
 import { PageBar } from "./PageBar";
 import { PickMenu } from "./PickMenu";
@@ -31,6 +32,10 @@ export function ShopAll({ ranked, collections, initial }: {
   const firstOf = (slug: string) => { const s = slug ? catalog.find((i) => i.collection === slug) : catalog[0]; return s ? coverOf(s) : null; };
   const chips = [{ slug: "", name: "All", photo: firstOf("") }, ...collections.map((c) => ({ ...c, photo: c.photo ?? firstOf(c.slug) }))];
   const picked = collections.find((c) => c.slug === q.collection);
+  const categoryOptions = [{ value: "", label: "All categories" }, ...collections.map((c) => ({ value: c.slug, label: c.name }))];
+  const sizeChoices = [{ value: "", label: "Any size" }, ...sizes.map((s) => ({ value: s, label: `Size ${s}` }))];
+  const priceChoices = [{ value: "", label: "Any price" }, ...steps.map((s) => ({ value: String(s), label: `Up to ${rupees(s)}` }))];
+  const clear = () => change({ ...NO_FILTER, sort: q.sort });
 
   const change = (next: Partial<ShopQuery>) => {
     const merged = { ...q, ...next };
@@ -63,7 +68,18 @@ export function ShopAll({ ranked, collections, initial }: {
         })}
       </div>
 
-      {/* A row of small filters; each names itself until something is picked. */}
+      <div className="shop-layout">
+      <FilterSidebar
+        canClear={Boolean(filtered)}
+        onClear={clear}
+        groups={[
+          { title: "Category", value: q.collection, options: categoryOptions, onChange: pickCollection },
+          { title: "Size", value: q.size, options: sizeChoices, onChange: (v) => change({ size: v }), boxes: true },
+          { title: "Price", value: q.max ? String(q.max) : "", options: priceChoices, onChange: (v) => change({ max: Number(v) || 0 }) },
+        ]}
+      />
+      <div className="shop-main">
+      {/* A row of small filters; each names itself until something is picked. Laptops keep only the sort here. */}
       <div className="filter-row">
         <PickMenu
           label="Sort by"
@@ -77,26 +93,29 @@ export function ShopAll({ ranked, collections, initial }: {
         <PickMenu
           label="Category"
           variant="chip"
+          className="filter-chip-m"
           emptyLabel="Category"
           value={q.collection}
-          options={[{ value: "", label: "All categories" }, ...collections.map((c) => ({ value: c.slug, label: c.name }))]}
+          options={categoryOptions}
           onChange={pickCollection}
         />
         <PickMenu
           label="Size"
           variant="chip"
+          className="filter-chip-m"
           emptyLabel="Size & Fit"
           value={q.size}
-          options={[{ value: "", label: "Any size" }, ...sizes.map((s) => ({ value: s, label: `Size ${s}` }))]}
+          options={sizeChoices}
           onChange={(v) => change({ size: v })}
         />
         <PickMenu
           label="Price"
           variant="chip"
+          className="filter-chip-m"
           emptyLabel="Price"
           align="end"
           value={q.max ? String(q.max) : ""}
-          options={[{ value: "", label: "Any price" }, ...steps.map((s) => ({ value: String(s), label: `Up to ${rupees(s)}` }))]}
+          options={priceChoices}
           onChange={(v) => change({ max: Number(v) || 0 })}
         />
       </div>
@@ -104,7 +123,7 @@ export function ShopAll({ ranked, collections, initial }: {
       <div className="col-meta shop-meta">
         <span aria-live="polite">
           {shown.length} {shown.length === 1 ? "piece" : "pieces"}
-          {filtered ? <> · <button type="button" className="shop-clear" onClick={() => change({ ...NO_FILTER, sort: q.sort })}>Clear filters</button></> : null}
+          {filtered ? <> · <button type="button" className="shop-clear" onClick={clear}>Clear filters</button></> : null}
         </span>
       </div>
       {shown.length > 0 ? (
@@ -112,9 +131,11 @@ export function ShopAll({ ranked, collections, initial }: {
       ) : (
         <div className="empty">
           <p>No dress matches all of these right now.</p>
-          <button type="button" className="btn small" onClick={() => change({ ...NO_FILTER, sort: q.sort })}>Show all dresses</button>
+          <button type="button" className="btn small" onClick={clear}>Show all dresses</button>
         </div>
       )}
+      </div>
+      </div>
     </>
   );
 }

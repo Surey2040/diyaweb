@@ -3507,3 +3507,162 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
   .bagp-foot-count { border-radius: 0; }
   .bagp-order { width: auto; margin: 12px 14px 14px; }
 }
+/* ========== FULLER LAPTOP PAGES: colour bands, wider rows, a collections bento, a filter sidebar, cards with depth ========== */
+/* Bands: a section's colour runs the full width of the screen, behind its centred content. */
+.band { position: relative; isolation: isolate; }
+.band::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; z-index: -1; width: 100vw; transform: translateX(-50%); pointer-events: none;
+}
+.band-lilac::before {
+  background:
+    radial-gradient(55% 75% at 0% 0%, rgb(216 203 224 / .6), transparent 62%),
+    radial-gradient(45% 65% at 100% 100%, rgb(232 201 143 / .16), transparent 62%),
+    #f3ecf5;
+}
+.band-plum::before {
+  background:
+    radial-gradient(60% 90% at 100% 0%, rgb(185 147 203 / .34), transparent 60%),
+    radial-gradient(40% 60% at 0% 100%, rgb(232 201 143 / .1), transparent 60%),
+    linear-gradient(135deg, #3b244d 0%, #4b315c 55%, #5c3f6e 100%);
+}
+.collections.band { background: transparent; }
+.home-cols.band { padding-top: 44px; padding-bottom: 48px; }
+@media (min-width: 760px) { .home-cols.band { min-height: 0; padding-top: 60px; padding-bottom: 64px; } }
+/* How ordering works, on plum: light words, see-through step cards, gold numbers. */
+.band-plum .eyebrow { color: #e2d3ea; }
+.band-plum .title { color: #ffffff; }
+.band-plum .title em { color: #d8c3e3; }
+.band-plum .how-steps li { background: rgb(255 255 255 / .07); border: 1px solid rgb(255 255 255 / .14); box-shadow: none; }
+.band-plum .how-steps b { color: #ffffff; }
+.band-plum .how-steps li > span:last-child { color: rgb(244 238 247 / .74); }
+.band-plum .how-num { background: #e8c98f; color: #3b244d; }
+.band-plum .how-facts { color: #f1e9f4; }
+.band-plum .text-link { color: #ffffff; }
+.home-how.band { padding-top: 56px; padding-bottom: 60px; margin-top: 40px; }
+/* Instagram on a soft lilac, so the page never ends on plain cream before the plum footer. */
+.ig-section {
+  background:
+    radial-gradient(50% 80% at 100% 0%, rgb(216 203 224 / .55), transparent 62%),
+    #f3ecf5;
+}
+
+/* Section headings: a short line on each side of the small label, and a faint lotus behind the title. */
+.sec-head { position: relative; isolation: isolate; }
+.sec-head .eyebrow::before, .sec-head .eyebrow::after { content: ""; width: 26px; height: 1px; background: currentColor; opacity: .45; }
+@media (min-width: 760px) {
+  .sec-head::before {
+    content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; width: 150px; height: 150px; transform: translate(-50%, -50%);
+    background: url("/decor/lotus.svg") center / contain no-repeat; opacity: .07; pointer-events: none;
+  }
+  .band-plum .sec-head::before { filter: brightness(0) invert(1); opacity: .06; }
+}
+
+/* Categories: rows of up to 4 on small laptops and up to 6 on wide ones (set by HomeCollections), bigger tiles. */
+.rail { --per: var(--per4, 4); --last: var(--last4, 3); }
+@media (min-width: 1100px) {
+  .rail { --per: var(--per6, 6); --last: var(--last6, 3); --g: clamp(160px, (min(100vw - 120px, 1560px) - (var(--per) - 1) * var(--gap)) / var(--per), 250px); }
+  .rail[data-short]:not([data-short-w]) .gap-lotus { display: none; }
+  .rail[data-short-w] .gap-lotus {
+    display: block; bottom: 44px;
+    width: calc((var(--per) - var(--last)) * (var(--g) + var(--gap)) / 2 - var(--gap));
+    height: calc(var(--g) * 1.25);
+    background-position: 50% 24%, 50% 76%; background-size: 40px auto, 40px auto;
+  }
+  .home-cols.wrap { max-width: 1640px; }
+}
+/* The side lotus patterns only where there is room for them. */
+@media (min-width: 1100px) and (max-width: 1599px) { .rail-track::before, .rail-track::after { display: none; } }
+
+/* New arrivals: the four cards share the full width (no half-empty row with an arrow). */
+@media (min-width: 760px) {
+  .arrivals .arrival-mobile-track { grid-auto-columns: min(420px, calc((100% - 3 * 20px) / 4)); gap: 20px; justify-content: safe center; }
+}
+/* How ordering works: the five steps across a wider row. */
+@media (min-width: 1100px) {
+  .home-how.wrap { max-width: 1480px; padding-left: clamp(20px, 4vw, 72px); padding-right: clamp(20px, 4vw, 72px); }
+  .band-plum .how-steps li { padding: 22px; }
+}
+
+/* Cards with depth on laptops (phones keep their flat, measured look): a lilac edge, a soft shadow, a small lift. */
+@media (min-width: 760px) {
+  .col-card-stage, .mv-media { border: 1px solid #eadff0; box-shadow: 0 14px 28px -24px rgb(54 32 68 / .55); transition: transform .25s ease, box-shadow .25s ease; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .col-card:hover .col-card-stage, .arrival-mobile-card:hover .mv-media { transform: translateY(-4px); box-shadow: 0 22px 38px -24px rgb(54 32 68 / .6); }
+  }
+  .garment { box-shadow: 0 18px 34px -20px rgb(58 26 66 / .5), 0 2px 6px rgb(58 26 66 / .08); outline: 3px solid rgb(255 255 255 / .7); outline-offset: -3px; }
+}
+
+/* ---------- Collections (/collections): a bento with no holes ---------- */
+.collections-index .ci-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 210px; gap: 12px; }
+.collections-index .ci-grid > li { min-width: 0; }
+.collections-index .ci-grid > li[data-big] { grid-column: 1 / -1; grid-row: span 1; }
+.collections-index .ci-grid > li[data-big] .ci-card { min-height: 0; }
+.collections-index .ci-grid > li[data-span-m] { grid-column: 1 / -1; }
+.collections-index .ci-grid > li[data-big], .collections-index .ci-grid > li[data-span-m] { --fit-y: 28%; }
+.ci-card { position: relative; height: 100%; overflow: hidden; border-radius: 16px; isolation: isolate; background: #efe7f2; box-shadow: 0 16px 30px -24px rgb(54 32 68 / .6); }
+.ci-card .ci-photo { position: absolute; inset: 0; z-index: -2; aspect-ratio: auto; border-radius: 0; }
+.ci-card .ci-photo img { object-position: center var(--fit-y, 22%); }
+.ci-card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgb(38 22 47 / .78), rgb(38 22 47 / .22) 38%, transparent 60%); pointer-events: none; }
+.ci-text { position: absolute; left: 14px; right: 14px; bottom: 12px; display: flex; flex-direction: column; gap: 2px; }
+.ci-card .ci-name { margin: 0; color: #ffffff; font-size: 17px; font-weight: 700; text-shadow: 0 1px 8px rgb(30 14 38 / .4); }
+.ci-card .ci-meta { color: rgb(255 255 255 / .86); font-size: 12.5px; }
+.ci-go { display: none; }
+@media (min-width: 760px) {
+  .collections-index .ci-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: clamp(220px, 24vw, 330px); gap: 18px; }
+  .collections-index .ci-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+  .collections-index .ci-grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .collections-index .ci-grid > li[data-big] { grid-column: span 2; grid-row: span 2; }
+  .collections-index .ci-grid > li[data-span-m] { grid-column: auto; }
+  .collections-index .ci-grid > li[data-span="2"] { grid-column: span 2; }
+  .collections-index .ci-grid > li[data-span="3"] { grid-column: 1 / -1; }
+  .ci-text { left: 22px; right: 22px; bottom: 20px; gap: 4px; }
+  .ci-card .ci-name { font-size: clamp(19px, 1.6vw, 24px); }
+  .ci-card .ci-meta { font-size: 14px; }
+  li[data-big] .ci-card .ci-name { font-size: clamp(26px, 2.4vw, 38px); }
+  /* "Shop now" slides up on hover. */
+  .ci-go {
+    display: inline-flex; position: absolute; right: 22px; bottom: 22px; padding: 8px 14px; border-radius: 999px;
+    background: #ffffff; color: var(--plum); font-size: 13px; font-weight: 700; opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s;
+  }
+  .ci-card:hover .ci-go, .ci-card:focus-visible .ci-go { opacity: 1; transform: none; }
+}
+
+/* ---------- Filter sidebar (laptops, 1100px and up): Shop and the collection pages ---------- */
+.filter-side { display: none; }
+@media (min-width: 1100px) {
+  .shop-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .filter-chip-m { display: none; }
+  .filter-side {
+    position: sticky; top: calc(var(--nav, 64px) + 16px); display: flex; flex-direction: column; gap: 18px;
+    max-height: calc(100vh - var(--nav, 64px) - 32px); overflow-y: auto; scrollbar-width: thin;
+    padding: 18px 18px 20px; border: 1px solid #eadff0; border-radius: 14px; background: #ffffff;
+    box-shadow: 0 16px 30px -26px rgb(54 32 68 / .55);
+  }
+  .filter-side-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid rgb(54 32 68 / .08); }
+  .filter-side-head strong { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
+  .filter-side-clear { padding: 4px 0; border: 0; background: none; color: var(--plum); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .filter-side-group h3 { margin: 0 0 8px; font-family: var(--sans); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgb(54 32 68 / .62); }
+  .filter-side-list { display: flex; flex-direction: column; }
+  .filter-side-list button {
+    display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 6px; margin: 0 -6px; border: 0; border-radius: 8px;
+    background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  }
+  .filter-side-list button:hover { background: var(--lilac-soft); }
+  .filter-side-list button.on { font-weight: 700; color: var(--plum); }
+  .filter-side-dot { flex: none; width: 16px; height: 16px; border: 1.5px solid rgb(54 32 68 / .35); border-radius: 50%; }
+  .filter-side-list button.on .filter-side-dot { border: 5px solid var(--plum); }
+  .filter-side-boxes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filter-side-boxes button {
+    min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid rgb(54 32 68 / .22); border-radius: 8px;
+    background: #ffffff; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .filter-side-boxes button:hover { border-color: var(--plum); }
+  .filter-side-boxes button.on { border-color: var(--plum); background: var(--plum); color: #ffffff; }
+  /* Next to the sidebar the sort sits alone on the right, over the dresses. */
+  .shop-main .filter-row { justify-content: flex-end; }
+  .collection-page .shop-main .grid.wide { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1400px) { .collection-page .shop-main .grid.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1700px) { .collection-page .shop-main .grid.wide { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* Short laptop screens: the sidebar scrolls with the page instead of in a box of its own. */
+@media (min-width: 1100px) and (max-height: 900px) { .filter-side { position: static; max-height: none; overflow: visible; } }

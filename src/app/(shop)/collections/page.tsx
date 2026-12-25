@@ -33,21 +33,29 @@ export default async function CollectionsPage() {
   });
   // A new, still empty collection stays out of the shop until it has a dress (admin still lists it).
   const shown = cards.filter((c) => c.count);
+  // A bento with no holes: the first collection is a big tile; the last stretches to close its row. Laptops use
+  // three columns (the big tile takes two columns and two rows), phones two (the big tile takes the whole row).
+  const n = shown.length;
+  const spanWide = (i: number) => (i === n - 1 && n > 2 ? ((n % 3) === 1 ? 3 : (n % 3) === 2 ? 2 : undefined) : undefined);
+  const spanPhone = (i: number) => (i === n - 1 && n > 2 && (n - 1) % 2 === 1 ? 2 : undefined);
 
   return (
     <main className="collection-page collections-index wrap">
       <h1 className="sr-only">Collections</h1>
       <PageBar title="Collections" count={shown.length} back="/" unit="collection" />
       {shown.length ? (
-        <ul className="ci-grid">
-          {shown.map((c) => (
-            <li key={c.slug}>
+        <ul className="ci-grid" data-count={Math.min(n, 3)}>
+          {shown.map((c, i) => (
+            <li key={c.slug} data-big={i === 0 && n > 2 ? "" : undefined} data-span={spanWide(i)} data-span-m={spanPhone(i)}>
               <Link className="ci-card" href={`/collections/${encodeURIComponent(c.slug)}`}>
                 <span className="ci-photo">{c.photo && <img src={c.photo} alt="" loading="lazy" decoding="async" />}</span>
+                <span className="ci-text">
                 <span className="ci-name">{c.name}</span>
                 <span className="ci-meta">
                   {c.count} {c.count === 1 ? "dress" : "dresses"}{c.from ? ` · from ${rupees(c.from)}` : ""}
                 </span>
+                </span>
+                <span className="ci-go" aria-hidden="true">Shop now →</span>
               </Link>
             </li>
           ))}

@@ -30,14 +30,19 @@ export function HomeCollections({ collections }: { collections: HomeCollection[]
   // Cards in each last row: when it is short, lotus motifs fill the empty room on its two sides.
   const last = hangs.length - (rows - 1) * perRow;
   const lastPhone = hangs.length - (rowsPhone - 1) * perRowPhone;
+  // Wide laptops (1100px and up): rows of up to 6, kept even the same way (6 → one row, 7 → 4 + 3, 8 → 4 + 4).
+  const rowsWide = Math.ceil(hangs.length / 6);
+  const perRowWide = Math.max(1, Math.ceil(hangs.length / Math.max(rowsWide, 1)));
+  const lastWide = hangs.length - (rowsWide - 1) * perRowWide;
 
   return (
     <nav
       className="rail"
       aria-label="Collections"
       data-short={rows > 1 && last < perRow ? "" : undefined}
+      data-short-w={rowsWide > 1 && lastWide < perRowWide ? "" : undefined}
       data-short-m={rowsPhone > 1 && lastPhone < perRowPhone ? lastPhone : undefined}
-      style={{ "--per": perRow, "--last": last, "--per-m": perRowPhone, "--last-m": lastPhone } as CSSProperties}
+      style={{ "--per4": perRow, "--last4": last, "--per6": perRowWide, "--last6": lastWide, "--per-m": perRowPhone, "--last-m": lastPhone } as CSSProperties}
     >
       <div className="rail-track">
         <span className="gap-lotus" aria-hidden="true" />

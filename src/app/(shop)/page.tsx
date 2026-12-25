@@ -61,7 +61,7 @@ export default async function HomePage() {
 
       <main>
 
-        <section className="collections home-cols wrap" id="collections">
+        <section className="collections home-cols band band-lilac wrap" id="collections">
           <header className="sec-head">
             <p className="eyebrow">Shop by categories</p>
             <h2 className="title">Select your <em>style.</em></h2>
@@ -100,7 +100,7 @@ export default async function HomePage() {
         )}
 
         {/* How ordering works: the same steps as /help, and only the promises written in admin (Shop details). */}
-        <section className="home-how wrap" id="how-to-order">
+        <section className="home-how band band-plum wrap" id="how-to-order">
           <header className="sec-head">
             <p className="eyebrow">How ordering works</p>
             <h2 className="title">Order in a few <em>taps.</em></h2>
