@@ -5,7 +5,6 @@ import { rupees } from "@/lib/format";
 import { coverOf } from "@/lib/quick-view";
 import { filterShop, NO_FILTER, priceSteps, shopQueryString, sizeOptions, SORTS, type ShopQuery, type ShopSort } from "@/lib/shop-filter";
 import { ColCard } from "./CollectionBrowser";
-import { FilterSidebar } from "./FilterSidebar";
 import { FilterIcon } from "./icons";
 import { PageBar } from "./PageBar";
 import { PickMenu } from "./PickMenu";
@@ -68,18 +67,7 @@ export function ShopAll({ ranked, collections, initial }: {
         })}
       </div>
 
-      <div className="shop-layout">
-      <FilterSidebar
-        canClear={Boolean(filtered)}
-        onClear={clear}
-        groups={[
-          { title: "Category", value: q.collection, options: categoryOptions, onChange: pickCollection },
-          { title: "Size", value: q.size, options: sizeChoices, onChange: (v) => change({ size: v }), boxes: true },
-          { title: "Price", value: q.max ? String(q.max) : "", options: priceChoices, onChange: (v) => change({ max: Number(v) || 0 }) },
-        ]}
-      />
-      <div className="shop-main">
-      {/* A row of small filters; each names itself until something is picked. Laptops keep only the sort here. */}
+      {/* A row of small filters; each names itself until something is picked. */}
       <div className="filter-row">
         <PickMenu
           label="Sort by"
@@ -93,7 +81,6 @@ export function ShopAll({ ranked, collections, initial }: {
         <PickMenu
           label="Category"
           variant="chip"
-          className="filter-chip-m"
           emptyLabel="Category"
           value={q.collection}
           options={categoryOptions}
@@ -102,7 +89,6 @@ export function ShopAll({ ranked, collections, initial }: {
         <PickMenu
           label="Size"
           variant="chip"
-          className="filter-chip-m"
           emptyLabel="Size & Fit"
           value={q.size}
           options={sizeChoices}
@@ -111,7 +97,6 @@ export function ShopAll({ ranked, collections, initial }: {
         <PickMenu
           label="Price"
           variant="chip"
-          className="filter-chip-m"
           emptyLabel="Price"
           align="end"
           value={q.max ? String(q.max) : ""}
@@ -134,8 +119,6 @@ export function ShopAll({ ranked, collections, initial }: {
           <button type="button" className="btn small" onClick={clear}>Show all dresses</button>
         </div>
       )}
-      </div>
-      </div>
     </>
   );
 }
