@@ -83,7 +83,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
               {/* The shop owner's way in (asks for the username and password); kept out of the shoppers' nav bar. */}
               <Link className="footer-owner" href="/admin" prefetch={false}>Shop owner login</Link>
             </p>
-            <p className="footer-credit">Developed by Elzion Tech.</p>
+            <p className="footer-credit">Developed by elzion Tech.</p>
           </div>
         </div>
       </footer>    </ShopFrame>
