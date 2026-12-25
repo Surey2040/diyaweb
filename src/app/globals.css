@@ -3546,16 +3546,9 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
     #f3ecf5;
 }
 
-/* Section headings: a short line on each side of the small label, and a faint lotus behind the title. */
+/* Section headings: a short line on each side of the small label. */
 .sec-head { position: relative; isolation: isolate; }
 .sec-head .eyebrow::before, .sec-head .eyebrow::after { content: ""; width: 26px; height: 1px; background: currentColor; opacity: .45; }
-@media (min-width: 760px) {
-  .sec-head::before {
-    content: ""; position: absolute; left: 50%; top: 50%; z-index: -1; width: 150px; height: 150px; transform: translate(-50%, -50%);
-    background: url("/decor/lotus.svg") center / contain no-repeat; opacity: .07; pointer-events: none;
-  }
-  .band-plum .sec-head::before { filter: brightness(0) invert(1); opacity: .06; }
-}
 
 /* Categories: rows of up to 4 on small laptops and up to 6 on wide ones (set by HomeCollections), bigger tiles. */
 .rail { --per: var(--per4, 4); --last: var(--last4, 3); }
