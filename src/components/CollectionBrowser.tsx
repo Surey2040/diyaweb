@@ -83,6 +83,17 @@ export function CollectionBrowser({
           <span className="col-banner-count">{totalCount} {totalCount === 1 ? "piece" : "pieces"}</span>
         </div>
       </section>
+      <div className="shop-layout">
+      <FilterSidebar
+        canClear={Boolean(size || max || activeSub !== "all")}
+        onClear={() => { setQ({ ...NO_FILTER, sort: q.sort }); selectSub("all"); }}
+        groups={[
+          { title: "Style", value: activeSub, options: styleChoices, onChange: selectSub },
+          { title: "Size", value: size, options: sizeChoices, onChange: (v) => setQ({ ...q, size: v }), boxes: true },
+          { title: "Price", value: max ? String(max) : "", options: priceChoices, onChange: (v) => setQ({ ...q, max: Number(v) || 0 }) },
+        ]}
+      />
+      <div className="shop-main">
       {config && (
         // Filter buttons (the picked one pressed), not tabs: the grid below is the same list, filtered.
         <div className="ajio-strip" role="group" aria-label="Varieties in this collection">
@@ -118,17 +129,6 @@ export function CollectionBrowser({
         </div>
       )}
 
-      <div className="shop-layout">
-      <FilterSidebar
-        canClear={Boolean(size || max || activeSub !== "all")}
-        onClear={() => { setQ({ ...NO_FILTER, sort: q.sort }); selectSub("all"); }}
-        groups={[
-          { title: "Style", value: activeSub, options: styleChoices, onChange: selectSub },
-          { title: "Size", value: size, options: sizeChoices, onChange: (v) => setQ({ ...q, size: v }), boxes: true },
-          { title: "Price", value: max ? String(max) : "", options: priceChoices, onChange: (v) => setQ({ ...q, max: Number(v) || 0 }) },
-        ]}
-      />
-      <div className="shop-main">
       <div className="filter-row">
         <PickMenu
           label="Sort by"
