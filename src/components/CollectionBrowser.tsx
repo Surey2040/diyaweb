@@ -8,6 +8,7 @@ import { cardFromSlide, coverOf, discountPercent, isPlainClick } from "@/lib/qui
 import { filterShop, NO_FILTER, priceSteps, sizeOptions, SORTS, type ShopQuery, type ShopSort } from "@/lib/shop-filter";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { toggleLike, useBag } from "./bag-store";
+import { FilterSidebar } from "./FilterSidebar";
 import { FilterIcon, HeartIcon } from "./icons";
 import { PageBar } from "./PageBar";
 import { PickMenu } from "./PickMenu";
@@ -68,6 +69,7 @@ export function CollectionBrowser({
   const cardLine = activeObj ? activeObj.bannerLine || "" : card.line;
   const sizeChoices = [{ value: "", label: "Any size" }, ...sizes.map((s) => ({ value: s, label: `Size ${s}` }))];
   const priceChoices = [{ value: "", label: "Any price" }, ...steps.map((s) => ({ value: String(s), label: `Up to ${rupees(s)}` }))];
+  const styleChoices = config ? [{ value: "all", label: "All styles" }, ...config.items.map((s) => ({ value: s.slug, label: s.name }))] : [];
 
   return (
     <>
@@ -81,6 +83,17 @@ export function CollectionBrowser({
           <span className="col-banner-count">{totalCount} {totalCount === 1 ? "piece" : "pieces"}</span>
         </div>
       </section>
+      <div className="shop-layout">
+      <FilterSidebar
+        canClear={Boolean(size || max || activeSub !== "all")}
+        onClear={() => { setQ({ ...NO_FILTER, sort: q.sort }); selectSub("all"); }}
+        groups={[
+          { title: "Style", value: activeSub, options: styleChoices, onChange: selectSub },
+          { title: "Size", value: size, options: sizeChoices, onChange: (v) => setQ({ ...q, size: v }), boxes: true },
+          { title: "Price", value: max ? String(max) : "", options: priceChoices, onChange: (v) => setQ({ ...q, max: Number(v) || 0 }) },
+        ]}
+      />
+      <div className="shop-main">
       {config && (
         // Filter buttons (the picked one pressed), not tabs: the grid below is the same list, filtered.
         <div className="ajio-strip" role="group" aria-label="Varieties in this collection">
@@ -130,6 +143,7 @@ export function CollectionBrowser({
           <PickMenu
             label="Size"
             variant="chip"
+            className="filter-chip-m"
             emptyLabel="Size & Fit"
             value={size}
             options={sizeChoices}
@@ -140,6 +154,7 @@ export function CollectionBrowser({
           <PickMenu
             label="Price"
             variant="chip"
+            className="filter-chip-m"
             emptyLabel="Price"
             align="end"
             value={max ? String(max) : ""}
@@ -163,6 +178,8 @@ export function CollectionBrowser({
       ) : (
         <p className="empty">{size || max ? "No dress matches these filters right now." : "Nothing here right now. Try another variety above or check back soon."}</p>
       )}
+      </div>
+      </div>
     </>
   );
 }
