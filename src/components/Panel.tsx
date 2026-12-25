@@ -3,9 +3,12 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CrossIcon } from "./icons";
 
-/** A side panel. The browser's own dialog keeps the keyboard inside it and closes it on Escape. */
-export function Panel({ title, open, left, edgeBag, tone, onClose, children }: {
-  title: string; open: boolean; left?: boolean; edgeBag?: boolean;
+/**
+ * A side panel, or with `full` a page over the whole screen that draws its own top bar (the bag). The browser's
+ * own dialog keeps the keyboard inside it and closes it on Escape.
+ */
+export function Panel({ title, open, left, edgeBag, full, tone, onClose, children }: {
+  title: string; open: boolean; left?: boolean; edgeBag?: boolean; full?: boolean;
   /** "dark": the plum panel (the menu). */
   tone?: "dark";
   onClose: () => void; children: ReactNode;
@@ -22,7 +25,7 @@ export function Panel({ title, open, left, edgeBag, tone, onClose, children }: {
   return (
     <dialog
       ref={ref}
-      className={`panel${left ? " left" : ""}${edgeBag ? " has-edge-bag" : ""}${tone === "dark" ? " dark" : ""}`}
+      className={`panel${full ? " full" : ""}${left ? " left" : ""}${edgeBag ? " has-edge-bag" : ""}${tone === "dark" ? " dark" : ""}`}
       aria-labelledby={titleId}
       // Moving from one panel to another also fires this, after the new one is open.
       onClose={() => { if (open) onClose(); }}
@@ -33,10 +36,14 @@ export function Panel({ title, open, left, edgeBag, tone, onClose, children }: {
       }}
     >
       <div className="panel-surface">
-        <div className="panel-head">
-          <h2 id={titleId}>{title}</h2>
-          <button type="button" className="icon-btn lilac" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}><CrossIcon /></button>
-        </div>
+        {full ? (
+          <h2 id={titleId} className="sr-only">{title}</h2>
+        ) : (
+          <div className="panel-head">
+            <h2 id={titleId}>{title}</h2>
+            <button type="button" className="icon-btn lilac" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}><CrossIcon /></button>
+          </div>
+        )}
         {open && children}
       </div>
       {edgeBag && (

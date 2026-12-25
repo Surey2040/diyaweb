@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { submitOrder } from "@/app/actions";
 import { priceText, rupees } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
-import { cardFromSlide, availableSizesOf, coverOf, fewLeftFor, isFreeSize } from "@/lib/quick-view";
+import { discountPercent, fewLeftFor } from "@/lib/quick-view";
 import { BAG_FULL, MAX_PIECES } from "@/lib/order-rules";
-import { addToBag, changeLine, freeSizeCard, removeOrdered, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
-import { HeartIcon, SparkleIcon } from "./icons";
+import { changeLine, freeSizeCard, removeOrdered, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
+import { ArrowLeftIcon, ChevronDownIcon, CrossIcon, HeartIcon, SparkleIcon, TrashIcon, TruckIcon } from "./icons";
 import { rememberMyOrder } from "./my-orders";
 import { Photo } from "./Photo";
-import { useDeliveryRules, useQuickView, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
+import { useDeliveryRules, useOpenPanel, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
 
 const CHECKOUT = "diya-checkout";
 
@@ -38,22 +38,45 @@ function forgetCheckoutKey() {
   try { sessionStorage.removeItem(CHECKOUT); } catch { /* nothing kept */ }
 }
 
+const lineKey = (l: BagLine) => `${l.id}-${l.size}`;
+
+/** The bag page's own top bar: back on the left, then a title or the Items / Price Details tabs. */
+function BagHead({ back, label, children }: { back: () => void; label: string; children: ReactNode }) {
+  return (
+    <div className="bagp-head">
+      <button type="button" className="bagp-back" aria-label={label} onClick={back}><ArrowLeftIcon /></button>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The bag, as a page of its own (it covers the whole screen, on phones and laptops): a bar with Items and Price
+ * Details, one row to tick or untick every dress (with Move to likes and Remove for the ticked ones), a card per
+ * dress (size and quantity to change, price with the old price and the saving), the bill, and Place Order for the
+ * ticked dresses only. Then the name and phone, then the saved order.
+ */
 export function BagPanel({ onClose }: { onClose: () => void }) {
   const { bag: savedBag, likes, cards: savedCards } = useBag();
   // "Buy now" checks out one dress on its own; the bag stays as it is.
   const buyNow = useBuyNow();
   const [step, setStep] = useState<"bag" | "details">("bag");
-  // The lines as they were when the shopper pressed "Order these": the form shows, totals and sends exactly these,
+  // The lines as they were when the shopper pressed Place Order: the form shows, totals and sends exactly these,
   // even if another tab changes the bag meanwhile (what it adds stays in the bag for later).
   const [checkout, setCheckout] = useState<BagLine[] | null>(null);
+  const inForm = step === "details" || Boolean(buyNow);
   const bag = buyNow ? [buyNow.line] : step === "details" && checkout ? checkout : savedBag;
   const cards = buyNow ? { ...savedCards, [buyNow.card.id]: buyNow.card } : savedCards;
   const catalog = useShopCatalog();
   const rules = useDeliveryRules();
-  const openQuickView = useQuickView();
+  const openPanel = useOpenPanel();
   const [error, setError] = useState("");
   const [unsizedId, setUnsizedId] = useState<number | null>(null);
-  const [pickingUpsell, setPickingUpsell] = useState<string | null>(null);
+  // Dresses the shopper unticked (by id and size): everything else in stock is ordered. A new line starts ticked.
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const [tab, setTab] = useState<"items" | "price">("items");
+  const priceRef = useRef<HTMLElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const [placed, setPlaced] = useState<{ code: string; statusPath: string; whatsapp: string | null } | null>(null);
   const [sending, startSending] = useTransition();
   const whatsapp = useShopWhatsapp();
@@ -69,105 +92,99 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
 
   if (placed) {
     return (
-      <div className="bag-done" role="status">
-        <span className="bag-done-icon" aria-hidden="true"><SparkleIcon /></span>
-        <span className="bag-done-label">Order saved</span>
-        <p className="bag-done-code">{placed.code}</p>
-        <p className="bag-done-text">
-          {placed.whatsapp
-            ? "Your pieces are kept for you. Send it on WhatsApp so we can confirm it and plan delivery."
-            : "Your pieces are kept for you. We will call you shortly to confirm it."}
-        </p>
-        {placed.whatsapp && (
-          <a className="bag-cta" href={placed.whatsapp} target="_blank" rel="noopener">
-            Send on WhatsApp <span aria-hidden="true">↗</span>
-          </a>
-        )}
-        {/* Its own private page (status, pieces, total); the WhatsApp message carries the same link. */}
-        <a className="bag-done-status" href={placed.statusPath} target="_blank" rel="noopener">See your order status</a>
+      <div className="bagp">
+        <BagHead back={onClose} label="Close"><strong className="bagp-title">Order saved</strong></BagHead>
+        <div className="bagp-body bagp-narrow">
+          <div className="bag-done" role="status">
+            <span className="bag-done-icon" aria-hidden="true"><SparkleIcon /></span>
+            <span className="bag-done-label">Order saved</span>
+            <p className="bag-done-code">{placed.code}</p>
+            <p className="bag-done-text">
+              {placed.whatsapp
+                ? "Your pieces are kept for you. Send it on WhatsApp so we can confirm it and plan delivery."
+                : "Your pieces are kept for you. We will call you shortly to confirm it."}
+            </p>
+            {placed.whatsapp && (
+              <a className="bag-cta" href={placed.whatsapp} target="_blank" rel="noopener">
+                Send on WhatsApp <span aria-hidden="true">↗</span>
+              </a>
+            )}
+            {/* Its own private page (status, pieces, total); the WhatsApp message carries the same link. */}
+            <a className="bag-done-status" href={placed.statusPath} target="_blank" rel="noopener">See your order status</a>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!bag.length) {
     return (
-      <div className="bag-empty">
-        <div className="bag-empty-halo" aria-hidden="true">
-          <img src="/bag-icon.webp" alt="" width={72} height={90} />
+      <div className="bagp">
+        <BagHead back={onClose} label="Close bag"><strong className="bagp-title">Bag</strong></BagHead>
+        <div className="bagp-body bagp-narrow">
+          <div className="bag-empty">
+            <div className="bag-empty-halo" aria-hidden="true">
+              <img src="/bag-icon.webp" alt="" width={72} height={90} />
+            </div>
+            <h3>Your bag is waiting.</h3>
+            <p>Tap any dress you like to start building your look.</p>
+            <Link className="bag-cta" href="/shop" onClick={onClose}>
+              Shop all dresses <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
         </div>
-        <h3>Your bag is waiting.</h3>
-        <p>Tap any dress you like to start building your look.</p>
-        <Link className="bag-cta" href="/shop" onClick={onClose}>
-          Shop all dresses <span aria-hidden="true">↗</span>
-        </Link>
       </div>
     );
   }
 
-  // One checked list for what is shown, totalled and sent. A line with no dress details (never expected, but
-  // possible with an old saved bag) is shown as unavailable, never charged and never sent.
+  // One checked list for what is shown. A line with no dress details (never expected, but possible with an old
+  // saved bag) is shown as unavailable, never charged and never sent.
   const lines = bag.flatMap((line) => {
     const card = cards[line.id];
     return card ? [{ line, card }] : [];
   });
   const missing = bag.filter((line) => !cards[line.id]);
-  const count = lines.reduce((sum, { line }) => sum + line.qty, 0);
-  const fullyPriced = lines.every(({ card }) => card.price > 0);
-  const subtotal = lines.reduce((sum, { line, card }) => sum + card.price * line.qty, 0);
+  // What is totalled and sent: in the form, every line (they were picked already); in the bag, the ticked ones.
+  const pickable = lines.filter(({ card }) => card.inStock);
+  const chosen = inForm ? lines : pickable.filter(({ line }) => !unticked.includes(lineKey(line)));
+  const allTicked = pickable.length > 0 && chosen.length === pickable.length;
+  const count = chosen.reduce((sum, { line }) => sum + line.qty, 0);
+  const bagPieces = savedBag.reduce((sum, l) => sum + l.qty, 0);
+  const fullyPriced = chosen.length > 0 && chosen.every(({ card }) => card.price > 0);
+  const subtotal = chosen.reduce((sum, { line, card }) => sum + card.price * line.qty, 0);
+  // The shop's own crossed-out prices, from today's catalog.
+  const slideOf = (id: number) => catalog.find((s) => s.productId === id);
+  const mrpOf = (id: number, price: number) => {
+    const mrp = slideOf(id)?.mrp ?? 0;
+    return mrp > price ? mrp : price;
+  };
+  const totalMrp = chosen.reduce((sum, { line, card }) => sum + mrpOf(card.id, card.price) * line.qty, 0);
   const DELIVERY_FEE = rules.deliveryFee;
   const FREE_SHIP = rules.freeDeliveryFrom;
-  // The "add more for free delivery" bar only makes sense when there is a fee and a free-delivery total.
   const showShipBar = fullyPriced && DELIVERY_FEE > 0 && FREE_SHIP > 0;
   const remaining = showShipBar ? Math.max(0, FREE_SHIP - subtotal) : 0;
-  const shipPct = showShipBar ? Math.min(100, Math.round((subtotal / FREE_SHIP) * 100)) : 100;
   const deliveryFee = deliveryFor(subtotal, fullyPriced, rules);
   const grandTotal = subtotal + deliveryFee;
 
-  const preferredBagSize = [...lines].reverse().find(({ line }) => Boolean(line.size))?.line.size ?? "";
-
-  // Dresses in the shopper's size that would unlock free delivery.
-  const upsells = showShipBar && remaining > 0
-    ? catalog
-        .filter((item) => {
-          const id = item.productId;
-          const p = item.price ?? 0;
-          return id !== undefined && p > 0 && p < FREE_SHIP && !item.soldOut && !bag.some((b) => b.id === id);
-        })
-        .sort((a, b) => {
-          if (preferredBagSize) {
-            // A free-size dress fits too.
-            const fits = (i: typeof a) => isFreeSize(i.sizes) || availableSizesOf(i.sizes, i.soldOutSizes).includes(preferredBagSize);
-            const aHas = fits(a) ? 0 : 1;
-            const bHas = fits(b) ? 0 : 1;
-            if (aHas !== bHas) return aHas - bHas;
-          }
-          return (a.price ?? 999) - (b.price ?? 999);
-        })
-        .slice(0, 4)
-    : [];
-
-  function goToDetails() {
-    if (missing.length) return setError("Remove the dress that is no longer available to go on.");
-    if (!lines.length) return;
+  function placeOrder() {
+    if (!chosen.length) return setError("Tick the dresses you want to order.");
     // A bag saved before the limit (or filled in two tabs at once) can hold more than one order may: say so here.
     if (count > MAX_PIECES) return setError(BAG_FULL);
-    const sold = lines.find(({ card }) => !card.inStock);
-    const unsized = lines.find(({ line, card }) => card.sizes.length > 0 && !card.sizes.includes(line.size));
+    const unsized = chosen.find(({ line, card }) => card.sizes.length > 0 && !card.sizes.includes(line.size));
     // The last few pieces of a size are asked for on WhatsApp, not ordered from the bag.
-    const few = whatsapp ? lines.find(({ line, card }) => fewLeftFor(card, line.size) > 0) : undefined;
-    if (sold) return setError(`${sold.card.name} is sold out. Remove it to go on.`);
+    const few = whatsapp ? chosen.find(({ line, card }) => fewLeftFor(card, line.size) > 0) : undefined;
     if (few) {
       const n = fewLeftFor(few.card, few.line.size);
-      return setError(`Only ${n} left of ${few.card.name}${few.line.size ? `, size ${few.line.size}` : ""}. Remove it and ask us on WhatsApp, we will keep it for you.`);
+      return setError(`Only ${n} left of ${few.card.name}${few.line.size ? `, size ${few.line.size}` : ""}. Untick it and ask us on WhatsApp, we will keep it for you.`);
     }
     if (unsized) {
-      setError("");
+      setError(`Pick a size for ${unsized.card.name}.`);
       setUnsizedId(unsized.card.id);
       return;
     }
     setError("");
     setUnsizedId(null);
-    setCheckout(lines.map(({ line }) => line));
+    setCheckout(chosen.map(({ line }) => line));
     setStep("details");
   }
 
@@ -193,290 +210,233 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   }
 
   // A Buy now is always the form: its one dress is never edited in the bag view (that would change the real bag).
-  if (step === "details" || buyNow) {
+  if (inForm) {
+    const back = buyNow ? onClose : () => { setError(""); setStep("bag"); };
     return (
-      <form className="bag-form" onSubmit={(e) => { e.preventDefault(); send(new FormData(e.currentTarget)); }}>
-        {/* What is being ordered, with delivery and total: the same lines the order will hold. */}
-        <div className="bag-summary">
-          {lines.map(({ line, card }) => (
-            <div className="bag-summary-row" key={`${line.id}-${line.size}`}>
-              <span>{card.name}{line.size ? ` · ${line.size}` : freeSizeCard(card) ? " · Free size" : ""}{line.qty > 1 ? ` × ${line.qty}` : ""}</span>
-              <span>{card.price > 0 ? rupees(card.price * line.qty) : priceText(card.price)}</span>
+      <div className="bagp">
+        <BagHead back={back} label={buyNow ? "Cancel" : "Back to bag"}><strong className="bagp-title">{buyNow ? "Buy now" : "Your details"}</strong></BagHead>
+        <div className="bagp-body bagp-narrow">
+          <form className="bag-form" onSubmit={(e) => { e.preventDefault(); send(new FormData(e.currentTarget)); }}>
+            {/* What is being ordered, with delivery and total: the same lines the order will hold. */}
+            <div className="bag-summary">
+              {lines.map(({ line, card }) => (
+                <div className="bag-summary-row" key={lineKey(line)}>
+                  <span>{card.name}{line.size ? ` · ${line.size}` : freeSizeCard(card) ? " · Free size" : ""}{line.qty > 1 ? ` × ${line.qty}` : ""}</span>
+                  <span>{card.price > 0 ? rupees(card.price * line.qty) : priceText(card.price)}</span>
+                </div>
+              ))}
+              {fullyPriced && (
+                <>
+                  <div className="bag-summary-row">
+                    <span>Delivery</span>
+                    <span className={deliveryFee === 0 ? "bag-free" : undefined}>{deliveryFee === 0 ? "FREE" : rupees(deliveryFee)}</span>
+                  </div>
+                  <div className="bag-summary-row is-total">
+                    <span>Total payable</span>
+                    <strong>{rupees(grandTotal)}</strong>
+                  </div>
+                </>
+              )}
             </div>
-          ))}
-          {fullyPriced && (
-            <>
-              <div className="bag-summary-row">
-                <span>Delivery</span>
-                <span className={deliveryFee === 0 ? "bag-free" : undefined}>{deliveryFee === 0 ? "FREE" : rupees(deliveryFee)}</span>
+            <label>Your name<input name="name" autoComplete="name" required minLength={2} maxLength={80} placeholder="Priya S" /></label>
+            <label>
+              Phone number (WhatsApp)
+              <input name="phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} placeholder="98765 43210" aria-describedby="bag-phone-help" />
+              <small id="bag-phone-help" className="bag-field-help">10 digit mobile · outside India, start with + and country code</small>
+            </label>
+            <details className="bag-more">
+              <summary>+ Add delivery address or gift note (optional)</summary>
+              <div className="bag-more-fields">
+                <label>Delivery address<textarea name="address" autoComplete="street-address" rows={3} maxLength={400} placeholder="Flat, street, city, pincode" /></label>
+                <label>Gift or fit note<textarea name="note" rows={2} maxLength={400} placeholder="Gift note or fit request" /></label>
               </div>
-              <div className="bag-summary-row is-total">
-                <span>Total payable</span>
-                <strong>{rupees(grandTotal)}</strong>
-              </div>
-            </>
-          )}
+            </details>
+            {error && <p className="gentle-hint" role="status">{error}</p>}
+            <button className="bag-cta" disabled={sending}>{sending ? "Saving your order…" : "Confirm & send on WhatsApp ↗"}</button>
+            <p className="bag-note">
+              No payment now · We save your order and confirm stock on WhatsApp
+              {rules.paymentMethods && <><br />Pay by {rules.paymentMethods} after we confirm</>}
+            </p>
+          </form>
         </div>
-        <label>Your name<input name="name" autoComplete="name" required minLength={2} maxLength={80} placeholder="Priya S" /></label>
-        <label>
-          Phone number (WhatsApp)
-          <input name="phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} placeholder="98765 43210" aria-describedby="bag-phone-help" />
-          <small id="bag-phone-help" className="bag-field-help">10 digit mobile · outside India, start with + and country code</small>
-        </label>
-        <details className="bag-more">
-          <summary>+ Add delivery address or gift note (optional)</summary>
-          <div className="bag-more-fields">
-            <label>Delivery address<textarea name="address" autoComplete="street-address" rows={3} maxLength={400} placeholder="Flat, street, city, pincode" /></label>
-            <label>Gift or fit note<textarea name="note" rows={2} maxLength={400} placeholder="Gift note or fit request" /></label>
-          </div>
-        </details>
-        {error && <p className="gentle-hint" role="status">{error}</p>}
-        <button className="bag-cta" disabled={sending}>{sending ? "Saving your order…" : "Confirm & send on WhatsApp ↗"}</button>
-        <p className="bag-note">
-          No payment now · We save your order and confirm stock on WhatsApp
-          {rules.paymentMethods && <><br />Pay by {rules.paymentMethods} after we confirm</>}
-        </p>
-        {buyNow ? (
-          <button type="button" className="bag-back" onClick={onClose}>Cancel</button>
-        ) : (
-          <button type="button" className="bag-back" onClick={() => { setError(""); setStep("bag"); }}>← Back to bag</button>
-        )}
-      </form>
+      </div>
     );
   }
 
-  return (
-    <div className="bag-wrap">
-      {showShipBar && (
-        <div className={`bag-ship${remaining === 0 ? " unlocked" : ""}`}>
-          <div className="bag-ship-top">
-            {remaining === 0 ? (
-              <span><strong>Free delivery</strong> unlocked · {rupees(DELIVERY_FEE)} saved!</span>
-            ) : (
-              <span>Add <strong>{rupees(remaining)}</strong> more for free delivery (saves {rupees(DELIVERY_FEE)})</span>
-            )}
-            <small>{shipPct}%</small>
-          </div>
-          <div className="bag-ship-bar" aria-hidden="true">
-            <b style={{ width: `${shipPct}%` }} />
-          </div>
-        </div>
-      )}
+  const toggleAll = () => setUnticked(allTicked ? pickable.map(({ line }) => lineKey(line)) : []);
+  const tick = (line: BagLine, on: boolean) => {
+    const key = lineKey(line);
+    setError("");
+    setUnticked((old) => (on ? old.filter((k) => k !== key) : [...old, key]));
+  };
+  const moveToLikes = () => {
+    for (const { line, card } of chosen) {
+      // Likes full: that dress stays in the bag (a message says why).
+      if (!likes.includes(card.id) && !toggleLike(card)) return;
+      changeLine(line, null);
+    }
+  };
+  const removeChosen = () => {
+    if (!chosen.length) return;
+    if (!window.confirm(`Remove ${chosen.length === 1 ? "this dress" : `these ${chosen.length} dresses`} from your bag?`)) return;
+    removeOrdered(chosen.map(({ line }) => line));
+  };
+  const showTab = (to: "items" | "price") => {
+    setTab(to);
+    // The page scrolls inside the dialog: move that box so the part sits just under the top bar.
+    const part = to === "price" ? priceRef.current : topRef.current;
+    const box = part?.closest(".panel-surface");
+    if (!part || !box) return;
+    const top = to === "items" ? 0 : box.scrollTop + part.getBoundingClientRect().top - box.getBoundingClientRect().top - 68;
+    box.scrollTo({ top, behavior: "smooth" });
+  };
 
-      {upsells.length > 0 && (
-        <div className="bag-upsell" aria-label="Pair to unlock free shipping">
-          <div className="bag-upsell-head">
-            <span>Pair &amp; unlock free shipping</span>
-            <b>Saves {rupees(DELIVERY_FEE)}</b>
+  return (
+    <div className="bagp">
+      <BagHead back={onClose} label="Close bag">
+        <div className="bagp-tabs" role="group" aria-label="Bag sections">
+          <button type="button" className={tab === "items" ? "on" : undefined} aria-pressed={tab === "items"} onClick={() => showTab("items")}>Items</button>
+          <button type="button" className={tab === "price" ? "on" : undefined} aria-pressed={tab === "price"} onClick={() => showTab("price")}>Price Details</button>
+        </div>
+        <button type="button" className="bagp-icon bagp-likes" aria-label={`Open likes, ${likes.length} saved`} onClick={() => openPanel("likes")}>
+          <HeartIcon />{likes.length > 0 && <b>{likes.length}</b>}
+        </button>
+      </BagHead>
+
+      <div className="bagp-body bagp-grid">
+        <div className="bagp-main" ref={topRef}>
+          <div className="bagp-select">
+            <label className="bagp-all">
+              <input type="checkbox" checked={allTicked} disabled={!pickable.length} onChange={toggleAll} />
+              <span><strong>{chosen.length}/{lines.length} Items Selected</strong>{fullyPriced && <em> ({rupees(subtotal)})</em>}</span>
+            </label>
+            <button type="button" className="bagp-icon" aria-label="Move ticked dresses to likes" disabled={!chosen.length} onClick={moveToLikes}><HeartIcon /></button>
+            <button type="button" className="bagp-icon" aria-label="Remove ticked dresses from bag" disabled={!chosen.length} onClick={removeChosen}><TrashIcon /></button>
           </div>
-          <div className="bag-upsell-row">
-            {upsells.map((item) => {
-              const uCard = cardFromSlide(item);
-              const avail = availableSizesOf(item.sizes, item.soldOutSizes);
-              const matchedSize = preferredBagSize && avail.includes(preferredBagSize) ? preferredBagSize : "";
-              const isPicking = pickingUpsell === item.key;
-              const free = isFreeSize(item.sizes);
-              const cover = coverOf(item);
+
+          {showShipBar && (
+            <p className={`bagp-ship${remaining === 0 ? " is-free" : ""}`}>
+              {remaining === 0
+                ? <><strong>Free delivery</strong> on this order</>
+                : <>Add <strong>{rupees(remaining)}</strong> more for free delivery</>}
+            </p>
+          )}
+
+          <div className="bagp-list">
+            {lines.map(({ line, card }) => {
+              const slide = slideOf(card.id);
+              const ticked = card.inStock && !unticked.includes(lineKey(line));
+              const needsPick = unsizedId === card.id && card.sizes.length > 0 && !card.sizes.includes(line.size);
+              const mrp = mrpOf(card.id, card.price);
+              const off = discountPercent(card.price, mrp);
+              // As many as the bag still has room for (MAX_PIECES in all), at most 10 of one.
+              const maxQty = Math.max(line.qty, Math.min(10, line.qty + MAX_PIECES - bagPieces));
+              const sub = [slide?.collectionName ? card.name : "", slide?.colourName].filter(Boolean).join(" · ");
               return (
-                <div className="bag-upsell-card" key={item.key}>
-                  <button
-                    type="button"
-                    className="bag-upsell-thumb"
-                    aria-label={`View ${item.title}`}
-                    onClick={() => openQuickView(item)}
-                  >
-                    <Photo id={cover} alt={item.title} />
-                  </button>
-                  <div className="bag-upsell-info">
-                    <button type="button" className="bag-upsell-title" onClick={() => openQuickView(item)}>
-                      {item.title}
-                    </button>
-                    <span className="bag-upsell-price">
-                      <b>{rupees(item.price ?? 0)}</b>
-                      {item.mrp && item.mrp > (item.price ?? 0) && <s>{rupees(item.mrp)}</s>}
-                    </span>
-                    {free ? (
-                      // One size for everybody: added straight away, no size asked.
-                      <div className="bag-upsell-actions">
-                        <button type="button" className="bag-upsell-add" onClick={() => addToBag(uCard)}>+ Add</button>
-                        <small className="bag-free-size">Free size</small>
-                      </div>
-                    ) : isPicking ? (
-                      <div className="bag-upsell-sizes" role="group" aria-label={`Choose size for ${item.title}`}>
-                        {avail.map((sz) => (
-                          <button
-                            key={sz}
-                            type="button"
-                            className={sz === preferredBagSize ? "on" : undefined}
-                            onClick={() => {
-                              addToBag(uCard, sz);
-                              setPickingUpsell(null);
+                <article className={`bagp-card${needsPick ? " needs-size" : ""}${card.inStock ? "" : " is-sold"}`} key={lineKey(line)}>
+                  <div className="bagp-photo">
+                    <Photo id={card.photo} alt={card.name} />
+                    <input
+                      type="checkbox"
+                      className="bagp-tick"
+                      checked={ticked}
+                      disabled={!card.inStock}
+                      aria-label={`Order ${card.name}`}
+                      onChange={(e) => tick(line, e.target.checked)}
+                    />
+                  </div>
+                  <div className="bagp-info">
+                    <button type="button" className="bagp-x" aria-label={`Remove ${card.name} from bag`} onClick={() => changeLine(line, null)}><CrossIcon /></button>
+                    <strong className="bagp-brand">{slide?.collectionName || card.name}</strong>
+                    {sub && <span className="bagp-name">{sub}</span>}
+                    <div className="bagp-picks">
+                      {card.sizes.length > 0 ? (
+                        <label className={`bagp-pick${needsPick ? " is-wanted" : ""}`}>
+                          <span>Size: {line.size || "Pick"}</span>
+                          <ChevronDownIcon />
+                          <select
+                            value={line.size}
+                            aria-label={`Size for ${card.name}`}
+                            onChange={(e) => {
+                              setError("");
+                              setUnsizedId(null);
+                              changeLine(line, { size: e.target.value });
                             }}
                           >
-                            {sz}
-                          </button>
-                        ))}
-                      </div>
-                    ) : matchedSize ? (
-                      <div className="bag-upsell-actions">
-                        <button
-                          type="button"
-                          className="bag-upsell-add"
-                          onClick={() => addToBag(uCard, matchedSize)}
-                        >
-                          + Add {matchedSize}
-                        </button>
-                        <button
-                          type="button"
-                          className="bag-upsell-alt"
-                          aria-label={`Pick another size for ${item.title}`}
-                          onClick={() => setPickingUpsell(item.key)}
-                        >
-                          Size ▾
-                        </button>
-                      </div>
+                            {!line.size && <option value="">Pick a size</option>}
+                            {card.sizes.map((sz) => <option key={sz} value={sz}>{sz}</option>)}
+                          </select>
+                        </label>
+                      ) : freeSizeCard(card) ? (
+                        <span className="bagp-pick is-fixed"><span>Size: Free size</span></span>
+                      ) : null}
+                      <label className="bagp-pick">
+                        <span>Qty: {line.qty}</span>
+                        <ChevronDownIcon />
+                        <select value={line.qty} aria-label={`Quantity for ${card.name}`} onChange={(e) => changeLine(line, { qty: Number(e.target.value) })}>
+                          {Array.from({ length: maxQty }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    {card.inStock ? (
+                      <p className="bagp-price">
+                        <b>{card.price > 0 ? rupees(card.price * line.qty) : priceText(card.price)}</b>
+                        {off > 0 && <><s>{rupees(mrp * line.qty)}</s><em>{rupees((mrp - card.price) * line.qty)} Off</em></>}
+                      </p>
                     ) : (
-                      <button
-                        type="button"
-                        className="bag-upsell-add"
-                        onClick={() => setPickingUpsell(item.key)}
-                      >
-                        Choose size
-                      </button>
+                      <p className="bagp-price is-sold">Sold out · remove it or keep it in likes</p>
+                    )}
+                    {rules.dispatchTime && card.inStock && (
+                      <p className="bagp-ship-line"><TruckIcon /><span>{rules.dispatchTime}</span></p>
                     )}
                   </div>
-                </div>
+                </article>
               );
             })}
+            {missing.map((line) => (
+              <article className="bagp-card is-sold" key={`gone-${lineKey(line)}`}>
+                <div className="bagp-info">
+                  <button type="button" className="bagp-x" aria-label="Remove from bag" onClick={() => changeLine(line, null)}><CrossIcon /></button>
+                  <strong className="bagp-brand">A dress that is no longer available</strong>
+                  <p className="bagp-price is-sold">Not charged</p>
+                </div>
+              </article>
+            ))}
           </div>
         </div>
-      )}
 
-      <div className="bag-list">
-        {lines.map(({ line, card }) => {
-          const isLiked = likes.includes(card.id);
-          const needsPick = unsizedId === card.id && card.sizes.length > 0 && !card.sizes.includes(line.size);
-          return (
-            <article className={`bag-card${needsPick ? " needs-size" : ""}`} key={`${line.id}-${line.size}`}>
-              <div className="bag-thumb">
-                <Photo id={card.photo} alt={card.name} />
-              </div>
-
-              <div className="bag-card-body">
-                <div className="bag-card-head">
-                  <strong>{card.name}</strong>
-                  <span className="bag-price">{card.inStock ? (card.price > 0 ? rupees(card.price * line.qty) : priceText(card.price)) : "Sold out"}</span>
-                </div>
-
-                {card.sizes.length > 0 && (
-                  <div className="bag-sizes" role="group" aria-label={`Size for ${card.name}`}>
-                    {card.sizes.map((sz) => (
-                      <button
-                        key={sz}
-                        type="button"
-                        className={sz === line.size ? "on" : undefined}
-                        aria-pressed={sz === line.size}
-                        onClick={() => {
-                          setError("");
-                          setUnsizedId(null);
-                          changeLine(line, { size: sz });
-                        }}
-                      >
-                        {sz}
-                      </button>
-                    ))}
-                    {needsPick && <small className="bag-size-nudge">Pick a size ✨</small>}
-                  </div>
+        <aside className="bagp-side" ref={priceRef}>
+          <section className="bagp-bill" aria-label="Price details">
+            <h3>Price Details ({count} {count === 1 ? "Item" : "Items"})</h3>
+            {fullyPriced ? (
+              <>
+                <div className="bagp-bill-row"><span>Total MRP</span><span>{rupees(totalMrp)}</span></div>
+                {totalMrp > subtotal && (
+                  <div className="bagp-bill-row"><span>Discount on MRP</span><span className="is-save">−{rupees(totalMrp - subtotal)}</span></div>
                 )}
-                {freeSizeCard(card) && <small className="bag-free-size">Free size</small>}
-
-                <div className="bag-controls">
-                  <div className="bag-stepper" role="group" aria-label={`Quantity for ${card.name}`}>
-                    <button
-                      type="button"
-                      aria-label={`One less ${card.name}`}
-                      onClick={() => changeLine(line, line.qty > 1 ? { qty: line.qty - 1 } : null)}
-                    >−</button>
-                    <output>{line.qty}</output>
-                    <button
-                      type="button"
-                      aria-label={`One more ${card.name}`}
-                      disabled={count >= MAX_PIECES}
-                      onClick={() => changeLine(line, { qty: line.qty + 1 })}
-                    >+</button>
-                  </div>
-
-                  <div className="bag-card-links">
-                    <button
-                      type="button"
-                      className="bag-save"
-                      aria-label={`Move ${card.name} to likes`}
-                      onClick={() => {
-                        // Likes full: the dress stays in the bag (a message says why).
-                        if (!isLiked && !toggleLike(card)) return;
-                        changeLine(line, null);
-                      }}
-                    >
-                      <HeartIcon />
-                    </button>
-                    <button
-                      type="button"
-                      className="bag-remove"
-                      aria-label={`Remove ${card.name} from bag`}
-                      onClick={() => changeLine(line, null)}
-                    >
-                      Remove
-                    </button>
-                  </div>
+                <div className="bagp-bill-row">
+                  <span>Delivery</span>
+                  <span className={deliveryFee === 0 ? "is-save" : undefined}>{deliveryFee === 0 ? "FREE" : rupees(deliveryFee)}</span>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-        {missing.map((line) => (
-          <article className="bag-card is-gone" key={`gone-${line.id}-${line.size}`}>
-            <div className="bag-card-body">
-              <div className="bag-card-head">
-                <strong>A dress that is no longer available</strong>
-                <span className="bag-price">Not charged</span>
-              </div>
-              <div className="bag-controls">
-                <button type="button" className="bag-remove" onClick={() => changeLine(line, null)}>Remove</button>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
+                <div className="bagp-bill-row is-total"><span>Total Amount</span><strong>{rupees(grandTotal)}</strong></div>
+              </>
+            ) : (
+              <p className="bagp-bill-note">{chosen.length ? "We tell you the price of the ticked dresses on WhatsApp." : "Tick a dress to see its total."}</p>
+            )}
+            <p className="bagp-bill-note">
+              No payment now · We confirm stock on WhatsApp first
+              {rules.paymentMethods && <><br />Pay by {rules.paymentMethods} after we confirm</>}
+            </p>
+          </section>
 
-      {lines.length > 0 && fullyPriced && (
-        <div className="bag-bill">
-          <div className="bag-bill-row">
-            <span>Bag total ({count} {count === 1 ? "item" : "items"})</span>
-            <span>{rupees(subtotal)}</span>
+          <div className="bagp-foot">
+            {error && <p className="gentle-hint" role="status">{error}</p>}
+            <p className="bagp-foot-count">{chosen.length} {chosen.length === 1 ? "Item" : "Items"} selected for order</p>
+            <button type="button" className="bagp-order" disabled={!chosen.length} onClick={placeOrder}>
+              Place Order{fullyPriced ? ` · ${rupees(grandTotal)}` : ""}
+            </button>
           </div>
-          <div className="bag-bill-row">
-            <span>Delivery</span>
-            <span className={deliveryFee === 0 ? "bag-free" : undefined}>{deliveryFee === 0 ? "FREE" : rupees(deliveryFee)}</span>
-          </div>
-          <div className="bag-bill-total">
-            <span>Total payable</span>
-            <strong>{rupees(grandTotal)}</strong>
-          </div>
-        </div>
-      )}
-
-      {error && <p className="gentle-hint" role="status">{error}</p>}
-
-      <div className="bag-foot">
-        {lines.length > 0 && (
-          <button type="button" className="bag-cta" onClick={goToDetails}>
-            {fullyPriced ? `Order these · ${rupees(grandTotal)}` : "Order these"} <span aria-hidden="true">↗</span>
-          </button>
-        )}
-        <p className="bag-note">
-          No payment now · We confirm stock on WhatsApp first
-          {rules.paymentMethods && <><br />Pay by {rules.paymentMethods} after we confirm</>}
-        </p>
+        </aside>
       </div>
     </div>
   );

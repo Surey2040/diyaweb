@@ -217,7 +217,7 @@ export function ShopFrame({
           </Panel>
           <Panel title="Search" open={panel === "search"} onClose={close}>{panel === "search" && <SearchPanel />}</Panel>
           <Panel title="Your likes" open={panel === "likes"} onClose={close}><LikesPanel /></Panel>
-          <Panel title={buyNow ? "Buy now" : "Your bag"} edgeBag open={panel === "bag"} onClose={close}><BagPanel onClose={close} /></Panel>
+          <Panel title={buyNow ? "Buy now" : "Your bag"} full open={panel === "bag"} onClose={close}><BagPanel onClose={close} /></Panel>
 
           {quickOpened && (
             <QuickViewSheet

@@ -12,6 +12,7 @@ export const SearchIcon = icon(<><circle cx="11" cy="11" r="6.5" /><path d="M16 
 export const UserIcon = icon(<><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20.5c1-3.8 4-5.8 7.5-5.8s6.5 2 7.5 5.8" /></>);
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const CrossIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
+export const TrashIcon = icon(<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />);
 export const ChevronLeftIcon = icon(<path d="M14.5 6l-6 6l6 6" />);
 export const ArrowLeftIcon = icon(<path d="M19 12H5M11 6l-6 6l6 6" />);
 export const ShareIcon = icon(<path d="M12 15V4M8 8l4-4l4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" />);
