@@ -30,6 +30,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   const delivery = {
     deliveryFee: shop.deliveryFee, freeDeliveryFrom: shop.freeDeliveryFrom,
     paymentMethods: shop.paymentMethods, sizeSwap: shop.sizeSwap, dispatchTime: shop.dispatchTime, packingPhoto: shop.packingPhoto,
+    deliveryAreas: shop.deliveryAreas,
   };
   const chatUrl = shop.whatsapp ? whatsappUrl(shop.whatsapp, "Hi Diya Closet!") : null;
   const links: NavLink[] = [

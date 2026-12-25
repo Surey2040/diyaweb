@@ -2,16 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { useBag } from "@/components/bag-store";
+import { forgetDetails, forgetViewed, useSavedDetails, useViewed } from "@/components/device-store";
 import { BagIcon, HeartIcon } from "@/components/icons";
 import { readMyOrders, type MyOrder } from "@/components/my-orders";
+import { RecentlyViewed } from "@/components/RecentlyViewed";
 import { useOpenPanel } from "@/components/ShopFrame";
+import { hasDetails } from "@/lib/device-memory";
 
 const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-/** What this browser holds: the orders placed from it, the likes and the bag. */
+/** What this browser holds: the orders placed from it, the likes and the bag, the saved details and what was looked at. */
 export function MyAccount() {
   const openPanel = useOpenPanel();
   const { likes, bag } = useBag();
+  const details = useSavedDetails();
+  const viewed = useViewed();
   const pieces = bag.reduce((sum, l) => sum + l.qty, 0);
   // Read after the page shows (the server has no browser storage).
   const [orders, setOrders] = useState<MyOrder[] | null>(null);
@@ -42,6 +47,29 @@ export function MyAccount() {
           <BagIcon /><b>Your bag</b><span>{pieces} {pieces === 1 ? "piece" : "pieces"}</span>
         </button>
       </div>
+
+      <section className="policy-section" aria-labelledby="h-details">
+        <h2 id="h-details">Your saved details</h2>
+        {hasDetails(details) ? (
+          <div className="account-details">
+            <p>
+              {details.name && <b>{details.name}</b>}
+              {details.phone && <span>{details.phone}</span>}
+              {details.address && <span>{details.address}</span>}
+            </p>
+            <button type="button" className="account-forget" onClick={forgetDetails}>Forget my details</button>
+          </div>
+        ) : (
+          <p className="policy-body">Nothing saved. When you order, tick &ldquo;Remember my name, phone and address&rdquo; and the next order fills itself in.</p>
+        )}
+      </section>
+
+      {viewed.length > 0 && (
+        <div className="account-recent">
+          <RecentlyViewed max={8} />
+          <button type="button" className="account-forget" onClick={forgetViewed}>Clear this list</button>
+        </div>
+      )}
     </div>
   );
 }

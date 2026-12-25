@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { collections, gallery, images, orderStatus, productPhotos, products, reviews, settings, subcategories } from "@/db/schema";
+import { collections, gallery, images, orderStatus, productPhotos, products, reviews, settings, stockAlerts, subcategories } from "@/db/schema";
+import { parseDeliveryAreas } from "@/lib/delivery-areas";
 import { cleanPhone, slugify } from "@/lib/format";
 import { changeOrderStatus } from "@/lib/order-status";
 import { cleanUpNowAndThen, NotAPhoto, oneAtATime, storePhoto, takeUploadSlot } from "@/lib/photos";
@@ -464,6 +465,25 @@ export async function deleteReview(form: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+/* ---------- Back-in-stock asks ---------- */
+
+/** Marks an ask told (done) or opens it again. */
+export async function setAlertDone(form: FormData): Promise<void> {
+  await requireAdmin();
+  const asked = input(z.object({ id, done: z.enum(["yes", "no"]) }), form);
+  if (!asked) return;
+  await (await getDb()).update(stockAlerts).set({ done: asked.done === "yes" }).where(eq(stockAlerts.id, asked.id));
+  revalidatePath("/admin/alerts");
+}
+
+export async function deleteAlert(form: FormData): Promise<void> {
+  await requireAdmin();
+  const asked = input(z.object({ id }), form);
+  if (!asked) return;
+  await (await getDb()).delete(stockAlerts).where(eq(stockAlerts.id, asked.id));
+  revalidatePath("/admin/alerts");
+}
+
 /* ---------- Shop details ---------- */
 
 /** One photo from a PhotoPicker: its id, or nothing (null) for the built-in one. */
@@ -488,6 +508,10 @@ const settingsForm = z.object({
   dispatchTime: text(60),
   packingPhoto: text(60),
   returnPolicy: text(3000),
+  deliveryAreas: text(2000).superRefine((v, ctx) => {
+    const parsed = parseDeliveryAreas(v);
+    if (!parsed.ok) ctx.addIssue({ code: "custom", message: parsed.error });
+  }),
 });
 
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {

@@ -176,6 +176,30 @@ export const orderItems = pgTable(
   (t) => [check("qty_positive", sql`${t.qty} > 0`), check("item_price_not_negative", sql`${t.price} >= 0`), index("order_items_order").on(t.orderId)],
 );
 
+/**
+ * "Tell me when it is back": a shopper's phone number for a sold-out dress or size. Admin sees the list and messages
+ * them on WhatsApp by hand once the piece is back (no automatic messages). Asking again for the same piece keeps one row.
+ */
+export const stockAlerts = pgTable(
+  "stock_alerts",
+  {
+    id: serial().primaryKey(),
+    productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    /** The sold-out size, or "" for the whole dress (a free-size dress, or one sold out in every size). */
+    size: text().notNull().default(""),
+    phone: text().notNull(),
+    /** The shopper's IP from a trusted source, for the per-IP limit. Null when unknown. */
+    ip: text(),
+    /** True once admin has told the shopper (or cleared it). */
+    done: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("stock_alerts_piece_phone").on(t.productId, t.size, t.phone),
+    index("stock_alerts_time").on(t.createdAt),
+  ],
+);
+
 export const reviews = pgTable("reviews", {
   id: serial().primaryKey(),
   text: text().notNull(),
@@ -226,6 +250,11 @@ export const settings = pgTable(
     packingPhoto: text("packing_photo").notNull().default(""),
     /** The owner's own return and refund policy, shown on /returns. Empty: that page states only what ordering itself does. */
     returnPolicy: text("return_policy").notNull().default(""),
+    /**
+     * Where the shop delivers and how long it takes, one rule per line: pincode beginnings, then = and the words to
+     * show, like "600, 601 = 2 to 3 days" or "* = 5 to 8 days" (see src/lib/delivery-areas.ts). Empty: no pincode check.
+     */
+    deliveryAreas: text("delivery_areas").notNull().default(""),
     /** True once the dresses that used to be built into the code were copied into the database. */
     showcaseImported: boolean("showcase_imported").notNull().default(false),
     /** True once the varieties that used to be built into the code were copied into the database. */
@@ -258,7 +287,10 @@ export const subcategoryRelations = relations(subcategories, ({ one }) => ({
 export const productPhotoRelations = relations(productPhotos, ({ one }) => ({
   product: one(products, { fields: [productPhotos.productId], references: [products.id] }),
 }));
-export const orderRelations = relations(orders, ({ many }) => ({ items: many(orderItems) }));
+export const stockAlertRelations = relations(stockAlerts, ({ one }) => ({
+  product: one(products, { fields: [stockAlerts.productId], references: [products.id] }),
+}));
+export const orderRelations =relations(orders, ({ many }) => ({ items: many(orderItems) }));
 export const orderItemRelations = relations(orderItems, ({ one }) => ({
   order: one(orders, { fields: [orderItems.orderId], references: [orders.id] }),
 }));

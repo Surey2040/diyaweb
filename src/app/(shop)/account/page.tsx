@@ -4,7 +4,7 @@ import { MyAccount } from "./MyAccount";
 
 export const metadata: Metadata = {
   title: "My Account",
-  description: "Your orders, likes and bag on this phone or browser.",
+  description: "Your orders, likes, bag and saved details on this phone or browser.",
   alternates: { canonical: "/account" },
   robots: { index: false },
 };

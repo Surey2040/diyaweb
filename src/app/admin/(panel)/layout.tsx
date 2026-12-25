@@ -7,7 +7,7 @@ import { logout } from "../actions";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { default: "Admin", template: "%s | Diya Closet admin" }, robots: { index: false } };
 
-const PAGES = [["/admin", "Orders"], ["/admin/dresses", "Dresses"], ["/admin/arrivals", "New arrivals"], ["/admin/collections", "Collections"], ["/admin/reviews", "Reviews"], ["/admin/shop", "Shop details"]] as const;
+const PAGES = [["/admin", "Orders"], ["/admin/dresses", "Dresses"], ["/admin/arrivals", "New arrivals"], ["/admin/collections", "Collections"], ["/admin/alerts", "Back in stock"], ["/admin/reviews", "Reviews"],["/admin/shop", "Shop details"]] as const;
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   await requireAdmin();

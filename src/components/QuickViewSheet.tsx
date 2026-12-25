@@ -7,6 +7,11 @@ import { freeDeliveryText, shortDate } from "@/lib/pricing";
 import { cardFromSlide, careTiles, coverOf, DEFAULT_SIZES, discountPercent, fabricCareDetails, fewLeftFor, isFreeSize, relatedItems, sizeChartFor } from "@/lib/quick-view";
 import type { ArrivalSlide } from "./ArrivalsCarousel";
 import { ColCard } from "./CollectionBrowser";
+import { rememberViewed } from "./device-store";
+import { PhotoZoom } from "./PhotoZoom";
+import { PincodeCheck } from "./PincodeCheck";
+import { RecentlyViewed } from "./RecentlyViewed";
+import { StockAlert } from "./StockAlert";
 import { addToBag, toggleLike, useBag } from "./bag-store";
 import { flyToBag } from "./QuickPick";
 import {
@@ -69,10 +74,19 @@ export function QuickViewSheet({
   const [sizePrompt, setSizePrompt] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [zoomAt, setZoomAt] = useState<number | null>(null);
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const notifyRef = useRef<HTMLElement>(null);
+
+  // Every dress opened (popup or page) joins this phone's Recently viewed.
+  const viewedId = slide?.productId;
+  useEffect(() => { if (viewedId) rememberViewed(viewedId); }, [viewedId]);
 
   // Reset only when another dress opens: the full details arriving for the same dress keep the view as it is.
   const openDress = slide ? (slide.productId ?? slide.key) : null;
   useEffect(() => {
+    setZoomAt(null);
+    setNotifyOpen(false);
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (openDress !== null) {
@@ -169,6 +183,16 @@ export function QuickViewSheet({
       ].filter((f) => f.value)
     : [];
   const soldOutDress = Boolean(slide?.soldOut);
+  // The sold-out sizes a shopper can ask to hear about, in the dress's own size order.
+  const soldOutChoices = sizes.filter((s) => soldOut.has(s));
+  const openNotify = () => {
+    setNotifyOpen(true);
+    requestAnimationFrame(() => {
+      // Focus first: focusing during a smooth scroll stops the scroll halfway.
+      notifyRef.current?.querySelector("input")?.focus({ preventScroll: true });
+      notifyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
 
   const guideToSize = () => {
     setSizePrompt(true);
@@ -248,7 +272,11 @@ export function QuickViewSheet({
           <div className="qv-scroll" ref={scrollRef}>
             <div className="qv-stage">
               <div className="qv-stage-bar">
-                <span />
+                {views.length > 0 ? (
+                  <button type="button" className="qv-zoom-btn" aria-label="See photos full screen" onClick={() => setZoomAt(viewAt)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5M10.5 8v5M8 10.5h5" /></svg>
+                  </button>
+                ) : <span />}
                 <div className="qv-stage-right">
                   {views.length > 1 && (
                     <span className="qv-view-count" aria-hidden="true">{viewAt + 1}/{views.length}</span>
@@ -265,7 +293,8 @@ export function QuickViewSheet({
                 {views.length > 0 ? (
                   views.map((v, i) => (
                     // Keyed by slot, not by photo: the same photo may be in two slots (front and side).
-                    <div key={`${i}-${v.label}`} className={`qv-pane${v.full ? " is-full" : ""}`}>
+                    // A tap on the photo opens it full screen (the photo itself takes no taps, so swiping stays smooth).
+                    <div key={`${i}-${v.label}`} className={`qv-pane${v.full ? " is-full" : ""}`} onClick={() => setZoomAt(i)}>
                       <img
                         src={v.src}
                         alt={`${slide.title} - ${v.label}`}
@@ -400,6 +429,19 @@ export function QuickViewSheet({
                 <p className="qv-sec qv-free-size"><b>Free size</b> · one size fits all, nothing to pick</p>
               )}
 
+              {/* Sold out (a size, or the whole dress): leave a number to hear when it is back. */}
+              {slide.productId && (soldOutDress || soldOutChoices.length > 0) && (
+                <StockAlert
+                  key={slide.productId}
+                  productId={slide.productId}
+                  sizes={soldOutDress ? [] : soldOutChoices}
+                  wholeDress={soldOutDress}
+                  open={notifyOpen}
+                  onOpen={() => setNotifyOpen(true)}
+                  sectionRef={notifyRef}
+                />
+              )}
+
               {/* Direct WhatsApp Dress & Fit Enquiry Card — only when the shop has a WhatsApp number */}
               {dressInquiryUrl && (
                 <div className="qv-sec qv-wa-sec">
@@ -421,6 +463,10 @@ export function QuickViewSheet({
               {/* The shop's promises: set in admin (Shop details), never written into the code. */}
               <section className="qv-sec qv-delivery" aria-label="Delivery details">
                 <h3 className="qv-sec-title">Delivery Details</h3>
+                <PincodeCheck
+                  areas={rules.deliveryAreas}
+                  askUrl={whatsapp && slide ? whatsappUrl(whatsapp, [`Hi Diya Closet! Do you deliver to my pincode?`, "", ...dressDetails, "", `My pincode: `].join("\n")) : null}
+                />
                 {promises.length > 0 && (
                   <ul className="qv-promise-list">
                     {promises.map((p) => (
@@ -471,6 +517,9 @@ export function QuickViewSheet({
                   </div>
                 </section>
               )}
+
+              {/* What this phone looked at lately (this dress and the ones just above left out). */}
+              <RecentlyViewed exclude={[...(slide.productId ? [slide.productId] : []), ...more.items.flatMap((i) => (i.productId ? [i.productId] : []))]} className="qv-recent" />
             </div>
           </div>
 
@@ -491,6 +540,10 @@ export function QuickViewSheet({
 
           {shareNote && <div className="qv-share-note" role="status">{shareNote}</div>}
 
+          {zoomAt !== null && views.length > 0 && (
+            <PhotoZoom views={views} start={zoomAt} title={slide.title} onClose={() => setZoomAt(null)} />
+          )}
+
           {/* Share, like, add: small square boxes and one wide button, as big shops set them. */}
           <div className="qv-actions">
             <button type="button" className="qv-box-btn" aria-label={`Share ${slide.title}`} onClick={onShare}>
@@ -506,7 +559,11 @@ export function QuickViewSheet({
               <HeartIcon />
             </button>
             {soldOutDress ? (
-              <button type="button" className="qv-primary qv-sold" disabled>Sold out</button>
+              slide.productId ? (
+                <button type="button" className="qv-primary qv-sold-notify" onClick={openNotify}>Sold out · Notify me</button>
+              ) : (
+                <button type="button" className="qv-primary qv-sold" disabled>Sold out</button>
+              )
             ) : keepUrl ? (
               <a className="qv-primary" href={keepUrl} target="_blank" rel="noopener">
                 Only {few} left · Ask on WhatsApp <span aria-hidden="true">↗</span>

@@ -9,7 +9,10 @@ import { discountPercent, fewLeftFor } from "@/lib/quick-view";
 import { BAG_FULL, MAX_PIECES } from "@/lib/order-rules";
 import { changeLine, freeSizeCard, removeOrdered, toggleLike, useBag, useBuyNow, type BagLine } from "./bag-store";
 import { ArrowLeftIcon, ChevronDownIcon, CrossIcon, HeartIcon, SparkleIcon, TrashIcon, TruckIcon } from "./icons";
+import { forgetDetails, saveDetails, useSavedDetails } from "./device-store";
+import { hasDetails } from "@/lib/device-memory";
 import { rememberMyOrder } from "./my-orders";
+import { RecentlyViewed } from "./RecentlyViewed";
 import { Photo } from "./Photo";
 import { useDeliveryRules, useOpenPanel, useShopCatalog, useShopWhatsapp } from "./ShopFrame";
 
@@ -80,6 +83,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
   const [placed, setPlaced] = useState<{ code: string; statusPath: string; whatsapp: string | null } | null>(null);
   const [sending, startSending] = useTransition();
   const whatsapp = useShopWhatsapp();
+  const details = useSavedDetails();
 
   // A Buy now goes straight to the name and phone; when it ends, the bag shows again.
   const [shownBuyNow, setShownBuyNow] = useState(buyNow);
@@ -132,6 +136,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
               Shop all dresses <span aria-hidden="true">↗</span>
             </Link>
           </div>
+          <RecentlyViewed title="You looked at these" className="bagp-recent" max={6} />
         </div>
       </div>
     );
@@ -198,6 +203,9 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
           requestKey: checkoutKey(items),
         });
         if (!result.ok) return setError(result.error);
+        // Kept on this phone for the next order only when the shopper left "Remember" ticked.
+        if (form.get("remember")) saveDetails({ name: String(form.get("name") ?? ""), phone: String(form.get("phone") ?? ""), address: String(form.get("address") ?? "") });
+        else forgetDetails();
         setPlaced(result);
         rememberMyOrder(result);
         forgetCheckoutKey();
@@ -238,19 +246,24 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
                 </>
               )}
             </div>
-            <label>Your name<input name="name" autoComplete="name" required minLength={2} maxLength={80} placeholder="Priya S" /></label>
+            {hasDetails(details) && <p className="bag-saved-note">Filled in from your last order on this phone. Change anything you need.</p>}
+            <label>Your name<input name="name" autoComplete="name" required minLength={2} maxLength={80} placeholder="Priya S" defaultValue={details.name} /></label>
             <label>
               Phone number (WhatsApp)
-              <input name="phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} placeholder="98765 43210" aria-describedby="bag-phone-help" />
+              <input name="phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} placeholder="98765 43210" aria-describedby="bag-phone-help" defaultValue={details.phone} />
               <small id="bag-phone-help" className="bag-field-help">10 digit mobile · outside India, start with + and country code</small>
             </label>
-            <details className="bag-more">
+            <details className="bag-more" open={Boolean(details.address) || undefined}>
               <summary>+ Add delivery address or gift note (optional)</summary>
               <div className="bag-more-fields">
-                <label>Delivery address<textarea name="address" autoComplete="street-address" rows={3} maxLength={400} placeholder="Flat, street, city, pincode" /></label>
+                <label>Delivery address<textarea name="address" autoComplete="street-address" rows={3} maxLength={400} placeholder="Flat, street, city, pincode" defaultValue={details.address} /></label>
                 <label>Gift or fit note<textarea name="note" rows={2} maxLength={400} placeholder="Gift note or fit request" /></label>
               </div>
             </details>
+            <label className="bag-remember">
+              <input type="checkbox" name="remember" defaultChecked />
+              <span>Remember my name, phone and address on this phone for next time</span>
+            </label>
             {error && <p className="gentle-hint" role="status">{error}</p>}
             <button className="bag-cta" disabled={sending}>{sending ? "Saving your order…" : "Confirm & send on WhatsApp ↗"}</button>
             <p className="bag-note">
@@ -403,6 +416,7 @@ export function BagPanel({ onClose }: { onClose: () => void }) {
               </article>
             ))}
           </div>
+          <RecentlyViewed exclude={bag.map((l) => l.id)} title="You looked at these" className="bagp-recent" max={6} />
         </div>
 
         <aside className="bagp-side" ref={priceRef}>

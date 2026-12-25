@@ -26,6 +26,14 @@ export default async function ShopPage() {
             <label>Delivery charge (₹)<input name="deliveryFee" inputMode="numeric" placeholder="60" defaultValue={String(s.deliveryFee)} /><small>0 means delivery is always free.</small></label>
             <label>Free delivery from (₹)<input name="freeDeliveryFrom" inputMode="numeric" placeholder="999" defaultValue={String(s.freeDeliveryFrom)} /><small>Bags of this much or more pay no delivery. 0 means never free.</small></label>
           </div>
+          <label>
+            Delivery areas (pincode check)
+            <textarea name="deliveryAreas" rows={4} maxLength={2000} defaultValue={s.deliveryAreas} placeholder={"600, 601 = 2 to 3 days\n6 = 3 to 5 days\n* = 5 to 8 days"} />
+            <small>
+              One line each: where the pincode starts, then = and how long it takes. * means everywhere else; leave * out
+              if you deliver only to the places you list. The longest match wins. Leave empty and dresses show no pincode check.
+            </small>
+          </label>
         </fieldset>
         <fieldset>
           <legend>What you promise shoppers</legend>

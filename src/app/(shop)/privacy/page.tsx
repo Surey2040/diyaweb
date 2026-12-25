@@ -34,7 +34,13 @@ export default async function PrivacyPage() {
         {
           id: "phone",
           heading: "What stays on your phone",
-          body: <p>Your bag, your likes and the list of orders you placed are kept in this browser, not on our server. Clearing the browser&apos;s data removes them.</p>,
+          body: (
+            <p>
+              Your bag, your likes, the list of orders you placed, the dresses you looked at lately, the last pincode you
+              checked and, if you leave &ldquo;Remember&rdquo; ticked when you order, your name, phone and address are kept in
+              this browser, not on our server. Remove them in My Account, or clear the browser&apos;s data.
+            </p>
+          ),
         },
         {
           id: "server",
@@ -43,6 +49,10 @@ export default async function PrivacyPage() {
             <ul>
               <li>The orders you place, so we can keep your pieces and deliver them.</li>
               <li>The internet address (IP) an order comes from, only to stop too many orders from one place.</li>
+              <li>
+                When you tap &ldquo;Notify me&rdquo; on a sold-out dress: your phone number and that dress, only so we can tell you
+                when it is back. We remove it within 180 days.
+              </li>
             </ul>
           ),
         },

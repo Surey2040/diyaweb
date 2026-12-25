@@ -39,9 +39,9 @@ const ShopWhatsapp = createContext<string>("");
 const OpenQuickView = createContext<(slide: ArrivalSlide) => void>(() => {});
 const ShopCatalog = createContext<ArrivalSlide[]>([]);
 /** The owner's promises from admin (Shop details); an empty one is never shown. */
-export type ShopPromises = { paymentMethods: string; sizeSwap: string; dispatchTime: string; packingPhoto: string };
+export type ShopPromises = { paymentMethods: string; sizeSwap: string; dispatchTime: string; packingPhoto: string; deliveryAreas: string };
 export type ShopRules = DeliveryRules & ShopPromises;
-const ShopDelivery = createContext<ShopRules>({ deliveryFee: 0, freeDeliveryFrom: 0, paymentMethods: "", sizeSwap: "", dispatchTime: "", packingPhoto: "" });
+const ShopDelivery = createContext<ShopRules>({ deliveryFee: 0, freeDeliveryFrom: 0, paymentMethods: "", sizeSwap: "", dispatchTime: "", packingPhoto: "", deliveryAreas: "" });
 
 export const useOpenPanel = () => use(OpenPanel);
 export const useShopWhatsapp = () => use(ShopWhatsapp);

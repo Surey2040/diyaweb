@@ -80,7 +80,7 @@ describe.skipIf(!BASE)("live site", () => {
     expect(await r.text()).not.toContain("<script>alert");
   });
 
-  it.each(["/admin", "/admin/dresses", "/admin/collections", "/admin/shop"])("%s asks for the login", async (path) => {
+  it.each(["/admin", "/admin/dresses", "/admin/collections", "/admin/shop", "/admin/alerts"])("%s asks for the login", async (path) => {
     const r = await get(path);
     expect([303, 307, 308]).toContain(r.status);
     expect(r.headers.get("location")).toContain("/admin/login");
